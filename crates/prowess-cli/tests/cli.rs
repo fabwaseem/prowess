@@ -519,3 +519,62 @@ fn adopts_skills_from_another_tool_without_touching_them() {
         serde_json::json!([])
     );
 }
+
+#[test]
+fn disabling_takes_a_skill_away_and_enabling_brings_it_back() {
+    let world = World::new();
+    let source = world.url();
+    let file = world.path("project/.claude/skills/a/SKILL.md");
+    let install = ["install", &source, "a", "--agent", "claude", "--yes"];
+    assert_eq!(world.run(&install).code, 0);
+    let text = read(&file);
+
+    assert_eq!(world.run(&["disable", "a", "--yes"]).code, 0);
+    assert!(!file.exists());
+    assert_eq!(world.run(&["disable", "a", "--yes"]).code, 0);
+    for command in ["status", "doctor", "audit"] {
+        assert_eq!(world.run(&[command]).code, 0, "{command}");
+    }
+    assert_eq!(world.json(&["info", "a"], 1)["code"], "disabled");
+    let frozen = ["install", "--frozen"];
+    assert_eq!(world.run(&frozen).code, 0);
+    assert!(!file.exists());
+
+    // An update is recorded, and shows once the skill is enabled.
+    world.skill("a", "newer");
+    world.commit("v3.0.0");
+    assert_eq!(world.run(&["update", "--yes"]).code, 0);
+    assert!(!file.exists());
+    assert_eq!(world.run(&["enable", "a", "--yes"]).code, 0);
+    assert!(read(&file).ends_with("newer\n"));
+
+    // Edits are not thrown away, and every step can be undone.
+    fs::write(&file, "mine").unwrap();
+    assert_eq!(
+        world.json(&["disable", "a", "--yes"], 1)["code"],
+        "conflict"
+    );
+    assert_eq!(world.run(&["disable", "a", "--yes", "--force"]).code, 0);
+    assert_eq!(world.run(&["rollback", "--yes"]).code, 0);
+    assert_eq!(read(&file), "mine");
+    assert_ne!(text, "mine");
+    assert_eq!(
+        world.json(&["enable", "nope", "--yes"], 1)["code"],
+        "not-installed"
+    );
+}
+
+#[test]
+fn default_agents_are_used_until_cleared() {
+    let world = World::new();
+    let source = world.url();
+    let data = world.json(&["agents", "--set-default", "claude,codex"], 0);
+    assert_eq!(data["default"], serde_json::json!(["claude-code", "codex"]));
+    assert_eq!(world.run(&["install", &source, "a", "--yes"]).code, 0);
+    assert!(world.path("project/.claude/skills/a/SKILL.md").exists());
+    assert!(world.path("project/.agents/skills/a/SKILL.md").exists());
+
+    assert_eq!(world.run(&["agents", "--set-default", "nope"]).code, 2);
+    let data = world.json(&["agents", "--clear-default"], 0);
+    assert_eq!(data["default"], serde_json::Value::Null);
+}

@@ -18,8 +18,6 @@ use std::time::{Duration, Instant};
 /// A backstop. Slow but moving downloads are fine; git itself gives up on
 /// stalled ones after 30 seconds, see `http.lowSpeedTime` below.
 const NETWORK_TIMEOUT: Duration = Duration::from_secs(900);
-/// How many commits `find_versions` looks at.
-const HISTORY: usize = 1_000;
 const LOCAL_TIMEOUT: Duration = Duration::from_secs(60);
 
 #[derive(Debug, Clone)]
@@ -348,62 +346,19 @@ impl Git {
         }
     }
 
-    /// Finds the newest commits, going back from `head`, in which a folder had
+    /// Finds the newest commits, among the last `depth` up to `head`, in which a folder had
     /// exactly the wanted content. `wanted` holds paths and git tree IDs. The
     /// files of the versions found are downloaded too.
     pub fn find_versions(
         &self,
         url: &str,
         head: &str,
+        depth: usize,
         wanted: &[(&str, &str)],
     ) -> Result<Vec<Option<String>>, SourceError> {
         let repo = self.fetch(url, head)?;
-        let done = repo.join(format!("prowess-history-{head}"));
-        if !done.exists() {
-            let _lock = self.lock(&repo)?;
-            let depth = format!("--depth={HISTORY}");
-            let args = ["--filter=blob:none", &depth, "origin", head];
-            self.download(&repo, &args, None, "download the history")?;
-            fs::write(&done, "").map_err(|source| SourceError::Io {
-                path: done.clone(),
-                source,
-            })?;
-        }
-        let mut list = self.command(Some(&repo));
-        let max = format!("--max-count={HISTORY}");
-        list.args(["rev-list", &max, head, "--"]);
-        let out = self.run(&mut list, "read the history", None, LOCAL_TIMEOUT)?;
-        let commits = String::from_utf8_lossy(&out).into_owned();
-        let commits: Vec<&str> = commits.lines().collect();
-
-        let mut questions = String::new();
-        for commit in &commits {
-            for (path, _) in wanted {
-                questions.extend([*commit, ":", path, "\n"]);
-            }
-        }
-        let action = "read the history";
-        let mut check = self.command(Some(&repo));
-        check.args(["cat-file", "--batch-check=%(objectname)"]);
-        let out = self.run(
-            &mut check,
-            action,
-            Some(questions.into_bytes()),
-            LOCAL_TIMEOUT,
-        )?;
-        let answers = String::from_utf8_lossy(&out).into_owned();
-        let answers: Vec<&str> = answers.lines().collect();
-        if answers.len() != commits.len() * wanted.len() {
-            return Err(SourceError::GitOutput(action.into()));
-        }
-        let mut found = vec![None; wanted.len()];
-        for (row, commit) in answers.chunks(wanted.len().max(1)).zip(&commits) {
-            for ((answer, (_, tree)), slot) in row.iter().zip(wanted).zip(&mut found) {
-                if slot.is_none() && answer == tree {
-                    *slot = Some((*commit).to_string());
-                }
-            }
-        }
+        self.deepen(&repo, head, depth)?;
+        let found = self.search(&repo, head, depth, wanted)?;
 
         let mut files = Vec::new();
         for ((_, tree), _) in wanted
@@ -419,6 +374,60 @@ impl Git {
             .map(|entry| entry.oid.as_str())
             .collect();
         self.ensure_blobs(&repo, head, &oids)?;
+        Ok(found)
+    }
+
+    /// Downloads the last `depth` commits before `head`, without file content.
+    fn deepen(&self, repo: &Path, head: &str, depth: usize) -> Result<(), SourceError> {
+        let done = repo.join(format!("prowess-history-{head}-{depth}"));
+        if done.exists() {
+            return Ok(());
+        }
+        let _lock = self.lock(repo)?;
+        let depth = format!("--depth={depth}");
+        let args = ["--filter=blob:none", &depth, "origin", head];
+        self.download(repo, &args, None, "download the history")?;
+        fs::write(&done, "").map_err(|source| SourceError::Io { path: done, source })
+    }
+
+    fn search(
+        &self,
+        repo: &Path,
+        head: &str,
+        depth: usize,
+        wanted: &[(&str, &str)],
+    ) -> Result<Vec<Option<String>>, SourceError> {
+        let action = "read the history";
+        let mut list = self.command(Some(repo));
+        let max = format!("--max-count={depth}");
+        list.args(["rev-list", &max, head, "--"]);
+        let commits = self.run(&mut list, action, None, LOCAL_TIMEOUT)?;
+        let commits = String::from_utf8_lossy(&commits);
+        let commits: Vec<&str> = commits.lines().collect();
+
+        let mut questions = String::new();
+        for commit in &commits {
+            for (path, _) in wanted {
+                questions.extend([*commit, ":", path, "\n"]);
+            }
+        }
+        let mut check = self.command(Some(repo));
+        check.args(["cat-file", "--batch-check=%(objectname)"]);
+        let input = Some(questions.into_bytes());
+        let answers = self.run(&mut check, action, input, LOCAL_TIMEOUT)?;
+        let answers = String::from_utf8_lossy(&answers);
+        let answers: Vec<&str> = answers.lines().collect();
+        if answers.len() != commits.len() * wanted.len() {
+            return Err(SourceError::GitOutput(action.into()));
+        }
+        let mut found = vec![None; wanted.len()];
+        for (row, commit) in answers.chunks(wanted.len().max(1)).zip(&commits) {
+            for ((answer, (_, tree)), slot) in row.iter().zip(wanted).zip(&mut found) {
+                if slot.is_none() && answer == tree {
+                    *slot = Some((*commit).to_string());
+                }
+            }
+        }
         Ok(found)
     }
 

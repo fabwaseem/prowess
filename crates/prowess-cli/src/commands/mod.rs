@@ -34,8 +34,15 @@ pub fn run(command: Command, ui: &Ui) -> Result<Outcome, Failure> {
         Command::Adopt {
             names,
             change,
+            deep,
             allow_critical,
-        } => app.adopt(&names, &change, allow_critical),
+        } => app.adopt(&names, &change, deep, allow_critical),
+        Command::Disable { names, change } => app.disable(&names, &change),
+        Command::Enable {
+            names,
+            change,
+            allow_critical,
+        } => app.enable(&names, &change, allow_critical),
         Command::Remove { names, change } => app.remove(&names, &change),
         Command::Update {
             names,
@@ -56,7 +63,10 @@ pub fn run(command: Command, ui: &Ui) -> Result<Outcome, Failure> {
         Command::Rollback { id, change } => app.rollback(id, &change),
         Command::History { scope } => app.history(scope.global),
         Command::Doctor => app.doctor(),
-        Command::Agents => app.agents(),
+        Command::Agents {
+            set_default,
+            clear_default,
+        } => app.agents(&set_default, clear_default),
         Command::Search { words, limit } => app.search(&words, limit),
         Command::Source(command) => app.source(command),
         Command::Clean { backups, yes } => app.clean(backups, yes),

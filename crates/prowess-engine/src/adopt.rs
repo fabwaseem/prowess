@@ -18,6 +18,10 @@ use std::collections::BTreeMap;
 use std::io::ErrorKind;
 use std::path::PathBuf;
 
+/// Commits searched for the installed version. Downloading more is slow.
+const HISTORY: usize = 100;
+const DEEP_HISTORY: usize = 5_000;
+
 #[derive(Debug, Default, Deserialize)]
 struct ForeignLock {
     #[serde(default)]
@@ -69,11 +73,13 @@ type Request = (String, String, Option<String>);
 
 impl Engine {
     /// `names` limits the plan; empty means every skill that can be adopted.
+    /// `deep` looks much further back for the installed versions.
     pub fn plan_adopt(
         &self,
         context: &ScopeContext,
         names: &[String],
         force: bool,
+        deep: bool,
     ) -> Result<Plan, EngineError> {
         let mut claims = read_claims(context)?;
         let mut folders: Folders = BTreeMap::new();
@@ -96,7 +102,8 @@ impl Engine {
             .iter()
             .map(|(name, found)| (name.clone(), checksums(found)))
             .collect();
-        self.search_history(&installed, &sources, &mut claims);
+        let depth = if deep { DEEP_HISTORY } else { HISTORY };
+        self.search_history(&installed, &sources, &mut claims, depth);
         sources.extend(self.fetch_commits(&folders, &claims));
 
         let mut planner = Planner::new(context, "adopt".into(), force)?;
@@ -136,6 +143,7 @@ impl Engine {
                         checksum: files.checksum(),
                         agents: readers(context.scope, &targets),
                         targets,
+                        disabled: Vec::new(),
                     };
                     planner.put(entry, &files)?;
                 }
@@ -169,6 +177,7 @@ impl Engine {
         installed: &BTreeMap<String, Vec<Option<String>>>,
         sources: &Sources,
         claims: &mut Claims,
+        depth: usize,
     ) {
         let mut open: BTreeMap<Request, Vec<(String, String, String)>> = BTreeMap::new();
         for (name, sums) in installed {
@@ -202,7 +211,7 @@ impl Engine {
                 .iter()
                 .map(|(_, path, tree)| (path.as_str(), tree.as_str()))
                 .collect();
-            self.git.find_versions(url, revision, &wanted)
+            self.git.find_versions(url, revision, depth, &wanted)
         });
         for ((_, items), result) in results {
             let (found, trouble) = match result {

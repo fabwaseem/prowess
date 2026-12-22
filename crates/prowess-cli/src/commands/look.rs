@@ -31,6 +31,9 @@ impl App<'_> {
                 if !skill.missing.is_empty() {
                     agents = format!("missing from {}", skill.missing.join(", "));
                 }
+                if !skill.entry.disabled.is_empty() {
+                    agents = paint(YELLOW, "disabled");
+                }
                 let version = skill.entry.version.as_deref().map(clean);
                 let revision = skill.entry.revision.as_deref().map(|r| r[..7].to_string());
                 rows.push(vec![
@@ -253,7 +256,13 @@ impl App<'_> {
         Outcome::ok(json!({ "changes": changes }))
     }
 
-    pub fn agents(&self) -> Result<Outcome, Failure> {
+    pub fn agents(&self, set: &[String], clear: bool) -> Result<Outcome, Failure> {
+        if clear {
+            self.engine.choose_agents(&[])?;
+        } else if !set.is_empty() {
+            self.engine.choose_agents(&self.choose_agents(set)?)?;
+        }
+        let chosen = self.engine.chosen_agents()?;
         let detections = detect(self.engine.environment());
         let mut rows = Vec::new();
         for detection in &detections {
@@ -275,11 +284,19 @@ impl App<'_> {
             ]);
         }
         self.ui.table(&rows);
+        let defaults: Option<Vec<&str>> =
+            chosen.map(|agents| agents.iter().map(|agent| agent.id).collect());
+        if let Some(defaults) = &defaults {
+            self.ui.say(format!(
+                "Installing for {} by default.",
+                defaults.join(", ")
+            ));
+        }
         let agents: Vec<_> = detections
             .iter()
             .map(|d| json!({ "agent": d.agent, "found": d.found(), "executable": d.executable, "config": d.config }))
             .collect();
-        Outcome::ok(json!({ "agents": agents }))
+        Outcome::ok(json!({ "agents": agents, "default": defaults }))
     }
 }
 

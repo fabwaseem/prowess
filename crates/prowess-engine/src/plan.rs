@@ -21,6 +21,9 @@ pub enum Action {
     Repair,
     Unchanged,
     Remove,
+    /// Take the files away and keep the entry in the lockfile.
+    Disable,
+    Enable,
     /// Put back an earlier state.
     Restore,
 }
@@ -280,6 +283,7 @@ impl<'a> Planner<'a> {
 
         let action = match &before {
             None => Action::Install,
+            Some(old) if !old.disabled.is_empty() && entry.disabled.is_empty() => Action::Enable,
             Some(old) if old.checksum != checksum => Action::Update,
             Some(old) if *old == entry && changes.is_empty() => Action::Unchanged,
             Some(_) => Action::Repair,
@@ -313,6 +317,29 @@ impl<'a> Planner<'a> {
     }
 
     pub fn remove(&mut self, name: &str) -> Result<(), EngineError> {
+        self.take_away(name, Action::Remove, |_| None)
+    }
+
+    /// Does nothing if it is disabled already.
+    pub fn disable(&mut self, name: &str) -> Result<(), EngineError> {
+        if self
+            .current(name)
+            .is_some_and(|entry| !entry.disabled.is_empty())
+        {
+            return Ok(());
+        }
+        self.take_away(name, Action::Disable, |mut entry| {
+            entry.disabled = std::mem::take(&mut entry.targets);
+            Some(entry)
+        })
+    }
+
+    fn take_away(
+        &mut self,
+        name: &str,
+        action: Action,
+        after: impl FnOnce(LockEntry) -> Option<LockEntry>,
+    ) -> Result<(), EngineError> {
         let entry = self
             .current(name)
             .cloned()
@@ -358,15 +385,14 @@ impl<'a> Planner<'a> {
             });
         }
         if self.accept(problems) {
-            self.plan.items.push(simple_item(
-                name,
-                Action::Remove,
-                Some(entry),
-                None,
-                targets,
-            ));
+            let after = after(entry.clone());
+            let item = simple_item(name, action, Some(entry), after.clone(), targets);
+            self.plan.items.push(item);
             self.plan.changes.extend(changes);
-            self.plan.after.skills.remove(name);
+            match after {
+                Some(after) => self.plan.after.skills.insert(name.into(), after),
+                None => self.plan.after.skills.remove(name),
+            };
         }
         Ok(())
     }

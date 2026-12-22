@@ -33,6 +33,7 @@ fn project(root: &Path, count: usize) -> ScopeContext {
             checksum: format!("sha256:{}", "0".repeat(64)),
             agents: vec!["claude-code".into()],
             targets: vec![".claude/skills".into()],
+            disabled: Vec::new(),
             name: name.clone(),
         };
         lock.skills.insert(name, entry);

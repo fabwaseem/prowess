@@ -250,6 +250,7 @@ impl Engine {
                 checksum: files.checksum(),
                 agents: all.iter().map(|agent| agent.id.to_string()).collect(),
                 targets: place(&all, context.scope, &existing),
+                disabled: Vec::new(),
                 name: skill.name,
             };
             planner.put(entry, &files)?;
@@ -259,8 +260,61 @@ impl Engine {
 
     /// Reproduces the lockfile exactly, or fails.
     pub fn plan_restore(&self, context: &ScopeContext, force: bool) -> Result<Plan, EngineError> {
-        let entries: Vec<LockEntry> = context.lockfile()?.skills.into_values().collect();
-        let mut planner = Planner::new(context, "install from the lockfile".into(), force)?;
+        // Disabled skills are left out, so that nothing is downloaded for them.
+        let entries = context.lockfile()?.skills.into_values();
+        let entries = entries.filter(|entry| entry.disabled.is_empty()).collect();
+        let command = "install from the lockfile".into();
+        self.restore(context, command, entries, force)
+    }
+
+    pub fn plan_disable(
+        &self,
+        context: &ScopeContext,
+        names: &[String],
+        force: bool,
+    ) -> Result<Plan, EngineError> {
+        let mut planner = Planner::new(context, format!("disable {}", names.join(" ")), force)?;
+        for name in names.iter().collect::<BTreeSet<_>>() {
+            planner.disable(name)?;
+        }
+        planner.finish_strict()
+    }
+
+    /// Puts disabled skills back as the lockfile describes them.
+    pub fn plan_enable(
+        &self,
+        context: &ScopeContext,
+        names: &[String],
+        force: bool,
+    ) -> Result<Plan, EngineError> {
+        let lock = context.lockfile()?;
+        let mut entries = Vec::new();
+        for name in names.iter().collect::<BTreeSet<_>>() {
+            let entry = lock.skills.get(name);
+            let mut entry = entry
+                .cloned()
+                .ok_or_else(|| EngineError::NotInstalled(name.clone()))?;
+            if !entry.disabled.is_empty() {
+                entry.targets = std::mem::take(&mut entry.disabled);
+                entries.push(entry);
+            }
+        }
+        self.restore(
+            context,
+            format!("enable {}", names.join(" ")),
+            entries,
+            force,
+        )
+    }
+
+    fn restore(
+        &self,
+        context: &ScopeContext,
+        command: String,
+        entries: Vec<LockEntry>,
+        force: bool,
+    ) -> Result<Plan, EngineError> {
+        let mut planner = Planner::new(context, command, force)?;
         let snapshots = self.snapshots(context, &entries);
         for entry in entries {
             let snapshot = snapshots[&source_key(&entry)]

@@ -52,6 +52,10 @@ pub enum EngineError {
     NoAgents,
     #[error("`{0}` is not installed here")]
     NotInstalled(String),
+    #[error("`{0}` is disabled")]
+    Disabled(String),
+    #[error("{} is not valid: {reason}", path.display())]
+    Settings { path: PathBuf, reason: String },
     #[error("{}", describe(.0))]
     Problems(Vec<Problem>),
     #[error("blocked: critical security findings in {}", .0.join(", "))]
@@ -122,6 +126,8 @@ impl EngineError {
             Self::Ambiguous { .. } | Self::ChoiceNeeded { .. } => "choice-needed",
             Self::NoAgents => "no-agents",
             Self::NotInstalled(_) => "not-installed",
+            Self::Disabled(_) => "disabled",
+            Self::Settings { .. } => "settings",
             Self::Problems(_) => "conflict",
             Self::Blocked(_) => "blocked",
             Self::ChecksumMismatch { .. } => "checksum",
@@ -159,6 +165,8 @@ impl EngineError {
                 available.first().map_or("name", String::as_str),
                 list(available)
             ),
+            Self::Disabled(name) => format!("`prowess enable {name}` puts it back"),
+            Self::Settings { .. } => "correct the file or delete it".into(),
             Self::NoAgents => "name one with --agent; `prowess agents` lists them".into(),
             Self::Problems(problems) if problems.iter().all(|p| p.kind.can_force()) => {
                 "use --force to replace; a backup is kept for `prowess rollback`".into()

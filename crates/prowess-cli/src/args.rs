@@ -78,6 +78,26 @@ pub enum Command {
         names: Vec<String>,
         #[command(flatten)]
         change: ChangeArgs,
+        /// Look for older versions through 5,000 commits instead of 100
+        #[arg(long)]
+        deep: bool,
+        /// Go ahead despite critical security findings
+        #[arg(long)]
+        allow_critical: bool,
+    },
+    /// Take skills away from the agents without forgetting them
+    Disable {
+        #[arg(required = true)]
+        names: Vec<String>,
+        #[command(flatten)]
+        change: ChangeArgs,
+    },
+    /// Put disabled skills back
+    Enable {
+        #[arg(required = true)]
+        names: Vec<String>,
+        #[command(flatten)]
+        change: ChangeArgs,
         /// Go ahead despite critical security findings
         #[arg(long)]
         allow_critical: bool,
@@ -158,7 +178,14 @@ pub enum Command {
     /// Find problems, including which copy of a skill each agent uses
     Doctor,
     /// List supported agents and which are on this computer
-    Agents,
+    Agents {
+        /// Install for these when --agent is not given
+        #[arg(long, value_name = "AGENTS", value_delimiter = ',')]
+        set_default: Vec<String>,
+        /// Go back to installing for the agents found on this computer
+        #[arg(long, conflicts_with = "set_default")]
+        clear_default: bool,
+    },
     /// Search the sources you added
     Search {
         #[arg(required = true)]
@@ -193,7 +220,7 @@ pub struct InstallArgs {
     /// Take every skill in the source
     #[arg(long, requires = "source", conflicts_with = "skills")]
     pub all: bool,
-    /// Agents to install for [default: those found on this computer]
+    /// Agents to install for [default: those chosen with `agents --set-default`, or found on this computer]
     #[arg(short, long, value_delimiter = ',', requires = "source")]
     pub agent: Vec<String>,
     /// Install exactly what the lockfile lists, without asking; fail if there is none
@@ -244,6 +271,8 @@ impl Command {
         match self {
             Self::Install(_) => "install",
             Self::Adopt { .. } => "adopt",
+            Self::Disable { .. } => "disable",
+            Self::Enable { .. } => "enable",
             Self::Remove { .. } => "remove",
             Self::Update { .. } => "update",
             Self::Outdated { .. } => "outdated",
@@ -256,7 +285,7 @@ impl Command {
             Self::Rollback { .. } => "rollback",
             Self::History { .. } => "history",
             Self::Doctor => "doctor",
-            Self::Agents => "agents",
+            Self::Agents { .. } => "agents",
             Self::Search { .. } => "search",
             Self::Source(_) => "source",
             Self::Clean { .. } => "clean",

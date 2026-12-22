@@ -294,3 +294,24 @@ fn several_commits_of_one_repository_at_once() {
         }
     });
 }
+
+#[test]
+fn a_skill_with_too_many_files_is_refused_before_it_is_downloaded() {
+    let names: Vec<String> = (0..2_001).map(|i| format!("big/{i}.txt")).collect();
+    let mut files: Vec<(&str, &str)> = names.iter().map(|name| (name.as_str(), "x")).collect();
+    files.push(("big/SKILL.md", "---\nname: big\ndescription: d\n---\n"));
+    files.push(("small/SKILL.md", "---\nname: small\ndescription: d\n---\n"));
+    files.push(("small/more.txt", "more"));
+    let repo = Repo::new(&files);
+    repo.up(&["config", "uploadpack.allowFilter", "true"]);
+    let snapshot = repo.open("").unwrap();
+    snapshot.prefetch(["big", "small", "nope"]).unwrap();
+
+    // What was not downloaded can no longer be read once the source is gone.
+    fs::rename(repo.dir.path().join("up"), repo.dir.path().join("gone")).unwrap();
+    assert_eq!(snapshot.load("small").unwrap().len(), 2);
+    assert!(matches!(
+        snapshot.load("big"),
+        Err(SourceError::Files(FileSetError::TooManyFiles(_)))
+    ));
+}

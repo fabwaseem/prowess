@@ -11,6 +11,7 @@ mod inventory;
 mod lockfile;
 mod ops;
 mod plan;
+mod settings;
 #[cfg(test)]
 mod tests;
 mod transaction;

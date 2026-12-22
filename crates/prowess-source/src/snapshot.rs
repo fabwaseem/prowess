@@ -196,7 +196,8 @@ impl Snapshot {
     }
 
     /// Downloads several skills in one request, so that loading them needs no
-    /// more network. Paths that do not exist are left for `load` to report.
+    /// more network. Paths that do not exist or hold
+    /// too many files are left for `load` to report.
     pub fn prefetch<'a>(
         &self,
         paths: impl IntoIterator<Item = &'a str>,
@@ -204,20 +205,25 @@ impl Snapshot {
         let Place::Git { git, repo, entries } = &self.place else {
             return Ok(());
         };
-        let folders: Vec<&str> = paths.into_iter().collect();
-        let wanted = |path: &str| {
-            folders.iter().any(|folder| {
-                folder.is_empty()
-                    || path
-                        .strip_prefix(folder)
-                        .is_some_and(|rest| rest.starts_with('/'))
-            })
-        };
-        let files = entries
-            .iter()
-            .filter(|entry| entry.is_file())
-            .filter(|entry| wanted(&entry.path));
-        self.download(git, repo, files).map(drop)
+        let mut files = Vec::new();
+        for folder in paths {
+            let inside: Vec<&TreeEntry> = entries
+                .iter()
+                .filter(|entry| entry.is_file())
+                .filter(|entry| {
+                    folder.is_empty()
+                        || entry
+                            .path
+                            .strip_prefix(folder)
+                            .is_some_and(|rest| rest.starts_with('/'))
+                })
+                .collect();
+            // `load` refuses a skill with too many files; do not download it.
+            if inside.len() <= self.limits.max_files {
+                files.extend(inside);
+            }
+        }
+        self.download(git, repo, files.into_iter()).map(drop)
     }
 
     /// Loads all files of the skill at `path`, applying every safety check.

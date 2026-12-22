@@ -183,7 +183,12 @@ impl ScopeContext {
         let path = paths
             .into_iter()
             .find(|path| path.is_dir())
-            .ok_or_else(|| EngineError::NotInstalled(name.into()))?;
+            .ok_or_else(|| match managed {
+                Some(skill) if !skill.entry.disabled.is_empty() => {
+                    EngineError::Disabled(name.into())
+                }
+                _ => EngineError::NotInstalled(name.into()),
+            })?;
         let files =
             FileSet::from_dir(&path, &prowess_core::Limits::default()).map_err(|source| {
                 EngineError::Files {

@@ -28,7 +28,12 @@ pub struct LockEntry {
     pub version: Option<String>,
     pub checksum: String,
     pub agents: Vec<String>,
+    /// Folders that hold the skill now.
     pub targets: Vec<String>,
+    /// Folders it goes back to when it is enabled. Empty unless disabled, and
+    /// then `targets` is empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub disabled: Vec<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -119,7 +124,10 @@ fn check_entry(entry: &LockEntry, scope: Scope) -> Result<(), String> {
     if entry.revision.is_none() && !entry.source.starts_with("path:") {
         return Err("the revision is missing".into());
     }
-    for target in &entry.targets {
+    if !entry.disabled.is_empty() && !entry.targets.is_empty() {
+        return Err("it is both enabled and disabled".into());
+    }
+    for target in entry.targets.iter().chain(&entry.disabled) {
         // Removing a skill deletes `target/name`, so only folders that belong
         // to a known agent are accepted.
         if !AGENTS
@@ -150,6 +158,7 @@ mod tests {
             checksum: format!("sha256:{}", "0".repeat(64)),
             agents: vec!["claude-code".into()],
             targets: vec![".claude/skills".into()],
+            disabled: Vec::new(),
         }
     }
 

@@ -106,7 +106,7 @@ mod tests {
             ),
             (vec!["codex", "opencode"], Project, vec![".agents/skills"]),
             (vec!["roo", "gemini-cli"], User, vec![".agents/skills"]),
-            (vec!["cline"], Project, vec![".cline/skills"]),
+            (vec!["cline"], Project, vec![".agents/skills"]),
             (
                 vec!["claude-code", "codex", "opencode"],
                 Project,

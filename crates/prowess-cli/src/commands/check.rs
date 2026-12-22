@@ -206,7 +206,9 @@ impl App<'_> {
     ) -> Result<Vec<Audited>, Failure> {
         let context = self.scope(global)?;
         let inventory = context.inventory()?;
-        let managed = inventory.installed.iter().map(|skill| &skill.entry.name);
+        let enabled = inventory.installed.iter();
+        let enabled = enabled.filter(|skill| skill.entry.disabled.is_empty());
+        let managed = enabled.map(|skill| &skill.entry.name);
         let unmanaged = inventory.unmanaged.iter().map(|skill| &skill.name);
         let names: BTreeSet<&String> = managed.chain(unmanaged).collect();
         let mut results = Vec::new();

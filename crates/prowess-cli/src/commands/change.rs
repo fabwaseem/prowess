@@ -73,9 +73,9 @@ impl App<'_> {
         )
     }
 
-    fn choose_agents(&self, wanted: &[String]) -> Result<Vec<&'static Agent>, Failure> {
+    pub fn choose_agents(&self, wanted: &[String]) -> Result<Vec<&'static Agent>, Failure> {
         if wanted.is_empty() {
-            return Ok(self.engine.detected_agents());
+            return Ok(self.engine.default_agents()?);
         }
         wanted
             .iter()
@@ -117,11 +117,17 @@ impl App<'_> {
         &self,
         names: &[String],
         args: &ChangeArgs,
+        deep: bool,
         allow_critical: bool,
     ) -> Result<Outcome, Failure> {
         let context = self.scope(args.scope.global)?;
         self.ui.progress("Comparing with the original sources…");
-        let plan = self.engine.plan_adopt(&context, names, args.force)?;
+        let plan = self.engine.plan_adopt(&context, names, args.force, deep)?;
+        let differs = |problem: &Problem| problem.kind == ProblemKind::Differs;
+        if !deep && plan.skipped.iter().any(differs) {
+            self.ui
+                .warn("--deep looks further back for older versions, which can take minutes");
+        }
         let exit = self.report_skipped(&plan, "replaces these with the newest version");
         let mut outcome = self.carry_out(&context, plan, args, args.yes, allow_critical)?;
         if outcome.data["applied"] == true {
@@ -154,6 +160,23 @@ impl App<'_> {
         let context = self.scope(args.scope.global)?;
         let plan = self.engine.plan_remove(&context, names, args.force)?;
         self.carry_out(&context, plan, args, args.yes, false)
+    }
+
+    pub fn disable(&self, names: &[String], args: &ChangeArgs) -> Result<Outcome, Failure> {
+        let context = self.scope(args.scope.global)?;
+        let plan = self.engine.plan_disable(&context, names, args.force)?;
+        self.carry_out(&context, plan, args, args.yes, false)
+    }
+
+    pub fn enable(
+        &self,
+        names: &[String],
+        args: &ChangeArgs,
+        allow_critical: bool,
+    ) -> Result<Outcome, Failure> {
+        let context = self.scope(args.scope.global)?;
+        let plan = self.engine.plan_enable(&context, names, args.force)?;
+        self.carry_out(&context, plan, args, args.yes, allow_critical)
     }
 
     pub fn rollback(&self, id: Option<u64>, args: &ChangeArgs) -> Result<Outcome, Failure> {
@@ -265,6 +288,8 @@ impl App<'_> {
             Action::Repair => (CYAN, "complete"),
             Action::Unchanged => (DIM, "keep"),
             Action::Remove => (RED, "remove"),
+            Action::Disable => (YELLOW, "disable"),
+            Action::Enable => (GREEN, "enable"),
             Action::Restore if item.after.is_none() => (RED, "remove"),
             Action::Restore => (YELLOW, "restore"),
         };
@@ -284,7 +309,9 @@ impl App<'_> {
         }
         self.ui.say(line);
 
-        if let (Action::Install | Action::Repair, Some(entry)) = (item.action, &item.after) {
+        if let (Action::Install | Action::Repair | Action::Enable, Some(entry)) =
+            (item.action, &item.after)
+        {
             self.ui.say(format!("    for {}", entry.agents.join(", ")));
         }
         for target in &item.targets {
