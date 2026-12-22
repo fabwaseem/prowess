@@ -347,21 +347,23 @@ impl Git {
         if oids.is_empty() {
             return Ok(HashMap::new());
         }
+        // Asking for the objects by name would be shorter, but git before 2.45
+        // fails on the first one that is missing.
         let mut command = self.command(Some(repo));
-        command.args(["cat-file", "--batch-check"]);
-        let input = oids.iter().flat_map(|oid| [*oid, "\n"]).collect::<String>();
-        let out = self.run(
-            &mut command,
-            "look in the cache",
-            Some(input.into_bytes()),
-            LOCAL_TIMEOUT,
-        )?;
-        // `<oid> blob <size>` or `<oid> missing`.
+        command.args([
+            "cat-file",
+            "--batch-all-objects",
+            "--batch-check",
+            "--unordered",
+        ]);
+        let out = self.run(&mut command, "look in the cache", None, LOCAL_TIMEOUT)?;
+        let wanted: HashSet<&str> = oids.iter().copied().collect();
         Ok(String::from_utf8_lossy(&out)
             .lines()
             .filter_map(|line| {
                 let (oid, rest) = line.split_once(' ')?;
-                Some((oid.to_string(), rest.strip_prefix("blob ")?.parse().ok()?))
+                let size = rest.strip_prefix("blob ")?.parse().ok()?;
+                wanted.contains(oid).then(|| (oid.to_string(), size))
             })
             .collect())
     }
