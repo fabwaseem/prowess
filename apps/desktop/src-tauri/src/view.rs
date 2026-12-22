@@ -76,6 +76,59 @@ pub struct Details {
 
 #[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
+pub struct Scanned {
+    pub name: String,
+    pub description: Option<String>,
+    pub files: u32,
+    #[ts(type = "number")]
+    pub bytes: u64,
+    pub findings: Vec<FindingView>,
+    /// Why it could not be read.
+    pub problem: Option<String>,
+}
+
+/// `kind` is `same`, `added`, `removed`, or `gap` for lines left out.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct DiffLine {
+    pub kind: String,
+    pub line: Option<u32>,
+    pub text: String,
+}
+
+impl DiffLine {
+    pub fn gap() -> Self {
+        Self {
+            kind: "gap".into(),
+            line: None,
+            text: String::new(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectView {
+    pub file: String,
+    pub exists: bool,
+    pub policy: bool,
+    pub wanted: Vec<WantedRow>,
+    /// Installed, but not in the file.
+    pub unlisted: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct WantedRow {
+    pub name: String,
+    pub source: String,
+    pub follows: Option<String>,
+    /// Installed just as the file says.
+    pub in_step: bool,
+}
+
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
 pub struct FileRow {
     pub path: String,
     #[ts(type = "number")]
@@ -150,6 +203,15 @@ pub enum Request {
     /// Take over skills that something else installed.
     Adopt {
         names: Vec<String>,
+    },
+    /// Give an installed skill to more agents.
+    Extend {
+        name: String,
+        agents: Vec<String>,
+    },
+    /// Install what the project file lists.
+    Sync {
+        prune: bool,
     },
     Remove {
         names: Vec<String>,
@@ -375,6 +437,10 @@ mod tests {
             Overview::decl(&config),
             Details::decl(&config),
             FileRow::decl(&config),
+            Scanned::decl(&config),
+            DiffLine::decl(&config),
+            ProjectView::decl(&config),
+            WantedRow::decl(&config),
             Update::decl(&config),
             Rules::decl(&config),
             Change::decl(&config),

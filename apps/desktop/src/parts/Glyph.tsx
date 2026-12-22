@@ -1,44 +1,42 @@
 import { memo } from "react";
+import { HUES, topicOf } from "../topics";
+import { Icon } from "./Icon";
 
-const HUES = 6;
-const SPOTS = [6, 16, 26];
-
-/** FNV-1a: the same name always gives the same pattern. */
+/** FNV-1a: the same name always gives the same colour. */
 function hash(text: string) {
   let value = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) value = Math.imul(value ^ text.charCodeAt(i), 0x01000193);
   return value >>> 0;
 }
 
-/** The dots a skill is known by. Skills of one source share a colour. */
-export const Glyph = memo(function Glyph({ name, source, size = 36 }: { name: string; source: string | null; size?: number }) {
-  const bits = hash(name);
-  const bright = bits % 9;
-  const pattern = (bits >>> 8) & 0x1ff;
-  // Nearly empty patterns look alike, so those are turned around.
-  const lit = pattern.toString(2).replaceAll("0", "").length < 3 ? ~pattern : pattern;
+/** Two letters: `idea-refine` gives IR, `notes` gives No. */
+function initials(name: string) {
+  const [first = "", second] = name.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  return second ? (first[0]! + second[0]!).toUpperCase() : first.slice(0, 1).toUpperCase() + first.slice(1, 2);
+}
+
+/** A skill's icon: what it is about, or else its letters. */
+export const Glyph = memo(function Glyph({ name, size = 28 }: { name: string; size?: number }) {
+  const topic = topicOf(name);
+  const hue = topic?.hue ?? HUES[hash(name) % HUES.length];
   return (
-    <svg className={`glyph hue-${source ? hash(source) % HUES : "none"}`} width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
-      <rect width="32" height="32" rx="9" />
-      {SPOTS.flatMap((y, row) =>
-        SPOTS.map((x, column) => {
-          const spot = row * 3 + column;
-          const kind = spot === bright ? "bright" : (lit >>> spot) & 1 ? "on" : "off";
-          return <circle key={spot} cx={x} cy={y} r={kind === "off" ? 1.6 : 3.2} className={kind} />;
-        }),
-      )}
-    </svg>
+    <span className="glyph" data-hue={hue} style={{ "--size": `${size}px` } as React.CSSProperties} aria-hidden="true">
+      {topic ? <Icon of={topic.icon} size={Math.round(size * 0.58)} /> : initials(name)}
+    </span>
   );
 });
+
+const SPOTS = [6, 16, 26];
 
 /** The app's own mark. */
 export function Mark({ size = 26 }: { size?: number }) {
   return (
     <svg className="mark" width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
       {SPOTS.flatMap((y, row) =>
-        SPOTS.map((x, column) => (
-          <circle key={`${row}${column}`} cx={x} cy={y} r={row === 1 && column === 1 ? 5 : 3} className={row === 1 && column === 1 ? "bright" : "on"} />
-        )),
+        SPOTS.map((x, column) => {
+          const middle = row === 1 && column === 1;
+          return <circle key={`${row}${column}`} cx={x} cy={y} r={middle ? 5 : 3} className={middle ? "bright" : "on"} />;
+        }),
       )}
     </svg>
   );

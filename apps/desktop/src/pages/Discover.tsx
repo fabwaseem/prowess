@@ -12,6 +12,7 @@ import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { api, type Ask, count, plainSource, type Run } from "../api";
 import type { Offer, Overview, Source } from "../bindings";
 import { Glyph } from "../parts/Glyph";
+import { OfferDialog } from "../parts/OfferDialog";
 import { AgentIcon, Icon } from "../parts/Icon";
 
 /** Public places that are known to work. Being listed here is no promise that they are safe. */
@@ -31,6 +32,7 @@ export function Discover({ overview, busy, run, ask }: Props) {
   const [words, setWords] = useState("");
   const [sources, setSources] = useState<Source[]>();
   const [results, setResults] = useState<{ title: string; offers: Offer[] }>();
+  const [opened, setOpened] = useState<Offer>();
   const [agents, setAgents] = useState<string[]>(overview.defaultAgents);
 
   const loadSources = useCallback(async () => setSources(await api.sources()), []);
@@ -60,6 +62,8 @@ export function Discover({ overview, busy, run, ask }: Props) {
       await loadSources();
     });
 
+  const install = (offer: Offer) =>
+    ask({ kind: "install", source: offer.source, skills: [offer.path || offer.name], agents });
   const installed = new Map(overview.skills.map((skill) => [skill.name, skill.source]));
   const known = new Set(sources?.map(({ source }) => plainSource(source)));
   const examples = EXAMPLES.filter((source) => !known.has(plainSource(source)));
@@ -122,16 +126,18 @@ export function Discover({ overview, busy, run, ask }: Props) {
               const here = installed.get(offer.name) === offer.source;
               return (
                 <li key={`${offer.source} ${offer.path}`}>
-                  <Glyph name={offer.name} source={offer.source} size={44} />
-                  <h3>{offer.name}</h3>
+                  <Glyph name={offer.name} size={44} />
+                  <h3>
+                    <button aria-label={`Look at ${offer.name}`} onClick={() => setOpened(offer)}>
+                      {offer.name}
+                    </button>
+                  </h3>
                   <small>{plainSource(offer.source)}</small>
                   <p title={offer.description}>{offer.description}</p>
                   <button
                     disabled={busy || here || agents.length === 0}
                     aria-label={here ? `${offer.name} is installed` : `Install ${offer.name}`}
-                    onClick={() =>
-                      ask({ kind: "install", source: offer.source, skills: [offer.path || offer.name], agents })
-                    }
+                    onClick={() => install(offer)}
                   >
                     <Icon of={here ? Tick02Icon : Download04Icon} />
                     {here ? "Installed" : "Install"}
@@ -140,6 +146,14 @@ export function Discover({ overview, busy, run, ask }: Props) {
               );
             })}
           </ul>
+          {opened && (
+            <OfferDialog
+              offer={opened}
+              installed={installed.get(opened.name) === opened.source}
+              install={agents.length > 0 ? () => install(opened) : undefined}
+              close={() => setOpened(undefined)}
+            />
+          )}
         </>
       ) : (
         <>

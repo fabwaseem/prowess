@@ -1,25 +1,48 @@
-import { Alert02Icon, Cancel01Icon, CheckmarkCircle02Icon } from "@hugeicons/core-free-icons";
-import { useCallback, useEffect, useState } from "react";
+import {
+  Alert02Icon,
+  Cancel01Icon,
+  CheckmarkCircle02Icon,
+  FolderAddIcon,
+  Moon02Icon,
+  Refresh01Icon,
+  Sun03Icon,
+} from "@hugeicons/core-free-icons";
+import { type MouseEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { api, count, type Run } from "./api";
-import type { Overview, PlanView, Request, Update } from "./bindings";
+import type { Overview, PlanView, Request, Scanned, SkillRow, Update } from "./bindings";
 import { Agents } from "./pages/Agents";
 import { Discover } from "./pages/Discover";
 import { HealthPage } from "./pages/Health";
 import { History } from "./pages/History";
-import { Installed } from "./pages/Installed";
+import { ProjectPage } from "./pages/Project";
+import { Safety } from "./pages/Safety";
 import { Settings } from "./pages/Settings";
+import { Skills } from "./pages/Skills";
 import { Icon } from "./parts/Icon";
+import { Menu, type MenuItem } from "./parts/Menu";
 import { Palette } from "./parts/Palette";
 import { PlanReview } from "./parts/PlanReview";
-import { type Page, Sidebar } from "./parts/Sidebar";
+import { pagesFor, Sidebar } from "./parts/Sidebar";
 import { SkillPanel } from "./parts/SkillPanel";
+import { Splitter } from "./parts/Splitter";
+import { StatusBar } from "./parts/StatusBar";
+import { Summary } from "./parts/Summary";
 import { TitleBar } from "./parts/TitleBar";
+import { type Page, tester, useTrail } from "./place";
+import { skillMenu } from "./skillMenu";
+import { applyTheme } from "./theme";
 
 const READ_TIME = 6000;
+const SIDEBAR = "sidebar";
 
 export function App() {
-  const [page, setPage] = useState<Page>("Installed");
+  const { place, go, step, canGoBack, canGoForward } = useTrail({ page: "Skills", filter: "all" });
+  const { page } = place;
+  const open = useCallback((next: Page) => go({ page: next, filter: "all" }), [go]);
+  const [sidebar, setSidebar] = useState(() => localStorage.getItem(SIDEBAR) !== "hidden");
+  const [menu, setMenu] = useState<{ label: string; x: number; y: number; items: MenuItem[] }>();
   const [overview, setOverview] = useState<Overview>();
+  const [scan, setScan] = useState<ReadonlyMap<string, Scanned>>();
   const [updates, setUpdates] = useState<ReadonlyMap<string, Update>>();
   const [selected, setSelected] = useState<string>();
   const [plan, setPlan] = useState<PlanView>();
@@ -40,22 +63,50 @@ export function App() {
     }
   }, []);
 
-  const reload = useCallback(async () => setOverview(await api.overview()), []);
+  const reload = useCallback(async () => {
+    setOverview(await api.overview());
+    // Takes longer, and nothing has to wait for it.
+    api.scan().then(
+      (found) => setScan(new Map(found.map((skill) => [skill.name, skill]))),
+      (error) => setMessage({ text: `Could not check the skills: ${error}`, bad: true }),
+    );
+  }, []);
 
   useEffect(() => {
     void run("Reading your skills", reload);
   }, [run, reload]);
 
+  const project = !!overview?.project;
   useEffect(() => {
     const press = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        if (!document.querySelector("dialog[open]")) setPalette(true);
-      }
+      if (document.querySelector("dialog[open]")) return;
+      const key = event.key.toLowerCase();
+      const pages = pagesFor(project);
+      if (event.altKey && (key === "arrowleft" || key === "arrowright")) step(key === "arrowleft" ? -1 : 1);
+      else if (key === "f5") void run("Reading your skills", reload);
+      else if (key === "escape") return setSelected(undefined);
+      else if (!event.ctrlKey && !event.metaKey) return;
+      else if (key === "k") setPalette(true);
+      else if (key === "b") setSidebar((before) => !before);
+      else if (key === "r") void run("Reading your skills", reload);
+      else if (key === ",") open("Settings");
+      else if (key === "f") document.getElementById("filter")?.focus();
+      else if (pages[Number(key) - 1]) open(pages[Number(key) - 1]!);
+      else return;
+      event.preventDefault();
+    };
+    // The menu of a web page has nothing to offer here, except where one types.
+    const plain = (event: Event) => {
+      if (!(event.target instanceof Element && event.target.closest("input"))) event.preventDefault();
     };
     window.addEventListener("keydown", press);
-    return () => window.removeEventListener("keydown", press);
-  }, []);
+    window.addEventListener("contextmenu", plain);
+    return () => {
+      window.removeEventListener("keydown", press);
+      window.removeEventListener("contextmenu", plain);
+    };
+  }, [open, project, reload, run, step]);
+  useEffect(() => localStorage.setItem(SIDEBAR, sidebar ? "shown" : "hidden"), [sidebar]);
 
   // Good news goes by itself; a problem stays until it is read.
   useEffect(() => {
@@ -64,12 +115,16 @@ export function App() {
     return () => clearTimeout(timer);
   }, [message]);
 
-  const ask = (wanted: Request) =>
+  const ask = useCallback((wanted: Request) =>
     void run("Working out what would change", async () => {
       const found = await api.plan(wanted);
-      if (found.items.length === 0 && found.skipped.length === 0) return "Nothing to change.";
+      if (found.items.length === 0 && found.skipped.length === 0) {
+        return wanted.kind === "adopt"
+          ? "No tool noted where these skills came from, so Prowess cannot take them over. They keep working as they are."
+          : "Nothing to change.";
+      }
       setPlan(found);
-    });
+    }), [run]);
 
   const apply = (allowCritical: boolean) =>
     void run("Making the changes", async () => {
@@ -93,6 +148,8 @@ export function App() {
   const move = (doing: string, work: () => Promise<boolean | void>) =>
     void run(doing, async () => {
       if ((await work()) === false) return;
+      setScan(undefined);
+      if (page === "Project") open("Skills");
       setUpdates(undefined);
       setSelected(undefined);
       await reload();
@@ -113,81 +170,129 @@ export function App() {
     });
 
   const show = useCallback((name: string) => {
-    setPage("Installed");
     setSelected(name);
   }, []);
+  /** From another page: the skill may not be in the group that was listed last. */
+  const visit = useCallback((name: string) => {
+    open("Skills");
+    setSelected(name);
+  }, [open]);
+
+  const test = useMemo(() => tester(scan, updates), [scan, updates]);
+  const agents = overview?.agents;
+  const openMenu = useCallback(
+    (event: MouseEvent, skill: SkillRow) => {
+      event.preventDefault();
+      event.stopPropagation();
+      // A key press or a button has no place of its own.
+      const { left, bottom } = event.currentTarget.getBoundingClientRect();
+      const [x, y] = event.type === "contextmenu" && event.clientX > 0 ? [event.clientX, event.clientY] : [left, bottom + 4];
+      const items = skillMenu(skill, { agents: agents ?? [], busy: !!busy, ask, run, show });
+      setMenu({ label: skill.name, x, y, items });
+    },
+    [agents, busy, ask, run, show],
+  );
+  const closeMenu = useCallback(() => setMenu(undefined), []);
+
+  const openProject = () => move("Opening the project", api.chooseProject);
+  const commands: MenuItem[] = [
+    { icon: Refresh01Icon, label: "Check for updates", off: !!busy, act: checkUpdates },
+    { icon: FolderAddIcon, label: "Open a project folder", off: !!busy, act: openProject },
+    { icon: Refresh01Icon, label: "Read everything again", keys: "F5", off: !!busy, act: () => void run("Reading your skills", reload) },
+    { icon: Sun03Icon, label: "Light appearance", act: () => applyTheme("light") },
+    { icon: Moon02Icon, label: "Dark appearance", act: () => applyTheme("dark") },
+  ];
 
   const skill = overview?.skills.find((one) => one.name === selected);
   return (
-    <div className="shell">
-      <Sidebar
-        page={page}
-        go={setPage}
-        overview={overview}
-        busy={!!busy}
-        openProject={() => move("Opening the project", api.chooseProject)}
-        closeProject={() => move("Reading your skills", api.closeProject)}
+    <div className="shell" data-sidebar={sidebar || undefined}>
+      <TitleBar
+        sidebar={sidebar}
+        toggleSidebar={() => setSidebar(!sidebar)}
+        back={canGoBack ? () => step(-1) : undefined}
+        forward={canGoForward ? () => step(1) : undefined}
+        search={() => setPalette(true)}
       />
+      {sidebar && (
+        <Sidebar
+          place={place}
+          go={go}
+          overview={overview}
+          test={test}
+          busy={!!busy}
+          openRecent={(path) => move("Opening the project", () => api.openRecent(path))}
+          openProject={openProject}
+          closeProject={() => move("Reading your skills", api.closeProject)}
+        />
+      )}
       <div className="stage">
-        <TitleBar busy={busy} search={() => setPalette(true)} />
-        <div className="content">
-          <main>
-            {overview && page === "Installed" && (
-              <Installed
-                overview={overview}
-                updates={updates}
-                selected={skill?.name}
-                busy={!!busy}
-                ask={ask}
-                show={show}
-                checkUpdates={checkUpdates}
-                discover={() => setPage("Discover")}
-              />
-            )}
-            {overview && page === "Discover" && (
-              <Discover key={overview.project} overview={overview} busy={!!busy} run={run} ask={ask} />
-            )}
-            {overview && page === "Agents" && <Agents overview={overview} busy={!!busy} choose={chooseAgents} />}
-            {page === "Health" && <HealthPage key={overview?.project} run={run} busy={!!busy} />}
-            {overview && page === "History" && (
-              <History changes={overview.history} busy={!!busy} undo={() => ask({ kind: "undo" })} />
-            )}
-            {page === "Settings" && <Settings />}
-          </main>
-          {overview && skill && page === "Installed" && (
-            <SkillPanel
-              key={skill.name}
-              skill={skill}
-              agents={overview.agents}
-              update={updates?.get(skill.name)}
+        <main>
+          {overview && page === "Skills" && (
+            <Skills
+              overview={overview}
+              filter={place.filter}
+              test={test}
+              scan={scan}
+              updates={updates}
+              selected={skill?.name}
               busy={!!busy}
               ask={ask}
-              close={() => setSelected(undefined)}
+              show={show}
+              menu={openMenu}
+              checkUpdates={checkUpdates}
+              discover={() => open("Discover")}
             />
           )}
-        </div>
+          {project && overview && page === "Project" && (
+            <ProjectPage overview={overview} busy={!!busy} run={run} ask={ask} show={visit} />
+          )}
+          {overview && page === "Safety" && <Safety scan={scan} show={visit} />}
+          {overview && page === "Discover" && (
+            <Discover key={overview.project} overview={overview} busy={!!busy} run={run} ask={ask} />
+          )}
+          {overview && page === "Agents" && <Agents overview={overview} busy={!!busy} choose={chooseAgents} />}
+          {page === "Health" && <HealthPage key={overview?.project} run={run} busy={!!busy} />}
+          {overview && page === "History" && (
+            <History changes={overview.history} busy={!!busy} undo={() => ask({ kind: "undo" })} />
+          )}
+          {page === "Settings" && <Settings />}
+        </main>
+        {overview && page === "Skills" && (
+          <>
+            <Splitter />
+            {skill ? (
+              <SkillPanel
+                key={skill.name}
+                skill={skill}
+                agents={overview.agents}
+                update={updates?.get(skill.name)}
+                busy={!!busy}
+                ask={ask}
+                menu={openMenu}
+                close={() => setSelected(undefined)}
+              />
+            ) : (
+              <Summary overview={overview} test={test} updates={updates} busy={!!busy} ask={ask} go={go} checkUpdates={checkUpdates} />
+            )}
+          </>
+        )}
         <div className="toasts" role="status">
-          {busy ? (
-            <div className="toast">
-              <span className="spinner" />
-              {busy}…
+          {message && !busy && (
+            <div className="toast" data-bad={message.bad || undefined}>
+              <Icon of={message.bad ? Alert02Icon : CheckmarkCircle02Icon} />
+              <span>{message.text}</span>
+              <button className="ghost square" aria-label="Dismiss" onClick={() => setMessage(undefined)}>
+                <Icon of={Cancel01Icon} size={15} />
+              </button>
             </div>
-          ) : (
-            message && (
-              <div className="toast" data-bad={message.bad || undefined}>
-                <Icon of={message.bad ? Alert02Icon : CheckmarkCircle02Icon} />
-                <span>{message.text}</span>
-                <button className="square" aria-label="Dismiss" onClick={() => setMessage(undefined)}>
-                  <Icon of={Cancel01Icon} size={15} />
-                </button>
-              </div>
-            )
           )}
         </div>
       </div>
+      <StatusBar overview={overview} scanned={!!scan} test={test} busy={busy} go={go} />
+      {menu && <Menu {...menu} close={closeMenu} />}
       {plan && <PlanReview plan={plan} agents={overview?.agents ?? []} apply={apply} cancel={cancel} />}
       {palette && (
-        <Palette skills={overview?.skills ?? []} go={setPage} show={show} close={() => setPalette(false)} />
+        <Palette project={project} skills={overview?.skills ?? []} commands={commands} go={open} show={visit} close={() => setPalette(false)} />
       )}
     </div>
   );

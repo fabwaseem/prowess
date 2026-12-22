@@ -1,81 +1,114 @@
 import {
-  ArrowRight01Icon,
-  Cancel01Icon,
+  Alert02Icon,
   Clock04Icon,
   CompassIcon,
-  FolderOpenIcon,
-  Globe02Icon,
+  FileEditIcon,
+  FileValidationIcon,
   LibraryIcon,
+  PackageReceiveIcon,
+  PauseIcon,
   Pulse01Icon,
+  Refresh01Icon,
   Robot01Icon,
   Settings02Icon,
+  Shield01Icon,
 } from "@hugeicons/core-free-icons";
 import type { IconSvgElement } from "@hugeicons/react";
-import { folderName } from "../api";
+import type { ReactNode } from "react";
 import type { Overview } from "../bindings";
-import { Mark } from "./Glyph";
-import { Icon } from "./Icon";
-
-export const PAGES = ["Installed", "Discover", "Agents", "Health", "History", "Settings"] as const;
-export type Page = (typeof PAGES)[number];
+import { type Filter, FILTERS, type Page, type Place, type Test } from "../place";
+import { AgentIcon, Icon } from "./Icon";
+import { Places, type PlacesProps } from "./Places";
 
 export const PAGE_ICONS: Record<Page, IconSvgElement> = {
-  Installed: LibraryIcon,
+  Skills: LibraryIcon,
   Discover: CompassIcon,
-  Agents: Robot01Icon,
+  Project: FileValidationIcon,
+  Safety: Shield01Icon,
   Health: Pulse01Icon,
   History: Clock04Icon,
+  Agents: Robot01Icon,
   Settings: Settings02Icon,
 };
 
-interface Props {
-  page: Page;
-  go: (page: Page) => void;
+export const pagesFor = (project: boolean) =>
+  (Object.keys(PAGE_ICONS) as Page[]).filter((page) => project || page !== "Project");
+
+const FILTER_ICONS: Record<keyof typeof FILTERS, IconSvgElement> = {
+  all: LibraryIcon,
+  updates: Refresh01Icon,
+  risky: Alert02Icon,
+  changed: FileEditIcon,
+  disabled: PauseIcon,
+  foreign: PackageReceiveIcon,
+};
+
+interface Props extends Omit<PlacesProps, "project"> {
+  place: Place;
+  go: (place: Place) => void;
   overview?: Overview;
-  busy: boolean;
-  openProject: () => void;
-  closeProject: () => void;
+  test: Test;
 }
 
-export function Sidebar({ page, go, overview, busy, openProject, closeProject }: Props) {
-  const project = overview?.project;
-  const counts: Partial<Record<Page, number>> = {
-    Installed: overview?.skills.length,
-    Agents: overview?.agents.filter((agent) => agent.found).length,
+export function Sidebar({ place, go, overview, test, ...places }: Props) {
+  const skills = overview?.skills ?? [];
+  const many = (filter: Filter) => skills.filter((skill) => test(skill, filter)).length;
+  const filter = (id: Filter, name: string, icon: ReactNode) => {
+    const here = place.page === "Skills" && place.filter === id;
+    const tally = many(id);
+    if (tally === 0 && !here && id !== "all" && !id.startsWith("agent:")) return null;
+    return (
+      <Item key={id} name={name} icon={icon} tally={tally} here={here} warn={id === "risky"} go={() => go({ page: "Skills", filter: id })} />
+    );
   };
+  const page = (name: Page) => (
+    <Item key={name} name={name} icon={<Icon of={PAGE_ICONS[name]} size={17} />} here={place.page === name} go={() => go({ page: name, filter: "all" })} />
+  );
   return (
     <aside className="sidebar">
-      <div className="brand" data-tauri-drag-region>
-        <Mark />
-        Prowess
-      </div>
-
-      <div className="scope">
-        <button className="scope-main" disabled={busy} title={project ?? undefined} onClick={openProject}>
-          <Icon of={project ? FolderOpenIcon : Globe02Icon} size={20} />
-          <span>
-            <b>{project ? folderName(project) : "All my projects"}</b>
-            <small>{project ? "Change project" : "Open one project"}</small>
-          </span>
-          <Icon of={ArrowRight01Icon} size={16} />
-        </button>
-        {project && (
-          <button className="scope-close" disabled={busy} onClick={closeProject}>
-            <Icon of={Cancel01Icon} size={14} />
-            Close project
-          </button>
-        )}
-      </div>
-
-      <nav aria-label="Pages">
-        {PAGES.map((name) => (
-          <button key={name} aria-current={page === name ? "page" : undefined} onClick={() => go(name)}>
-            <Icon of={PAGE_ICONS[name]} size={20} />
-            <span>{name}</span>
-            {!!counts[name] && <span className="tally">{counts[name].toLocaleString()}</span>}
-          </button>
-        ))}
+      <Places project={overview?.project} {...places} />
+      <nav aria-label="Sidebar">
+        <ul>
+          {(Object.keys(FILTERS) as (keyof typeof FILTERS)[]).map((id) =>
+            filter(id, FILTERS[id], <Icon of={FILTER_ICONS[id]} size={17} />),
+          )}
+          {page("Discover")}
+        </ul>
+        <h2>By agent</h2>
+        <ul>
+          {overview?.agents
+            .filter((agent) => agent.found)
+            .map((agent) => filter(`agent:${agent.id}`, agent.name, <AgentIcon id={agent.id} size={17} />))}
+        </ul>
+        <h2>Manage</h2>
+        <ul>{pagesFor(!!overview?.project).slice(2, -1).map(page)}</ul>
+        <ul className="last">{page("Settings")}</ul>
       </nav>
     </aside>
+  );
+}
+
+interface ItemProps {
+  name: string;
+  icon: ReactNode;
+  tally?: number;
+  here: boolean;
+  warn?: boolean;
+  go: () => void;
+}
+
+function Item({ name, icon, tally, here, warn, go }: ItemProps) {
+  return (
+    <li>
+      <button aria-current={here ? "page" : undefined} onClick={go}>
+        {icon}
+        <span>{name}</span>
+        {tally !== undefined && (
+          <span className="tally" data-warn={warn || undefined}>
+            {tally.toLocaleString()}
+          </span>
+        )}
+      </button>
+    </li>
   );
 }

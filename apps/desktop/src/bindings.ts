@@ -36,6 +36,26 @@ follows: string | null, commit: string | null, folder: string | null, files: Arr
 
 export type FileRow = { path: string, bytes: number, };
 
+export type Scanned = { name: string, description: string | null, files: number, bytes: number, findings: Array<FindingView>, 
+/**
+ * Why it could not be read.
+ */
+problem: string | null, };
+
+export type DiffLine = { kind: string, line: number | null, text: string, };
+
+export type ProjectView = { file: string, exists: boolean, policy: boolean, wanted: Array<WantedRow>, 
+/**
+ * Installed, but not in the file.
+ */
+unlisted: Array<string>, };
+
+export type WantedRow = { name: string, source: string, follows: string | null, 
+/**
+ * Installed just as the file says.
+ */
+inStep: boolean, };
+
 export type Update = { name: string, 
 /**
  * Whether updating would bring it.
@@ -60,7 +80,7 @@ path: string, };
 
 export type Source = { source: string, skills: number, };
 
-export type Request = { "kind": "install", source: string, skills: Array<string>, agents: Array<string>, } | { "kind": "update", names: Array<string>, } | { "kind": "adopt", names: Array<string>, } | { "kind": "remove", names: Array<string>, } | { "kind": "enable", names: Array<string>, } | { "kind": "disable", names: Array<string>, } | { "kind": "undo" };
+export type Request = { "kind": "install", source: string, skills: Array<string>, agents: Array<string>, } | { "kind": "update", names: Array<string>, } | { "kind": "adopt", names: Array<string>, } | { "kind": "extend", name: string, agents: Array<string>, } | { "kind": "sync", prune: boolean, } | { "kind": "remove", names: Array<string>, } | { "kind": "enable", names: Array<string>, } | { "kind": "disable", names: Array<string>, } | { "kind": "undo" };
 
 export type PlanView = { id: number, items: Array<ItemView>, 
 /**

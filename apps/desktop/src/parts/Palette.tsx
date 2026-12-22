@@ -4,27 +4,31 @@ import { plainSource } from "../api";
 import type { SkillRow } from "../bindings";
 import { Glyph } from "./Glyph";
 import { Icon } from "./Icon";
-import { PAGE_ICONS, PAGES, type Page } from "./Sidebar";
+import type { MenuItem } from "./Menu";
+import type { Page } from "../place";
+import { PAGE_ICONS, pagesFor } from "./Sidebar";
 
 const MOST = 40;
 
 interface Props {
+  project: boolean;
   skills: SkillRow[];
+  commands: MenuItem[];
   go: (page: Page) => void;
   show: (skill: string) => void;
   close: () => void;
 }
 
-export function Palette({ skills, go, show, close }: Props) {
+export function Palette({ project, skills, commands, go, show, close }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [text, setText] = useState("");
   const [at, setAt] = useState(0);
   useEffect(() => dialog.current?.showModal(), []);
 
   const wanted = text.trim().toLowerCase();
-  const pages = PAGES.filter((page) => page.toLowerCase().includes(wanted)).map((page) => ({
+  const pages = pagesFor(project).filter((page) => page.toLowerCase().includes(wanted)).map((page) => ({
     key: `page ${page}`,
-    icon: <Icon of={PAGE_ICONS[page]} size={20} />,
+    icon: <Icon of={PAGE_ICONS[page]} size={18} />,
     name: page as string,
     note: "Page",
     pick: () => go(page),
@@ -34,13 +38,22 @@ export function Palette({ skills, go, show, close }: Props) {
     .slice(0, MOST)
     .map((skill) => ({
       key: `skill ${skill.name}`,
-      icon: <Glyph name={skill.name} source={skill.source} size={24} />,
+      icon: <Glyph name={skill.name} size={24} />,
       name: skill.name,
-      note: skill.source ? plainSource(skill.source) : "Not installed by Prowess",
+      note: skill.source ? plainSource(skill.source) : "From another tool",
       pick: () => show(skill.name),
     }));
+  const orders = commands
+    .filter((command) => !command.off && command.label.toLowerCase().includes(wanted))
+    .map((command) => ({
+      key: `command ${command.label}`,
+      icon: <Icon of={command.icon} size={18} />,
+      name: command.label,
+      note: command.keys ?? "Command",
+      pick: command.act,
+    }));
   // Someone who types is looking for a skill; someone who does not, for a page.
-  const items = wanted ? [...found, ...pages] : [...pages, ...found];
+  const items = wanted ? [...found, ...pages, ...orders] : [...pages, ...orders, ...found];
 
   const leave = () => dialog.current?.close();
   const pick = (index: number) => {
@@ -72,8 +85,8 @@ export function Palette({ skills, go, show, close }: Props) {
           aria-expanded="true"
           aria-controls="palette-list"
           aria-activedescendant={items.length > 0 ? `palette-${at}` : undefined}
-          aria-label="Skill or page"
-          placeholder="Skill or page"
+          aria-label="Skill, page or command"
+          placeholder="Skill, page or command"
           value={text}
           onKeyDown={press}
           onChange={(event) => {
@@ -98,7 +111,7 @@ export function Palette({ skills, go, show, close }: Props) {
           </li>
         ))}
       </ul>
-      {items.length === 0 && <p className="soft palette-none">Nothing installed is called that.</p>}
+      {items.length === 0 && <p className="soft palette-none">Nothing is called that.</p>}
     </dialog>
   );
 }

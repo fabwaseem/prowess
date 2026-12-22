@@ -6,7 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com). Versioning: [SemVer](htt
 
 ### Added
 - `source add` takes websites, so `search` and `recommend` cover them.
-- An early desktop app in `apps/desktop`, to run from source.
+- An early desktop app in `apps/desktop`, to run from source: see, compare, install, share between agents, and undo.
 
 ## [0.1.0] - 2026-12-23
 

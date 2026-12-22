@@ -1,0 +1,77 @@
+//! The open project: its file, and the projects opened before.
+
+use crate::desk::{Answer, Desk, display, say};
+use crate::view::{ProjectView, WantedRow};
+use std::path::{Path, PathBuf};
+
+const REMEMBERED: usize = 8;
+
+impl Desk {
+    /// `None` when no project is open.
+    pub fn project(&self) -> Answer<Option<ProjectView>> {
+        let context = self.context()?;
+        let Some(path) = context.manifest_path() else {
+            return Ok(None);
+        };
+        let manifest = context.manifest().map_err(say)?;
+        let exists = manifest.is_some();
+        let manifest = manifest.unwrap_or_default();
+        let drift = manifest.drift(&context.lockfile().map_err(say)?, &context);
+        let wanted = manifest.skills.iter().map(|(name, spec)| WantedRow {
+            name: name.clone(),
+            source: spec.origin.id(),
+            follows: Some(spec.requested.to_string()).filter(|text| !text.is_empty()),
+            in_step: !drift.changed.contains(name),
+        });
+        Ok(Some(ProjectView {
+            file: display(&path),
+            exists,
+            policy: manifest.policy.is_some(),
+            wanted: wanted.collect(),
+            unlisted: if exists { drift.extra } else { Vec::new() },
+        }))
+    }
+
+    /// Writes `prowess.toml` from what is installed. Never replaces one.
+    pub fn start_project_file(&self) -> Answer<()> {
+        let context = self.context()?;
+        context.init_manifest(&[]).map(drop).map_err(say)
+    }
+
+    fn recent_file(&self) -> PathBuf {
+        self.engine.settings_path().with_file_name("desktop.json")
+    }
+
+    /// Projects opened before that still exist, the last one first.
+    pub fn recent(&self) -> Vec<String> {
+        // Only a convenience: a file that cannot be read is an empty list.
+        let text = std::fs::read_to_string(self.recent_file()).unwrap_or_default();
+        let paths: Vec<String> = serde_json::from_str(&text).unwrap_or_default();
+        paths
+            .into_iter()
+            .filter(|path| Path::new(path).is_dir())
+            .collect()
+    }
+
+    /// Only a project from that list, so the window cannot name any folder.
+    pub fn open_recent(&self, path: &str) -> Answer<()> {
+        if !self.recent().iter().any(|known| known == path) {
+            return Err("this project was not opened before".into());
+        }
+        self.open(Some(path.into()))
+    }
+
+    pub(crate) fn remember(&self, project: &Path) -> Answer<()> {
+        let project = display(project);
+        let mut recent = self.recent();
+        recent.retain(|path| *path != project);
+        recent.insert(0, project);
+        recent.truncate(REMEMBERED);
+        let file = self.recent_file();
+        let text = serde_json::to_string_pretty(&recent).map_err(|error| error.to_string())?;
+        let folder = file.parent().unwrap_or(Path::new(""));
+        std::fs::create_dir_all(folder)
+            .and_then(|()| std::fs::write(&file, text))
+            .map_err(|error| format!("could not remember the project: {error}"))
+    }
+}

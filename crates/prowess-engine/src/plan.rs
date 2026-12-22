@@ -604,7 +604,6 @@ impl Plan {
         self.changes.is_empty() && self.before == self.after
     }
 
-    /// Names of skills with a critical finding that would be written.
     /// What a policy forbids. Nothing overrides this.
     pub fn refused(&self) -> Vec<Violation> {
         let refused = self
@@ -614,6 +613,7 @@ impl Plan {
         refused.cloned().collect()
     }
 
+    /// Names of skills with a critical finding that would be written.
     pub fn critical(&self) -> Vec<String> {
         self.items
             .iter()
@@ -627,13 +627,19 @@ impl Plan {
             .collect()
     }
 
-    /// Carries out the plan and returns the number of the change in history.
     /// The skills that will need `name`.
     pub fn needed_by(&self, name: &str) -> Vec<String> {
         let reasons = self.after.reasons(name).into_iter();
         reasons.filter_map(|mut reason| reason.path.pop()).collect()
     }
 
+    /// The files `name` would have, if any are to be written.
+    pub fn contents(&self, name: &str) -> Option<&FileSet> {
+        let mut changes = self.changes.iter().map(|planned| &planned.change);
+        changes.find(|change| change.name == name)?.new.as_ref()
+    }
+
+    /// Carries out the plan and returns the number of the change in history.
     pub fn apply(self, context: &ScopeContext, allow_critical: bool) -> Result<u64, EngineError> {
         let critical = self.critical();
         if !allow_critical && !critical.is_empty() {

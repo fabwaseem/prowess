@@ -1,0 +1,89 @@
+import type { IconSvgElement } from "@hugeicons/react";
+import { type KeyboardEvent, useEffect, useLayoutEffect, useRef } from "react";
+import { Icon } from "./Icon";
+
+export interface MenuItem {
+  icon: IconSvgElement;
+  label: string;
+  danger?: boolean;
+  off?: boolean;
+  /** Starts a new group. */
+  apart?: boolean;
+  keys?: string;
+  act: () => void;
+}
+
+interface Props {
+  label: string;
+  x: number;
+  y: number;
+  items: MenuItem[];
+  close: () => void;
+}
+
+const EDGE = 8;
+
+/** The menu a right click opens. */
+export function Menu({ label, x, y, items, close }: Props) {
+  const box = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const element = box.current;
+    if (!element) return;
+    const { width, height } = element.getBoundingClientRect();
+    element.style.left = `${Math.max(EDGE, Math.min(x, window.innerWidth - width - EDGE))}px`;
+    element.style.top = `${Math.max(EDGE, Math.min(y, window.innerHeight - height - EDGE))}px`;
+  }, [x, y]);
+  useEffect(() => {
+    const before = document.activeElement;
+    box.current?.querySelector<HTMLElement>("button:not(:disabled)")?.focus();
+    const leave = (event: Event) => {
+      if (!(event.target instanceof Node && box.current?.contains(event.target))) close();
+    };
+    document.addEventListener("pointerdown", leave);
+    window.addEventListener("resize", close);
+    window.addEventListener("blur", close);
+    return () => {
+      document.removeEventListener("pointerdown", leave);
+      window.removeEventListener("resize", close);
+      window.removeEventListener("blur", close);
+      if (before instanceof HTMLElement) before.focus({ preventScroll: true });
+    };
+  }, [close]);
+
+  const press = (event: KeyboardEvent) => {
+    event.stopPropagation();
+    if (event.key === "Escape" || event.key === "Tab") {
+      event.preventDefault();
+      close();
+      return;
+    }
+    const by = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+    if (!by) return;
+    event.preventDefault();
+    const buttons = [...(box.current?.querySelectorAll<HTMLElement>("button:not(:disabled)") ?? [])];
+    const at = buttons.indexOf(document.activeElement as HTMLElement);
+    buttons[(at + by + buttons.length) % buttons.length]?.focus();
+  };
+  return (
+    <div className="menu" role="menu" aria-label={label} ref={box} style={{ left: x, top: y }} onKeyDown={press}>
+      {items.map((item) => (
+        <button
+          key={item.label}
+          role="menuitem"
+          className={item.danger ? "danger" : undefined}
+          data-apart={item.apart || undefined}
+          disabled={item.off}
+          onMouseMove={(event) => event.currentTarget.focus()}
+          onClick={() => {
+            close();
+            item.act();
+          }}
+        >
+          <Icon of={item.icon} size={16} />
+          <span>{item.label}</span>
+          {item.keys && <kbd>{item.keys}</kbd>}
+        </button>
+      ))}
+    </div>
+  );
+}

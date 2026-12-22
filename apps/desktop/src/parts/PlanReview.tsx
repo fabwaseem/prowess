@@ -3,6 +3,7 @@ import type { IconSvgElement } from "@hugeicons/react";
 import { useState } from "react";
 import { count, plainSource } from "../api";
 import type { AgentRow, ItemView, PlanView } from "../bindings";
+import { Compare } from "./Compare";
 import { Dialog } from "./Dialog";
 import { Findings } from "./Findings";
 import { Glyph } from "./Glyph";
@@ -11,7 +12,7 @@ import { AgentIcon, Icon } from "./Icon";
 const VERBS: Record<string, string> = {
   install: "Install",
   update: "Update",
-  repair: "Complete",
+  repair: "Extend or repair",
   remove: "Remove",
   disable: "Disable",
   enable: "Enable",
@@ -34,14 +35,14 @@ export function PlanReview({ plan, agents, apply, cancel }: Props) {
   const removes = verb === "Remove";
 
   return (
-    <Dialog title={allowed ? "Review the changes" : "Nothing can be changed"} close={cancel}>
+    <Dialog wide={plan.items.some((item) => item.action === "update")} title={allowed ? "Review the changes" : "Nothing can be changed"} close={cancel}>
       {(leave) => (
         <>
           <div className="plan">
             <Notice icon={ShieldBanIcon} title="Your policy does not allow this" lines={plan.refused} bad />
-            <Notice icon={Alert02Icon} title="Left alone" lines={plan.skipped} />
+            <Notice icon={Alert02Icon} title={`Left alone: ${plan.skipped.length}`} lines={plan.skipped} />
             {plan.items.map((item) => (
-              <Item key={item.name} item={item} agents={agents} />
+              <Item key={item.name} plan={plan.id} item={item} agents={agents} />
             ))}
           </div>
           {allowed && plan.critical.length > 0 && (
@@ -86,7 +87,7 @@ function Notice({ icon, title, lines, bad }: { icon: IconSvgElement; title: stri
   );
 }
 
-function Item({ item, agents }: { item: ItemView; agents: AgentRow[] }) {
+function Item({ plan, item, agents }: { plan: number; item: ItemView; agents: AgentRow[] }) {
   const files = [
     ...item.added.map((file) => ["added", file] as const),
     ...item.changed.map((file) => ["changed", file] as const),
@@ -95,7 +96,7 @@ function Item({ item, agents }: { item: ItemView; agents: AgentRow[] }) {
   const moved = item.from && item.to && item.from !== item.to;
   return (
     <section className="plan-item">
-      <Glyph name={item.name} source={item.source} size={40} />
+      <Glyph name={item.name} size={40} />
       <div>
         <h3>
           {VERBS[item.action] ?? item.action} {item.name}
@@ -119,16 +120,11 @@ function Item({ item, agents }: { item: ItemView; agents: AgentRow[] }) {
           </code>
         ))}
         {item.action === "update" && files.length > 0 && (
-          <details>
-            <summary>{count(files.length, "file")} differ</summary>
-            <ul className="changed-files">
-              {files.map(([kind, file]) => (
-                <li key={file} data-kind={kind}>
-                  <code>{file}</code> <small>{kind}</small>
-                </li>
-              ))}
-            </ul>
-          </details>
+          <div className="changed-files">
+            {files.map(([kind, file]) => (
+              <Compare key={file} plan={plan} name={item.name} path={file} kind={kind} />
+            ))}
+          </div>
         )}
         {item.findings.length > 0 && <Findings of={item.findings} label={`Findings in ${item.name}`} />}
         {item.action === "install" && item.findings.length === 0 && (

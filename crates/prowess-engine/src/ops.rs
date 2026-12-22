@@ -76,6 +76,11 @@ impl Fetched {
         self.snapshot.revision.as_deref()
     }
 
+    /// The files of one skill, without installing it.
+    pub fn load(&self, candidate: &Candidate) -> Result<FileSet, EngineError> {
+        Ok(self.snapshot.load(&candidate.path)?)
+    }
+
     /// Published skills, or the hidden ones if there is nothing else.
     pub fn offered(&self) -> Vec<&Candidate> {
         let all = &self.snapshot.candidates;

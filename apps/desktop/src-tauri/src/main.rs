@@ -4,15 +4,47 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod desk;
+mod look;
+mod project;
+#[cfg(test)]
+mod tests;
 mod view;
 
 use desk::Desk;
 use prowess_engine::Engine;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, State, Theme, WebviewWindow};
 use tauri_plugin_dialog::DialogExt;
-use view::{Details, Health, Offer, Overview, PlanView, Request, Rules, Source, Update};
+use tauri_plugin_opener::OpenerExt;
+use view::{
+    Details, DiffLine, Health, Offer, Overview, PlanView, ProjectView, Request, Rules, Scanned,
+    Source, Update,
+};
 
 type Answer<T> = Result<T, String>;
+
+/// Gives the window the look the page has. Returns whether the system draws a
+/// material behind the page, which may then be see-through.
+#[tauri::command(async)]
+fn dress_window(window: WebviewWindow, theme: &str) -> Answer<bool> {
+    let theme = match theme {
+        "light" => Some(Theme::Light),
+        "dark" => Some(Theme::Dark),
+        _ => None,
+    };
+    window.set_theme(theme).map_err(|error| error.to_string())?;
+    Ok(has_material(&window))
+}
+
+/// Mica exists from Windows 11 on.
+#[cfg(windows)]
+fn has_material(window: &WebviewWindow) -> bool {
+    window_vibrancy::apply_mica(window, None).is_ok()
+}
+
+#[cfg(not(windows))]
+fn has_material(_: &WebviewWindow) -> bool {
+    false
+}
 
 /// The folder is chosen in a system dialog, so the web view never names one.
 /// Returns false if the user cancelled.
@@ -44,6 +76,57 @@ fn details(desk: State<'_, Desk>, name: String) -> Answer<Details> {
 #[tauri::command(async)]
 fn read_file(desk: State<'_, Desk>, name: String, path: String) -> Answer<String> {
     desk.read_file(&name, &path)
+}
+
+#[tauri::command(async)]
+fn scan(desk: State<'_, Desk>) -> Answer<Vec<Scanned>> {
+    desk.scan()
+}
+
+#[tauri::command(async)]
+fn inspect(desk: State<'_, Desk>, source: String, path: String) -> Answer<Details> {
+    desk.inspect(&source, &path)
+}
+
+#[tauri::command(async)]
+fn read_inspected(desk: State<'_, Desk>, path: String) -> Answer<String> {
+    desk.read_inspected(&path)
+}
+
+#[tauri::command(async)]
+fn compare(desk: State<'_, Desk>, id: u32, name: String, path: String) -> Answer<Vec<DiffLine>> {
+    desk.compare(id, &name, &path)
+}
+
+#[tauri::command(async)]
+fn project(desk: State<'_, Desk>) -> Answer<Option<ProjectView>> {
+    desk.project()
+}
+
+#[tauri::command(async)]
+fn start_project_file(desk: State<'_, Desk>) -> Answer<()> {
+    desk.start_project_file()
+}
+
+#[tauri::command(async)]
+fn recent(desk: State<'_, Desk>) -> Vec<String> {
+    desk.recent()
+}
+
+#[tauri::command(async)]
+fn open_recent(desk: State<'_, Desk>, path: String) -> Answer<()> {
+    desk.open_recent(&path)
+}
+
+/// Shows a skill's folder in the file manager. The page names a skill, not a
+/// folder.
+#[tauri::command(async)]
+fn reveal(app: AppHandle, desk: State<'_, Desk>, name: String) -> Answer<()> {
+    let folder = desk.folder(&name)?;
+    let opener = app.opener();
+    opener
+        .reveal_item_in_dir(folder)
+        .map_err(|error| error.to_string())
 }
 
 #[tauri::command(async)]
@@ -109,13 +192,24 @@ fn main() {
     };
     let result = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
         .manage(Desk::new(engine))
         .invoke_handler(tauri::generate_handler![
+            dress_window,
             choose_project,
             close_project,
             overview,
             details,
             read_file,
+            scan,
+            inspect,
+            read_inspected,
+            compare,
+            project,
+            start_project_file,
+            recent,
+            open_recent,
+            reveal,
             updates,
             rules,
             choose_agents,

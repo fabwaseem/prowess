@@ -1,20 +1,20 @@
 import {
   Cancel01Icon,
   Delete02Icon,
-  File01Icon,
+  Add01Icon,
+  MoreHorizontalIcon,
   PackageReceiveIcon,
   PauseIcon,
   PlayIcon,
   Refresh01Icon,
-  ShieldCheckIcon,
 } from "@hugeicons/core-free-icons";
-import { useEffect, useState } from "react";
-import { api, type Ask, count, plainSource } from "../api";
+import { type MouseEvent, useCallback, useEffect, useState } from "react";
+import { api, type Ask, plainSource } from "../api";
 import type { AgentRow, Details, SkillRow, Update } from "../bindings";
-import { Dialog } from "./Dialog";
-import { Findings } from "./Findings";
+import { couldUse } from "../skillMenu";
 import { Glyph } from "./Glyph";
 import { AgentIcon, Icon } from "./Icon";
+import { SkillBody } from "./SkillBody";
 
 interface Props {
   skill: SkillRow;
@@ -22,16 +22,15 @@ interface Props {
   update?: Update;
   busy: boolean;
   ask: Ask;
+  menu: (event: MouseEvent, skill: SkillRow) => void;
   close: () => void;
 }
 
-const size = (bytes: number) => (bytes < 1024 ? `${bytes} B` : `${Math.ceil(bytes / 1024).toLocaleString()} KB`);
-
-export function SkillPanel({ skill, agents, update, busy, ask, close }: Props) {
+export function SkillPanel({ skill, agents, update, busy, ask, menu, close }: Props) {
   const { name, condition } = skill;
   const [details, setDetails] = useState<Details>();
   const [problem, setProblem] = useState<string>();
-  const [file, setFile] = useState<{ path: string; text: string }>();
+  const [whole, setWhole] = useState(false);
 
   // `skill` is a new object after every change, so this follows along.
   useEffect(() => {
@@ -45,40 +44,60 @@ export function SkillPanel({ skill, agents, update, busy, ask, close }: Props) {
       current = false;
     };
   }, [name, skill]);
-
-  const open = (path: string) =>
-    api.readFile(name, path).then(
-      (text) => setFile({ path, text }),
-      (error) => setFile({ path, text: `Cannot be shown: ${error}` }),
-    );
+  const read = useCallback((path: string) => api.readFile(name, path), [name]);
 
   const names = [name];
   const sees = agents.filter((agent) => skill.visibleTo.includes(agent.id));
+  const description = details?.description;
   return (
     <aside className="panel" aria-label={`About ${name}`}>
-      <button className="ghost square panel-close" aria-label="Close details" onClick={close}>
-        <Icon of={Cancel01Icon} />
-      </button>
       <div className="panel-head">
-        <Glyph name={name} source={skill.source} size={56} />
-        <h2>{name}</h2>
-        <p className="soft">
-          {skill.source ? plainSource(skill.source) : "Not installed by Prowess"}
-          {skill.version && <span className="version">{skill.version}</span>}
-        </p>
+        <Glyph name={name} size={44} />
+        <div>
+          <h2>{name}</h2>
+          <p className="soft">
+            {skill.source ? plainSource(skill.source) : "From another tool"}
+            {skill.version && <span className="version">{skill.version}</span>}
+          </p>
+        </div>
+        <div className="panel-tools">
+          <button className="ghost square" aria-label="More" title="More" onClick={(event) => menu(event, skill)}>
+            <Icon of={MoreHorizontalIcon} size={17} />
+          </button>
+          <button className="ghost square" aria-label="Close details" title="Close (Esc)" onClick={close}>
+            <Icon of={Cancel01Icon} size={16} />
+          </button>
+        </div>
       </div>
+
+      {description && (
+        <button
+          className="description"
+          aria-expanded={whole}
+          aria-label={whole ? "Show less of the description" : "Show the whole description"}
+          data-whole={whole || undefined}
+          onClick={() => setWhole(!whole)}
+        >
+          {description}
+        </button>
+      )}
 
       <div className="panel-actions">
         {condition === "unmanaged" ? (
-          <button className="primary" disabled={busy} onClick={() => ask({ kind: "adopt", names })}>
-            <Icon of={PackageReceiveIcon} />
-            Take over
+          <button
+            className="primary"
+            title="Finds where it came from, so that Prowess can keep it up to date"
+            disabled={busy}
+            onClick={() => ask({ kind: "adopt", names })}
+          >
+            <Icon of={PackageReceiveIcon} size={16} />
+            Find its source and take over
           </button>
         ) : (
           <>
             {condition === "disabled" ? (
               <button className="primary" disabled={busy} onClick={() => ask({ kind: "enable", names })}>
-                <Icon of={PlayIcon} />
+                <Icon of={PlayIcon} size={16} />
                 Enable
               </button>
             ) : (
@@ -88,114 +107,44 @@ export function SkillPanel({ skill, agents, update, busy, ask, close }: Props) {
                   disabled={busy}
                   onClick={() => ask({ kind: "update", names })}
                 >
-                  <Icon of={Refresh01Icon} />
+                  <Icon of={Refresh01Icon} size={16} />
                   Update
                 </button>
                 <button disabled={busy} onClick={() => ask({ kind: "disable", names })}>
-                  <Icon of={PauseIcon} />
+                  <Icon of={PauseIcon} size={16} />
                   Disable
                 </button>
               </>
             )}
             <button className="danger" disabled={busy} onClick={() => ask({ kind: "remove", names })}>
-              <Icon of={Delete02Icon} />
+              <Icon of={Delete02Icon} size={16} />
               Remove
             </button>
           </>
         )}
       </div>
-      {condition === "unmanaged" && (
-        <p className="soft">
-          Something else put this here. If Prowess finds where it came from, it can keep it up to date from now on.
-        </p>
-      )}
       {update && <p className="hint">{update.message}</p>}
       {problem && <p className="hint bad">{problem}</p>}
-      {details?.description && <p className="description">{details.description}</p>}
 
-      <h3>Who can use it</h3>
-      {sees.length > 0 ? (
-        <ul className="agent-tags lit">
-          {sees.map((agent) => (
-            <li key={agent.id}>
-              <AgentIcon id={agent.id} size={15} />
-              {agent.name}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="soft">No agent sees it at the moment.</p>
-      )}
-      {skill.neededBy.length > 0 && <p>Needed by {skill.neededBy.join(", ")}</p>}
-
-      {details && (
-        <>
-          {details.folder && (
-            <>
-              <h3>Safety check</h3>
-              {details.findings.length > 0 ? (
-                <Findings of={details.findings} label="Findings" />
-              ) : (
-                <p className="clear">
-                  <Icon of={ShieldCheckIcon} />
-                  No known danger signs. That does not prove it is safe.
-                </p>
-              )}
-            </>
-          )}
-          {details.files.length > 0 && (
-            <>
-              <h3>{count(details.files.length, "file")}</h3>
-              <ul className="files">
-                {details.files.map((entry) => (
-                  <li key={entry.path}>
-                    <button onClick={() => void open(entry.path)}>
-                      <Icon of={File01Icon} size={16} />
-                      <span>{entry.path}</span>
-                      <small>{size(entry.bytes)}</small>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-          <Facts details={details} />
-        </>
-      )}
-      {file && (
-        <Dialog wide title={file.path} close={() => setFile(undefined)}>
-          {() => (
-            <pre className="file" tabIndex={0}>
-              {file.text}
-            </pre>
-          )}
-        </Dialog>
-      )}
-    </aside>
-  );
-}
-
-function Facts({ details }: { details: Details }) {
-  const facts = [
-    ["Follows", details.follows],
-    ["Commit", details.commit],
-    ["Licence", details.license],
-    ["Requires", details.requires],
-    ["Allowed tools", details.allowedTools],
-    ["Folder", details.folder],
-  ].filter(([, value]) => value);
-  if (facts.length === 0) return null;
-  return (
-    <>
-      <h3>Details</h3>
-      <dl>
-        {facts.map(([label, value]) => (
-          <div key={label}>
-            <dt>{label}</dt>
-            <dd>{value}</dd>
-          </div>
+      <ul className="agent-tags lit" aria-label="Who can use it">
+        {sees.map((agent) => (
+          <li key={agent.id} data-absent={!agent.found || undefined}>
+            <AgentIcon id={agent.id} size={14} />
+            {agent.name}
+          </li>
         ))}
-      </dl>
-    </>
+        {couldUse(skill, agents).map((agent) => (
+          <li key={agent.id} className="give">
+            <button disabled={busy} title={`Give it to ${agent.name}`} onClick={() => ask({ kind: "extend", name, agents: [agent.id] })}>
+              <Icon of={Add01Icon} size={13} />
+              {agent.name}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {sees.length === 0 && <p className="soft">No agent sees it at the moment.</p>}
+      {skill.neededBy.length > 0 && <p className="needed">Needed by {skill.neededBy.join(", ")}</p>}
+      {details && <SkillBody key={details.files.length > 0 ? "files" : "none"} details={details} read={read} />}
+    </aside>
   );
 }
