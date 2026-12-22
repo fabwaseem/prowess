@@ -11,7 +11,10 @@ work=$(mktemp -d)
 server=
 cleanup() {
   if [ -n "$server" ]; then kill "$server" 2>/dev/null || true; wait "$server" 2>/dev/null || true; fi
-  cd / && rm -rf "$work"
+  cd /
+  # Windows keeps the folder busy for a moment after the server has stopped.
+  for _ in 1 2 3 4 5; do rm -rf "$work" 2> /dev/null && return; sleep 1; done
+  echo "could not delete $work" >&2
 }
 trap cleanup EXIT
 
