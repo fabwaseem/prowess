@@ -76,6 +76,18 @@ export type Change = { id: number, command: string, time: number, };
 
 export type Health = { level: string, message: string, fix: string | null, };
 
+export type AppInfo = { version: string, 
+/**
+ * Whether this copy can be updated from within.
+ */
+updates: boolean, };
+
+export type NewVersion = { version: string, 
+/**
+ * Markdown.
+ */
+notes: string, };
+
 export type Wish = { id: string, name: string, source: string, 
 /**
  * In the agent's own words.

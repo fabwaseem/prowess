@@ -28,10 +28,12 @@ import { SkillPanel } from "./parts/SkillPanel";
 import { Splitter } from "./parts/Splitter";
 import { StatusBar } from "./parts/StatusBar";
 import { Summary } from "./parts/Summary";
+import { UpdateDialog } from "./parts/UpdateDialog";
 import { TitleBar } from "./parts/TitleBar";
 import { type Page, tester, useTrail } from "./place";
 import { skillMenu } from "./skillMenu";
 import { applyTheme } from "./theme";
+import { useUpdates } from "./useUpdates";
 
 const READ_TIME = 6000;
 const SIDEBAR = "sidebar";
@@ -49,6 +51,8 @@ export function App() {
   const [plan, setPlan] = useState<PlanView>();
   /** What an agent asked for, while it is being looked at. */
   const [wished, setWished] = useState<Offer>();
+  const updating = useUpdates();
+  const [newOpen, setNewOpen] = useState(false);
   const [palette, setPalette] = useState(false);
   const [busy, setBusy] = useState<string>();
   const [message, setMessage] = useState<{ text: string; bad: boolean }>();
@@ -275,7 +279,7 @@ export function App() {
           {overview && page === "History" && (
             <History changes={overview.history} busy={!!busy} undo={() => ask({ kind: "undo" })} />
           )}
-          {page === "Settings" && <Settings />}
+          {page === "Settings" && <Settings run={run} busy={!!busy} updates={updating} showNew={() => setNewOpen(true)} />}
         </main>
         {overview && page === "Skills" && (
           <>
@@ -308,7 +312,7 @@ export function App() {
           )}
         </div>
       </div>
-      <StatusBar overview={overview} scanned={!!scan} test={test} busy={busy} go={go} />
+      <StatusBar overview={overview} scanned={!!scan} test={test} busy={busy} go={go} newVersion={updating.ready?.version} showNew={() => setNewOpen(true)} />
       {menu && <Menu {...menu} close={closeMenu} />}
       {plan && <PlanReview plan={plan} agents={overview?.agents ?? []} apply={apply} cancel={cancel} />}
       {wished && overview && (
@@ -321,6 +325,13 @@ export function App() {
               : undefined
           }
           close={() => setWished(undefined)}
+        />
+      )}
+      {newOpen && updating.ready && (
+        <UpdateDialog
+          found={updating.ready}
+          install={() => void run("Installing the new version", api.installUpdate)}
+          close={() => setNewOpen(false)}
         />
       )}
       {palette && (

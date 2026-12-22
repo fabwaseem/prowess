@@ -9,11 +9,13 @@ mod own;
 mod project;
 #[cfg(test)]
 mod tests;
+mod update;
 mod view;
 
 use desk::Desk;
 use prowess_engine::Engine;
-use tauri::{AppHandle, State, Theme, WebviewWindow};
+use tauri::path::BaseDirectory;
+use tauri::{AppHandle, Manager, State, Theme, WebviewWindow};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
 use view::{
@@ -45,6 +47,17 @@ fn has_material(window: &WebviewWindow) -> bool {
 #[cfg(not(windows))]
 fn has_material(_: &WebviewWindow) -> bool {
     false
+}
+
+/// The licences of what is inside the app. Only the packages have the list.
+#[tauri::command(async)]
+fn licences(app: AppHandle) -> Answer<String> {
+    let file = app
+        .path()
+        .resolve("THIRD-PARTY.txt", BaseDirectory::Resource)
+        .map_err(|error| error.to_string())?;
+    std::fs::read_to_string(file)
+        .map_err(|_| "The list is made when Prowess is packed, and this one was not.".into())
 }
 
 /// The folder is chosen in a system dialog, so the web view never names one.
@@ -236,8 +249,13 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .manage(Desk::new(engine))
+        .setup(|app| Ok(update::set_up(app.handle())?))
         .invoke_handler(tauri::generate_handler![
             dress_window,
+            update::app_info,
+            update::fetch_update,
+            update::install_update,
+            licences,
             choose_project,
             close_project,
             overview,

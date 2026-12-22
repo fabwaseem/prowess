@@ -1,9 +1,11 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
+  AppInfo,
   Details,
   DiffLine,
   FindingView,
   Health,
+  NewVersion,
   Offer,
   Overview,
   PlanView,
@@ -18,6 +20,12 @@ import type {
 export const api = {
   /** Tells the system which look the window has. True if it draws a material behind the page. */
   dressWindow: (theme: string) => invoke<boolean>("dress_window", { theme }),
+  appInfo: () => invoke<AppInfo>("app_info"),
+  /** Downloads a newer version of Prowess, if there is one. */
+  fetchUpdate: () => invoke<NewVersion | null>("fetch_update"),
+  /** Does not come back unless it fails. */
+  installUpdate: () => invoke<void>("install_update"),
+  licences: () => invoke<string>("licences"),
   chooseProject: () => invoke<boolean>("choose_project"),
   closeProject: () => invoke<void>("close_project"),
   overview: () => invoke<Overview>("overview"),

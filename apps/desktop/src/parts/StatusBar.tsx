@@ -1,4 +1,4 @@
-import { Alert02Icon, CheckmarkCircle02Icon, ShieldCheckIcon } from "@hugeicons/core-free-icons";
+import { Alert02Icon, CheckmarkCircle02Icon, ShieldCheckIcon, SparklesIcon } from "@hugeicons/core-free-icons";
 import { count } from "../api";
 import type { Overview } from "../bindings";
 import type { Place, Test } from "../place";
@@ -10,9 +10,12 @@ interface Props {
   test: Test;
   busy?: string;
   go: (place: Place) => void;
+  /** The version of Prowess that waits to be installed. */
+  newVersion?: string;
+  showNew: () => void;
 }
 
-export function StatusBar({ overview, scanned, test, busy, go }: Props) {
+export function StatusBar({ overview, scanned, test, busy, go, newVersion, showNew }: Props) {
   const skills = overview?.skills ?? [];
   const risky = skills.filter((skill) => test(skill, "risky")).length;
   return (
@@ -31,6 +34,12 @@ export function StatusBar({ overview, scanned, test, busy, go }: Props) {
             </button>
           )}
         </>
+      )}
+      {newVersion && (
+        <button className="new-version" onClick={showNew}>
+          <Icon of={SparklesIcon} size={13} />
+          Prowess {newVersion} is ready
+        </button>
       )}
       <span className="doing" role="status">
         {busy ? <i className="spinner" /> : <Icon of={CheckmarkCircle02Icon} size={13} />}

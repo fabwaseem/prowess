@@ -62,6 +62,24 @@ pub struct Overview {
     pub suggestions: Vec<Wish>,
 }
 
+/// Prowess itself.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct AppInfo {
+    pub version: String,
+    /// Whether this copy can be updated from within.
+    pub updates: bool,
+}
+
+/// A version of Prowess that is downloaded and ready to be installed.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct NewVersion {
+    pub version: String,
+    /// Markdown.
+    pub notes: String,
+}
+
 /// A skill that an agent asks for.
 #[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -485,6 +503,8 @@ mod tests {
             Rules::decl(&config),
             Change::decl(&config),
             Health::decl(&config),
+            AppInfo::decl(&config),
+            NewVersion::decl(&config),
             Wish::decl(&config),
             Offer::decl(&config),
             Source::decl(&config),

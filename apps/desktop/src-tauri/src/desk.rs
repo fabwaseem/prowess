@@ -17,6 +17,8 @@ const RESULTS: usize = 60;
 pub struct Desk {
     pub(crate) engine: Engine,
     state: Mutex<State>,
+    /// Held while skills are being changed.
+    changing: Mutex<()>,
 }
 
 #[derive(Default)]
@@ -49,12 +51,18 @@ impl Desk {
         Self {
             engine,
             state: Mutex::default(),
+            changing: Mutex::default(),
         }
     }
 
     pub(crate) fn state(&self) -> MutexGuard<'_, State> {
         // A panic elsewhere leaves nothing half done in here.
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Waits for a change that is under way and keeps others from starting.
+    pub(crate) fn no_changes(&self) -> MutexGuard<'_, ()> {
+        self.changing.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     pub(crate) fn context(&self) -> Answer<ScopeContext> {
@@ -276,6 +284,7 @@ impl Desk {
     pub fn apply(&self, id: u32, allow_critical: bool) -> Answer<()> {
         let pending = self.state().pending.take_if(|(pending, ..)| *pending == id);
         let (_, plan, context) = pending.ok_or("this plan is no longer current; make a new one")?;
+        let _changing = self.no_changes();
         plan.apply(&context, allow_critical).map_err(say)?;
         Ok(())
     }

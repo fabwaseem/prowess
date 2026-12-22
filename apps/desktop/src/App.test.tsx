@@ -1,7 +1,7 @@
 import { clearMocks, mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "./App";
 import type { Scanned, AgentRow, Details, Overview, PlanView, SkillRow } from "./bindings";
 
@@ -51,7 +51,7 @@ beforeEach(() => {
     this.dispatchEvent(new Event("close"));
   };
   calls = [];
-  answers = { overview, plan, details, sources: [], health: [], rules: { active: false, broken: [] }, updates: [], scan: [scanned], recent: [], project: null, dress_window: false };
+  answers = { overview, plan, details, sources: [], health: [], rules: { active: false, broken: [] }, updates: [], scan: [scanned], recent: [], project: null, dress_window: false, app_info: { version: "0.1.0", updates: false } };
   localStorage.clear();
   mockWindows("main");
   mockIPC((command, args) => {
@@ -312,4 +312,55 @@ test("a new skill needs a valid name and can be installed at once", async () => 
   expect(asked("create_skill")).toEqual([{ name: "my-notes", description: "Writes." }]);
   await user.click(await screen.findByRole("button", { name: "Install my-notes" }));
   expect(asked("plan").length).toBe(1);
+});
+
+test("the licences of what is inside can be read", async () => {
+  const user = userEvent.setup();
+  answers.licences = "react 19 (MIT)";
+  render(<App />);
+  await user.click(await screen.findByRole("button", { name: "Settings" }));
+  await user.click(screen.getByRole("button", { name: "Show their licences" }));
+  expect(within(await screen.findByRole("dialog", { name: "Licences" })).getByText("react 19 (MIT)")).toBeTruthy();
+});
+
+test("a new version is fetched by itself and installed only when asked", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  answers.app_info = { version: "0.1.0", updates: true };
+  answers.fetch_update = { version: "0.2.0", notes: "Faster **lists**." };
+  answers.install_update = new Error("the disk is full");
+  render(<App />);
+  await screen.findByRole("button", { name: "pdf" });
+  expect(asked("fetch_update").length).toBe(0);
+  await vi.advanceTimersByTimeAsync(5000);
+  await user.click(await screen.findByRole("button", { name: "Prowess 0.2.0 is ready" }));
+  expect(within(screen.getByRole("dialog", { name: "Prowess 0.2.0" })).getByText("lists")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Later" }));
+  expect(asked("install_update").length).toBe(0);
+  await user.click(screen.getByRole("button", { name: "Prowess 0.2.0 is ready" }));
+  await user.click(screen.getByRole("button", { name: "Update and restart" }));
+  expect(await screen.findByText("the disk is full")).toBeTruthy();
+  vi.useRealTimers();
+});
+
+test("looking for new versions can be turned off, and copies built from source never look", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  const { unmount } = render(<App />);
+  await user.click(await screen.findByRole("button", { name: "Settings" }));
+  expect(screen.getByText(/built from source/)).toBeTruthy();
+  await vi.advanceTimersByTimeAsync(5000);
+  unmount();
+
+  localStorage.setItem("updates", "off");
+  answers.app_info = { version: "0.1.0", updates: true };
+  answers.fetch_update = null;
+  render(<App />);
+  await user.click(await screen.findByRole("button", { name: "Settings" }));
+  expect(screen.getByRole<HTMLInputElement>("switch", { name: "Download new versions by itself" }).checked).toBe(false);
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(asked("fetch_update").length).toBe(0);
+  await user.click(screen.getByRole("button", { name: "Look for one now" }));
+  expect(await screen.findByText("You have the newest version.")).toBeTruthy();
+  vi.useRealTimers();
 });

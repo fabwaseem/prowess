@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Writes THIRD-PARTY.txt: the licences of everything inside the desktop app.
+# Needs cargo-about. Fails on a licence that nobody has looked at yet.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+web=$(mktemp -d)
+trap 'rm -rf "$web"' EXIT
+npx vite build --mode licences --outDir "$web/dist" --logLevel warn
+list="$web/dist/licences.md"
+
+# Each package is a line such as `## react - 19.3.1 (MIT)`.
+allowed='\((MIT|ISC|OFL-1\.1|Apache-2\.0 OR MIT)\)$'
+grep -q '^## react - ' "$list"
+if grep -E '^## .+ - [0-9]' "$list" | grep -vE "$allowed"; then
+  echo "error: these licences have to be checked first" >&2
+  exit 1
+fi
+
+cargo about generate --locked --fail -c packaging/about.toml -m src-tauri/Cargo.toml -o "$web/rust.txt" ../../about.hbs
+{
+  cat "$web/rust.txt"
+  echo "================================================================================"
+  echo "Fonts, icons and web libraries"
+  echo
+  tail -n +5 "$list"
+} > THIRD-PARTY.txt
