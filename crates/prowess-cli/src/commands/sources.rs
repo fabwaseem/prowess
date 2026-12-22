@@ -5,12 +5,51 @@ use crate::args::SourceCommand;
 use crate::failure::{Failure, Outcome, exit};
 use crate::ui::{BOLD, DIM, clean, count, paint};
 use prowess_engine::{Catalog, EngineError};
+use prowess_engine::{find_project_root, technologies};
 use prowess_source::{Origin, SourceSpec};
 use serde_json::json;
+
+const NO_SOURCES: &str = "No sources yet. Add one: `prowess source add owner/repo`.";
 
 impl App<'_> {
     fn catalog(&self) -> Result<Catalog, Failure> {
         Ok(Catalog::open(&self.engine.catalog_path())?)
+    }
+
+    pub fn recommend(&self, limit: usize) -> Result<Outcome, Failure> {
+        let root = find_project_root(&self.cwd, &self.engine.environment().home);
+        let catalog = self.catalog()?;
+        let mut results = Vec::new();
+        for technology in technologies(&root)? {
+            let hits = catalog.search(technology.word, limit)?;
+            if !hits.is_empty() {
+                self.ui.data(format!(
+                    "{} {}",
+                    paint(BOLD, technology.word),
+                    paint(DIM, format!("because of {}", technology.evidence))
+                ));
+            }
+            for hit in &hits {
+                let source = hit.source.strip_prefix("github:").unwrap_or(&hit.source);
+                self.ui.data(format!(
+                    "  {} {}",
+                    clean(&hit.name),
+                    paint(DIM, clean(source))
+                ));
+                self.ui
+                    .table(&[vec![format!("    {}", clean(&hit.description))]]);
+            }
+            results.push(json!({ "technology": technology, "skills": hits }));
+        }
+        if catalog.sources()?.is_empty() {
+            self.ui.say(NO_SOURCES);
+        } else if results.is_empty() {
+            self.ui
+                .say("Nothing in this project's files names a technology I know.");
+        } else {
+            self.ui.say("Found by words alone. `prowess inspect` and `prowess audit` show more about a source.");
+        }
+        Outcome::ok(json!({ "results": results }))
     }
 
     pub fn search(&self, words: &[String], limit: usize) -> Result<Outcome, Failure> {
@@ -18,7 +57,7 @@ impl App<'_> {
         let hits = catalog.search(&words.join(" "), limit)?;
         if hits.is_empty() {
             let hint = if catalog.sources()?.is_empty() {
-                "No sources yet. Add one: `prowess source add owner/repo`."
+                NO_SOURCES
             } else {
                 "Nothing found."
             };
@@ -58,8 +97,7 @@ impl App<'_> {
             SourceCommand::List => {
                 let sources = self.catalog()?.sources()?;
                 if sources.is_empty() {
-                    self.ui
-                        .say("No sources yet. Add one: `prowess source add owner/repo`.");
+                    self.ui.say(NO_SOURCES);
                 }
                 let rows: Vec<_> = sources
                     .iter()

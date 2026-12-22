@@ -6,12 +6,14 @@ use crate::failure::{Failure, Outcome, exit};
 use crate::ui::{BOLD, CYAN, DIM, GREEN, RED, YELLOW, clean, count, paint, path};
 use prowess_audit::{Finding, Severity, audit};
 use prowess_core::{FileSet, Issue, IssueLevel, Limits, is_valid_name, validate};
-use prowess_engine::{CheckLevel, EngineError, ScopeContext, Selection, TargetState, UpdateState};
+use prowess_engine::{
+    CheckLevel, EngineError, ScopeContext, Selection, TargetState, UpdateState, find_project_root,
+};
 use prowess_source::SourceSpec;
 use serde::Serialize;
 use serde_json::json;
 use std::collections::BTreeSet;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[derive(Serialize)]
 struct Audited {
@@ -140,6 +142,7 @@ impl App<'_> {
         &self,
         target: Option<&str>,
         fail_on: Severity,
+        sarif: Option<&Path>,
         global: bool,
     ) -> Result<Outcome, Failure> {
         let mut unread = Vec::new();
@@ -151,6 +154,9 @@ impl App<'_> {
             Some(source) => self.audit_source(source)?,
             None => self.audit_installed(global, &mut unread)?,
         };
+        if let Some(file) = sarif {
+            self.write_sarif(file, &results)?;
+        }
         let mut worst = None;
         for result in &results {
             worst = worst.max(result.findings.iter().map(|f| f.severity).max());
@@ -198,6 +204,26 @@ impl App<'_> {
     }
 
     /// One skill that cannot be read must not hide the findings in the rest.
+    fn write_sarif(&self, file: &Path, results: &[Audited]) -> Result<(), Failure> {
+        // Absolute paths would mean nothing to whoever reads the report.
+        let root = find_project_root(&self.cwd, &self.engine.environment().home);
+        let root = format!("{}/", path(&root).replace('\\', "/"));
+        let folders: Vec<String> = results
+            .iter()
+            .map(|result| {
+                let place = result.place.replace('\\', "/");
+                place.strip_prefix(&root).unwrap_or(&place).to_string()
+            })
+            .collect();
+        let findings = results.iter().zip(&folders).flat_map(|(result, folder)| {
+            let findings = result.findings.iter();
+            findings.map(|finding| (folder.as_str(), finding))
+        });
+        let report = crate::sarif::report(findings);
+        std::fs::write(self.cwd.join(file), format!("{report:#}\n"))
+            .map_err(|error| Failure::new("io", format!("could not write {}: {error}", path(file))))
+    }
+
     fn audit_installed(
         &self,
         global: bool,

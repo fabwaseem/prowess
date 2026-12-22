@@ -15,6 +15,7 @@ mod plan;
 mod policy;
 mod resolve;
 mod settings;
+mod stack;
 #[cfg(test)]
 mod tests;
 mod transaction;
@@ -30,4 +31,5 @@ pub use ops::{Fetched, Selection, UpdateCheck, UpdateState};
 pub use plan::{Action, FileChanges, Plan, PlanItem, Problem, ProblemKind, TargetPlan};
 pub use policy::{Policies, Violation};
 pub use resolve::{Reason, Requirement};
+pub use stack::{Technology, technologies};
 pub use transaction::{HistoryItem, HistoryRecord};

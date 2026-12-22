@@ -4,6 +4,7 @@
 mod args;
 mod commands;
 mod failure;
+mod sarif;
 mod ui;
 
 use args::Cli;

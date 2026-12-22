@@ -175,6 +175,9 @@ pub enum Command {
         /// Lowest severity that makes the command fail
         #[arg(long, default_value = "high", value_name = "SEVERITY")]
         fail_on: SeverityArg,
+        /// Also write the results as SARIF, for GitHub code scanning
+        #[arg(long, value_name = "FILE")]
+        sarif: Option<PathBuf>,
         #[command(flatten)]
         scope: ScopeArg,
     },
@@ -223,6 +226,12 @@ pub enum Command {
         words: Vec<String>,
         /// Most results to show
         #[arg(long, default_value_t = 20)]
+        limit: usize,
+    },
+    /// Search for skills that fit this project, judging by its own files
+    Recommend {
+        /// Most results to show for each technology
+        #[arg(long, default_value_t = 3)]
         limit: usize,
     },
     /// Manage the sources that `search` covers
@@ -327,6 +336,7 @@ impl Command {
             Self::History { .. } => "history",
             Self::Doctor => "doctor",
             Self::Agents { .. } => "agents",
+            Self::Recommend { .. } => "recommend",
             Self::Search { .. } => "search",
             Self::Source(_) => "source",
             Self::Clean { .. } => "clean",

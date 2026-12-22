@@ -69,8 +69,14 @@ pub fn run(command: Command, ui: &Ui) -> Result<Outcome, Failure> {
         Command::Audit {
             target,
             fail_on,
+            sarif,
             scope,
-        } => app.audit(target.as_deref(), fail_on.into(), scope.global),
+        } => app.audit(
+            target.as_deref(),
+            fail_on.into(),
+            sarif.as_deref(),
+            scope.global,
+        ),
         Command::Validate { paths } => app.validate(&paths),
         Command::Rollback { id, change } => app.rollback(id, &change),
         Command::History { scope } => app.history(scope.global),
@@ -81,6 +87,7 @@ pub fn run(command: Command, ui: &Ui) -> Result<Outcome, Failure> {
             project,
         } => app.agents(&set_default, clear_default, project),
         Command::Search { words, limit } => app.search(&words, limit),
+        Command::Recommend { limit } => app.recommend(limit),
         Command::Source(command) => app.source(command),
         Command::Clean { backups, yes } => app.clean(backups, yes),
         Command::Completions { .. } => unreachable!("handled above"),
