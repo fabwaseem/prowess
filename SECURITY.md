@@ -23,6 +23,8 @@ A skill is text that an agent treats as instructions, plus files it may run. Ins
 | Hidden instructions (bidi, tag characters) | Critical finding, blocks install | — |
 | Malicious visible instructions | Findings with evidence | **Novel wording will be missed** |
 | Another tool's lockfile names a hostile path or source | Checked like any typed source; files must match it exactly | — |
+| A skill requires something hostile | Required skills are shown, audited and checked by policy like any other; they must name a repository, never a local path | You approve the whole plan, so read it |
+| A project tries to loosen a policy | Each policy is checked on its own; exceptions count only for the policy they are written in | Someone who controls the computer can remove the policy |
 | Name confusion | No implicit registry; an install always names its source | A lookalike owner name |
 | Control codes in skill text or server messages | Escaped before printing | — |
 | Secrets in output | URLs with embedded credentials are refused; evidence that looks like a secret is masked | — |
@@ -44,6 +46,8 @@ Each finding has a rule ID, severity, confidence, location, evidence, impact and
 
 **Severity** is how bad it would be. **Confidence** is how likely the pattern means what we think. A skill that documents `curl … | sh` for a legitimate installer triggers the same rule as one that abuses it.
 
+One rule looks at the whole skill: `reads-and-sends` fires when it reads credentials and also sends data. On 144 public and private skills on 2026-12-22 it raised no false alarm. No known malicious skill was in that set, so this says nothing about how much it catches.
+
 ### Limits
 
 - A clean report means *no known pattern matched*. It does not mean safe.
@@ -57,4 +61,4 @@ Prowess never marks a source as trusted, never awards a badge, and never treats 
 
 ## Later phases
 
-Configurable policy (4), digest-verified registries (5), signatures and provenance (7). If running scripts is ever added, it will need explicit permission each time, and the documentation will state what the isolation does not cover.
+Digest-verified registries (5), signatures and provenance (7). If running scripts is ever added, it will need explicit permission each time, and the documentation will state what the isolation does not cover.

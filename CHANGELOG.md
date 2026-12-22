@@ -5,7 +5,13 @@ Format: [Keep a Changelog](https://keepachangelog.com). Versioning: [SemVer](htt
 ## [Unreleased]
 
 ### Added
-- `adopt`, which takes over skills installed by `npx skills`, also older versions with `--deep`.
+- `prowess.toml`, `init` and `install --prune`.
+- Skills that require other skills, with `tree` and `why`.
+- `--recursive` for repositories with several projects, and default agents per project.
+- Policies for organisations and projects, and `policy` to check them.
+- `audit --sarif`, and a rule for skills that both read secrets and send data.
+- `recommend`, which searches your sources for what a project uses.
+- `adopt`, which takes over skills installed by `npx skills` or `gh skill`, also older versions with `--deep`.
 - `disable` and `enable`.
 - `agents --set-default` to choose which agents to install for.
 - Codex, Copilot, Gemini and Cline checked against the real programs.

@@ -2,6 +2,10 @@
 
 **Complexity:** L · **Depends on:** Phase 1
 
+**Done:** manifest, required skills, `tree`, `why`, previews with `--dry-run`. How it works: [project file](../PROJECT-FILE.md). The lockfile stays at version 1, because no release exists that could misread the new fields.
+
+**Left:** optional requirements, changelogs, an importer for `apm.yml`, and asking the specification community about the `metadata` key.
+
 ## Objective
 
 Declare what a project needs and resolve it the same way everywhere.

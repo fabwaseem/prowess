@@ -2,6 +2,10 @@
 
 **Complexity:** L · **Depends on:** Phase 1
 
+**Done:** policies, SARIF, `recommend`, and a finding for skills that read secrets and send data.
+
+**Left:** quality score, `test`, `install --smart`, a GitHub Action (needs a release first), and rule precision measured on a labelled sample.
+
 ## Objective
 
 Help people decide, with reasons they can check.

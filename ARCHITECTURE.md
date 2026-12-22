@@ -87,6 +87,7 @@ stateDiagram-v2
 
 | Path | Contents |
 |---|---|
+| `<project>/prowess.toml` | What the project wants, and its policy. Commit it. |
 | `<project>/prowess.lock` | Project lockfile. Commit it. |
 | `~/.prowess/prowess.lock` | Lockfile for global installs |
 | `~/.prowess/cache/git/` | Bare repositories. Safe to delete. |

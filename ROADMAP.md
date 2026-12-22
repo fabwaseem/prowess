@@ -29,9 +29,9 @@ Prowess is local-first and open source. It needs no account, no daemon and no te
 |---|---|---|---|---|
 | [0 Research and architecture](docs/roadmap/phase-0.md) | Decisions grounded in evidence | M | — | Done |
 | [1 Core engine and CLI](docs/roadmap/phase-1.md) | A safe, useful local package manager | L | 0 | Done; not released |
-| [2 Agent integrations](docs/roadmap/phase-2.md) | Every listed agent tested | L | 1 | In progress: six of nine agents tested |
-| [3 Advanced package management](docs/roadmap/phase-3.md) | Manifest and dependency resolution | L | 1 | Planned |
-| [4 Security and quality](docs/roadmap/phase-4.md) | Policy, scoring, recommendations | L | 1 | Planned |
+| [2 Agent integrations](docs/roadmap/phase-2.md) | Every listed agent tested | L | 1 | Done except for three agents that need an account to test |
+| [3 Advanced package management](docs/roadmap/phase-3.md) | Manifest and dependency resolution | L | 1 | Mostly done |
+| [4 Security and quality](docs/roadmap/phase-4.md) | Policy, scoring, recommendations | L | 1 | In progress: policy, SARIF and recommendations done |
 | [5 Registry and discovery](docs/roadmap/phase-5.md) | Search beyond your own sources | XL | 3, 4 | Planned |
 | [6 Desktop application](docs/roadmap/phase-6.md) | The same engine with a UI | XL | 1–4 stable | Planned |
 | [7 Enterprise and ecosystem](docs/roadmap/phase-7.md) | Signing, federation, MCP server | XL | 5 | Planned |

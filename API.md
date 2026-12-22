@@ -8,7 +8,7 @@
 | 1 | The operation failed |
 | 2 | Wrong usage |
 | 3 | Approval was needed and not given |
-| 4 | Blocked by a security finding, or `audit` found something at the failing level |
+| 4 | Blocked by a security finding or a policy, or `audit` or `policy` found something |
 | 5 | Drift: `status` found changes, `outdated` found updates, `update` skipped a skill, or fetched content did not match the lockfile |
 
 When several apply, 1 wins. A remote that could not be checked is always 1.
@@ -25,7 +25,7 @@ When several apply, 1 wins. A remote that could not be checked is always 1.
 { "schema": 1, "command": "install", "ok": false, "error": { "code": "blocked", "message": "…", "hint": "…" } }
 ```
 
-`error.code` is one of: `usage`, `invalid-source`, `choice-needed`, `not-found`, `source`, `invalid-skill`, `no-agents`, `not-installed`, `disabled`, `settings`, `conflict`, `blocked`, `approval-needed`, `declined`, `checksum`, `stale`, `busy`, `history`, `lockfile`, `catalog`, `project`, `io`, `rollback-failed`. For wrong usage, `command` is `null`.
+`error.code` is one of: `usage`, `invalid-source`, `choice-needed`, `not-found`, `source`, `invalid-skill`, `no-agents`, `not-installed`, `disabled`, `settings`, `conflict`, `blocked`, `approval-needed`, `declined`, `checksum`, `stale`, `busy`, `history`, `lockfile`, `manifest`, `out-of-date`, `needed`, `no-common-version`, `policy`, `catalog`, `project`, `io`, `rollback-failed`. For wrong usage, `command` is `null`.
 
 Within schema 1, fields may be added but not removed or changed. `ok` is true when the command did its job, so `outdated` with updates is `ok: true` and exit 5.
 
@@ -34,6 +34,7 @@ Within schema 1, fields may be added but not removed or changed. `ok` is true wh
 | Variable | Effect |
 |---|---|
 | `PROWESS_HOME` | Moves all state |
+| `PROWESS_POLICY` | The organisation's policy. The file has to exist |
 | `NO_COLOR` | Disables colour |
 | `CLAUDE_CONFIG_DIR` | Honoured for Claude Code's user directory |
 

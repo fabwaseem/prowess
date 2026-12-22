@@ -12,10 +12,9 @@
 - [x] Refuse to replace edited skills, unmanaged folders and links
 - [x] Adopt a folder whose content is already identical
 - [~] Interactive choice when a source has several skills: built and tried by hand in a Linux terminal, no automated test
-- [ ] Links instead of copies (Phase 2)
 - [x] `adopt` skills that `npx skills` installed, without changing them, also older versions
 - [x] Download only the skills that are needed
-- [ ] Adopt skills installed by `gh skill` (Phase 2)
+- [x] `adopt` skills that `gh skill` installed. Its notes in `SKILL.md` are removed; `rollback` brings them back. Tested with files in its format, not with the program itself
 
 ## Keeping (Phase 1)
 
@@ -28,7 +27,11 @@
 - [x] `history` and `rollback`, which can itself be rolled back
 - [x] Recovery from an error or crash at any step
 - [x] Several processes at once
-- [ ] Manifest file and dependencies between skills (Phase 3)
+- [x] `prowess.toml`, kept in step by every command, comments included (Phase 3)
+- [x] Skills that require others: one version for everyone, or a message that names who wants what (Phase 3)
+- [x] `tree` and `why` (Phase 3)
+- [x] Several projects in one repository: `--recursive` (Phase 2)
+- [ ] Optional requirements, changelogs, importing `apm.yml` (Phase 3)
 
 ## Checking (Phase 1)
 
@@ -37,18 +40,21 @@
 - [x] Critical findings block installation
 - [x] `doctor`: which copy of a skill each agent uses, broken links, damaged installs
 - [x] `inspect` a source without installing
-- [ ] Policy file, scoring, compatibility analysis, recommendations (Phase 4)
+- [x] Policies for an organisation and a project, with exceptions that expire (Phase 4)
+- [x] SARIF for GitHub code scanning (Phase 4). Checked by a test, not yet uploaded to GitHub
+- [ ] Quality score, author-defined checks, a ready-made GitHub Action (Phase 4)
 
 ## Finding (Phase 1)
 
 - [x] `search` over sources you add, without a network
+- [x] `recommend` from the project's own files, each with its evidence (Phase 4)
 - [ ] Registries, categories, trending (Phase 5)
 
 ## Agents
 
 - [x] Nine agents in the table, detected by program or settings folder
 - [x] Claude Code, OpenCode, Codex, Copilot, Gemini and Cline checked against the real programs
-- [x] Default agents: `agents --set-default`
+- [x] Default agents for the user or for a project: `agents --set-default`
 - [ ] Windsurf, Roo Code and Cursor checked the same way (Phase 2)
 
 See [COMPATIBILITY.md](COMPATIBILITY.md).
@@ -60,7 +66,6 @@ See [COMPATIBILITY.md](COMPATIBILITY.md).
 - [x] Text from skills cannot send control codes to the terminal
 - [x] Completions for PowerShell, Bash, Zsh and Fish
 - [~] Progress: one line per step, no percentages
-- [ ] Enable and disable without removing (Phase 2)
 
 ## Later
 

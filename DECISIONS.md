@@ -20,6 +20,10 @@ Newest last. Changing one means adding an entry that replaces it.
 | D-014 | The name is Prowess; the working name was SkillForge | SkillForge is taken on crates.io and by an established GitHub project. Prowess was free on crates.io, npm and PyPI on 2026-12-22 | Trademarks and domains are unchecked, and nothing is reserved yet |
 | D-015 | No telemetry | Trust matters more than usage numbers | We rely on issues for feedback |
 | D-016 | Installs always name a source | Removes dependency confusion as a class | No `install react` shortcut |
+| D-017 | No `--link` option; D-008 stays | A linked copy cannot be verified, backed up or rolled back on its own, and `git` turns links into text files on many Windows setups. Placement already needs only one or two copies | Editing a skill in one place means running `install` again |
+| D-018 | Required skills go under `metadata` in `SKILL.md`, as `prowess-requires` | The format allows such keys and other tools ignore them; a second file could get lost | Our own key until there is a common one |
+| D-019 | One version per skill, newest that suits everyone, no search through older versions | A folder can hold one version; the result is predictable and conflicts are easy to explain | Some solvable cases have to be solved by hand |
+| D-020 | Policies are checked one by one, never merged | There is no merge rule that a project could abuse | The same problem can be reported twice |
 
 ## Differences from the original brief
 
