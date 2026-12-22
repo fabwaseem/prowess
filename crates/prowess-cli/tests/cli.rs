@@ -580,3 +580,27 @@ fn default_agents_are_used_until_cleared() {
     let data = world.json(&["agents", "--clear-default"], 0);
     assert_eq!(data["default"], serde_json::Value::Null);
 }
+
+#[test]
+fn adopts_skills_that_gh_marked_and_restores_the_original() {
+    let world = World::new();
+    let original = read(&world.path("repo/skills/a/SKILL.md"));
+    let marks = format!(
+        "metadata:\n  github-path: skills/a\n  github-repo: {}\n  github-ref: refs/heads/main\n",
+        world.url()
+    );
+    let marked = original.replacen("---\n", &format!("---\n{marks}"), 1);
+    let file = world.path("project/.agents/skills/a/SKILL.md");
+    world.write("project/.agents/skills/a/SKILL.md", &marked);
+
+    assert_eq!(world.run(&["adopt", "--yes"]).code, 0);
+    assert_eq!(read(&file), original);
+    assert_eq!(world.run(&["status"]).code, 0);
+    assert_eq!(world.run(&["rollback", "--yes"]).code, 0);
+    assert_eq!(read(&file), marked);
+
+    // A real edit is still noticed.
+    fs::write(&file, format!("{marked}mine\n")).unwrap();
+    let data = world.json(&["adopt", "--yes"], 5);
+    assert_eq!(data["plan"]["skipped"][0]["kind"], "differs");
+}

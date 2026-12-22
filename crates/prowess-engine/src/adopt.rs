@@ -1,8 +1,9 @@
-//! Taking over skills that `npx skills` installed.
+//! Taking over skills that `npx skills` or `gh skill` installed.
 //!
-//! Its lockfiles say where each skill came from. A skill is adopted when its
-//! files match that source exactly, so adopting changes our lockfile and
-//! nothing else. The other tool's files are only read.
+//! The first keeps lockfiles that say where each skill came from; the second
+//! writes that into the `SKILL.md` itself. A skill is adopted when its files
+//! match that source, so nothing but `gh`'s own notes can change. The other
+//! tools' lockfiles are only read.
 
 use crate::context::{Engine, ScopeContext};
 use crate::error::{EngineError, IoContext};
@@ -11,13 +12,15 @@ use crate::lockfile::LockEntry;
 use crate::ops::{Fetched, lock_source, parallel, usable, version_of};
 use crate::plan::{Folder, Plan, Planner, Problem, ProblemKind, read_folder};
 use prowess_agents::{AGENTS, Scope};
-use prowess_core::{FileSet, SKILL_FILE, check_relative_path};
+use prowess_core::{FileSet, Limits, SKILL_FILE, Skill, check_relative_path};
 use prowess_source::{Origin, Requested, Snapshot, SourceError, SourceSpec};
 use serde::Deserialize;
+use serde_json::{Map, Value};
 use std::collections::BTreeMap;
 use std::io::ErrorKind;
 use std::path::PathBuf;
 
+const GH_PREFIX: &str = "github-";
 /// Commits searched for the installed version. Downloading more is slow.
 const HISTORY: usize = 100;
 const DEEP_HISTORY: usize = 5_000;
@@ -65,6 +68,7 @@ impl Claim {
 }
 
 type Claims = BTreeMap<String, Result<Claim, String>>;
+type Installed = BTreeMap<String, Vec<Option<FileSet>>>;
 type Folders = BTreeMap<String, Vec<Unmanaged>>;
 type Sources = BTreeMap<Request, Result<Fetched, String>>;
 
@@ -92,15 +96,21 @@ impl Engine {
         if let Some(missing) = names.iter().find(|name| !folders.contains_key(*name)) {
             return Err(EngineError::NotInstalled(missing.clone()));
         }
+        for (name, found) in &folders {
+            // What the skill itself says is newer than any lockfile.
+            if let Some(claim) = found.iter().find_map(read_marks) {
+                claims.insert(name.clone(), claim);
+            }
+        }
         folders.retain(|name, _| match names {
             [] => claims.contains_key(name),
             _ => names.contains(name),
         });
 
         let mut sources = self.fetch_heads(context, &folders, &claims);
-        let installed: BTreeMap<String, Vec<Option<String>>> = folders
+        let installed: Installed = folders
             .iter()
-            .map(|(name, found)| (name.clone(), checksums(found)))
+            .map(|(name, found)| (name.clone(), read_all(found)))
             .collect();
         let depth = if deep { DEEP_HISTORY } else { HISTORY };
         self.search_history(&installed, &sources, &mut claims, depth);
@@ -145,6 +155,11 @@ impl Engine {
                         targets,
                         disabled: Vec::new(),
                     };
+                    for copy in installed[&entry.name].iter().flatten() {
+                        if is_copy(copy, &files) {
+                            planner.vouch(copy.checksum());
+                        }
+                    }
                     planner.put(entry, &files)?;
                 }
                 Err((kind, why)) => planner.skip(problem(kind, why)),
@@ -187,13 +202,13 @@ impl Engine {
     /// records the git tree ID of a skill, so its history can be searched.
     fn search_history(
         &self,
-        installed: &BTreeMap<String, Vec<Option<String>>>,
+        installed: &Installed,
         sources: &Sources,
         claims: &mut Claims,
         depth: usize,
     ) {
         let mut open: BTreeMap<Request, Vec<(String, String, String)>> = BTreeMap::new();
-        for (name, sums) in installed {
+        for (name, copies) in installed {
             let Some(Ok(claim)) = claims.get(name) else {
                 continue;
             };
@@ -203,14 +218,12 @@ impl Engine {
             else {
                 continue;
             };
-            let current = head
-                .snapshot
-                .load(&claim.path)
-                .map(|files| files.checksum())
-                .ok();
+            let current = head.snapshot.load(&claim.path).ok();
+            let is_current =
+                |copy: &FileSet| current.as_ref().is_some_and(|files| is_copy(copy, files));
             // A folder that cannot be read, often because it is too large,
             // could not be adopted at any version.
-            if sums.iter().all(Option::is_some) && sums.iter().any(|sum| *sum != current) {
+            if copies.iter().all(Option::is_some) && !copies.iter().flatten().all(is_current) {
                 let item = (name.clone(), claim.path.clone(), tree.clone());
                 open.entry(request).or_default().push(item);
             }
@@ -288,14 +301,80 @@ fn group<'a>(
     groups
 }
 
-fn checksums(found: &[Unmanaged]) -> Vec<Option<String>> {
+fn read_all(found: &[Unmanaged]) -> Vec<Option<FileSet>> {
     found
         .iter()
         .map(|place| match read_folder(&place.path) {
-            Folder::Files(files) => Some(files.checksum()),
+            Folder::Files(files) => Some(files),
             _ => None,
         })
         .collect()
+}
+
+/// True if `copy` is `source`, apart from the notes that `gh` adds.
+fn is_copy(copy: &FileSet, source: &FileSet) -> bool {
+    if copy.checksum() == source.checksum() {
+        return true;
+    }
+    let rest = |files: &FileSet| {
+        let mut rest = FileSet::new();
+        for (path, file) in files.iter().filter(|(path, _)| *path != SKILL_FILE) {
+            let added = rest.insert(path, file.bytes.clone(), false, &Limits::default());
+            added.ok()?;
+        }
+        Some(rest.checksum())
+    };
+    let text = |files: &FileSet| {
+        let mut skill = Skill::parse(&files.get(SKILL_FILE)?.bytes).ok()?;
+        let marked = strip_marks(&mut skill.fields);
+        let body = skill.body.replace("\r\n", "\n");
+        Some((marked, skill.fields, body.trim_matches('\n').to_string()))
+    };
+    match (text(copy), text(source)) {
+        (Some((true, fields, body)), Some((_, original, text))) => {
+            fields == original && body == text && rest(copy) == rest(source)
+        }
+        _ => false,
+    }
+}
+
+/// Removes the fields that `gh` adds. True if there were any.
+fn strip_marks(fields: &mut Map<String, Value>) -> bool {
+    let Some(Value::Object(metadata)) = fields.get_mut("metadata") else {
+        return false;
+    };
+    let before = metadata.len();
+    metadata.retain(|key, _| !key.starts_with(GH_PREFIX));
+    let marked = metadata.len() < before;
+    if metadata.is_empty() {
+        fields.remove("metadata");
+    }
+    marked
+}
+
+/// Where `gh` says it got this skill, if it did.
+fn read_marks(place: &Unmanaged) -> Option<Result<Claim, String>> {
+    let bytes = std::fs::read(place.path.join(SKILL_FILE)).ok()?;
+    let skill = Skill::parse(&bytes).ok()?;
+    let metadata = skill.fields.get("metadata")?;
+    let mark = |key: &str| {
+        Some(
+            metadata
+                .get(format!("{GH_PREFIX}{key}"))?
+                .as_str()?
+                .to_string(),
+        )
+    };
+    let url = mark("repo")?;
+    Some(to_claim(ForeignEntry {
+        source: String::new(),
+        source_type: "git".into(),
+        source_url: Some(url),
+        reference: mark("pinned"),
+        commit: None,
+        skill_path: mark("path"),
+        skill_folder_hash: mark("tree-sha"),
+    }))
 }
 
 /// The version of the skill whose files are what is installed. With `force`,
@@ -303,7 +382,7 @@ fn checksums(found: &[Unmanaged]) -> Vec<Option<String>> {
 fn find_match<'a>(
     name: &str,
     claim: &Claim,
-    installed: &[Option<String>],
+    installed: &[Option<FileSet>],
     sources: &'a Sources,
     force: bool,
 ) -> Result<(&'a Fetched, FileSet), (ProblemKind, String)> {
@@ -337,8 +416,8 @@ fn find_match<'a>(
         if usable(&claim.path, &files).map_or(true, |skill| skill.name != name) {
             continue;
         }
-        let checksum = files.checksum();
-        if installed.iter().all(|sum| sum.as_ref() == Some(&checksum)) {
+        let same = |copy: &Option<FileSet>| copy.as_ref().is_some_and(|copy| is_copy(copy, &files));
+        if installed.iter().all(same) {
             return Ok((fetched, files));
         }
         newest.get_or_insert((fetched, files));

@@ -183,6 +183,7 @@ pub(crate) fn read_folder(path: &Path) -> Folder {
 pub(crate) struct Planner<'a> {
     context: &'a ScopeContext,
     force: bool,
+    vouched: HashSet<String>,
     plan: Plan,
 }
 
@@ -196,6 +197,7 @@ impl<'a> Planner<'a> {
         Ok(Self {
             context,
             force,
+            vouched: HashSet::new(),
             plan: Plan {
                 command,
                 items: Vec::new(),
@@ -209,6 +211,12 @@ impl<'a> Planner<'a> {
 
     pub fn current(&self, name: &str) -> Option<&LockEntry> {
         self.plan.before.skills.get(name)
+    }
+
+    /// Allows replacing unmanaged content with this checksum, because it was
+    /// found to be the same skill.
+    pub fn vouch(&mut self, checksum: String) {
+        self.vouched.insert(checksum);
     }
 
     pub fn skip(&mut self, problem: Problem) {
@@ -246,7 +254,8 @@ impl<'a> Planner<'a> {
                 }
                 Folder::Files(current) => {
                     let sum = current.checksum();
-                    let known = managed.is_some_and(|old| old.checksum == sum);
+                    let known = managed.is_some_and(|old| old.checksum == sum)
+                        || self.vouched.contains(&sum);
                     if sum != checksum && !known {
                         let kind = if managed.is_some() {
                             ProblemKind::Edited

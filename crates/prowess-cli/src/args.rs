@@ -72,7 +72,7 @@ pub enum Command {
   prowess install --frozen        the same in CI, without questions"
     )]
     Install(InstallArgs),
-    /// Take over skills that `npx skills` installed, without changing them
+    /// Take over skills that `npx skills` or `gh skill` installed
     Adopt {
         /// Only these skills
         names: Vec<String>,
