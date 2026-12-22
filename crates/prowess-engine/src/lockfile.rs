@@ -141,7 +141,11 @@ fn check_entry(entry: &LockEntry, scope: Scope) -> Result<(), String> {
     {
         return Err("the revision is not a full commit ID".into());
     }
-    if entry.revision.is_none() && !entry.source.starts_with("path:") {
+    // A folder or a website has no versions; the checksum has to do.
+    let versioned = !["path:", "web:"]
+        .iter()
+        .any(|kind| entry.source.starts_with(kind));
+    if entry.revision.is_none() && versioned {
         return Err("the revision is missing".into());
     }
     if !entry.disabled.is_empty() && !entry.targets.is_empty() {

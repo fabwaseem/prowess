@@ -25,6 +25,8 @@ A skill is text that an agent treats as instructions, plus files it may run. Ins
 | Another tool's lockfile names a hostile path or source | Checked like any typed source; files must match it exactly | — |
 | A skill requires something hostile | Required skills are shown, audited and checked by policy like any other; they must name a repository, never a local path | You approve the whole plan, so read it |
 | A project tries to loosen a policy | Each policy is checked on its own; exceptions count only for the policy they are written in | Someone who controls the computer can remove the policy |
+| A website serves a hostile archive | Unpacked in memory with limits on size and number of files; links, devices and unsafe paths are refused | — |
+| A website swaps a file | HTTPS only, and the file must match the checksum in the site's index; the lockfile keeps our own checksum | Whoever controls the site controls both, so this does not prove who wrote a skill |
 | Name confusion | No implicit registry; an install always names its source | A lookalike owner name |
 | Control codes in skill text or server messages | Escaped before printing | — |
 | Secrets in output | URLs with embedded credentials are refused; evidence that looks like a secret is masked | — |

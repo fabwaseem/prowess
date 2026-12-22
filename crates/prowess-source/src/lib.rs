@@ -4,6 +4,7 @@
 mod git;
 mod snapshot;
 mod spec;
+mod web;
 
 pub use git::{Git, RemoteRefs, Resolved};
 pub use snapshot::{Candidate, Snapshot};
@@ -31,6 +32,8 @@ pub enum SourceError {
     Empty(String),
     #[error("{} is not a folder", .0.display())]
     NotAFolder(PathBuf),
+    #[error("{site}: {detail}")]
+    Web { site: String, detail: String },
     #[error("there is no skill at `{0}`")]
     NoSkillAt(String),
     #[error(transparent)]

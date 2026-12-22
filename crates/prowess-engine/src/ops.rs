@@ -179,7 +179,7 @@ impl Engine {
             other => other.clone(),
         };
         let resolved = match &origin {
-            Origin::Local(_) => None,
+            Origin::Web(_) | Origin::Local(_) => None,
             Origin::Git { url, .. } => Some(
                 self.git
                     .refs_for(url, std::iter::once(&spec.requested))?
@@ -395,7 +395,7 @@ impl Engine {
             parallel(origins.into_iter().collect(), |id: &String| {
                 let origin = Origin::from_id(id, &context.base).map_err(|e| e.to_string())?;
                 let refs = match &origin {
-                    Origin::Local(_) => None,
+                    Origin::Web(_) | Origin::Local(_) => None,
                     Origin::Git { url, .. } => {
                         let mut wanted = Vec::new();
                         for (_, request) in entries.iter().filter(|(e, _)| e.source == *id) {

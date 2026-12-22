@@ -172,7 +172,9 @@ fn catalog_id(source: &str) -> Result<String, Failure> {
         ));
     }
     match spec.origin {
-        Origin::Local(_) => Err(Failure::usage("only git repositories can be added")),
+        Origin::Web(_) | Origin::Local(_) => {
+            Err(Failure::usage("only git repositories can be added"))
+        }
         origin => Ok(origin.id()),
     }
 }

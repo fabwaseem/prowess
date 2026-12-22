@@ -297,7 +297,7 @@ fn canonical(source: &str) -> String {
 
 /// `*` stands for any text. `owner/repo` means GitHub, as everywhere else.
 fn matches(pattern: &str, source: &str) -> bool {
-    let known = ["github:", "gitlab:", "git:", "path:"];
+    let known = ["github:", "gitlab:", "git:", "web:", "path:"];
     let pattern = pattern.to_ascii_lowercase();
     let pattern = if pattern == "*" || known.iter().any(|kind| pattern.starts_with(kind)) {
         pattern

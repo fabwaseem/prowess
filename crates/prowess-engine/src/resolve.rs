@@ -46,11 +46,9 @@ impl Requirement {
             return Err("the name of a required skill is not valid".into());
         }
         let origin = Origin::from_id(&self.source, Path::new("")).map_err(|e| e.to_string())?;
-        let local = matches!(&origin, Origin::Local(_))
-            || matches!(&origin, Origin::Git { url, .. } if url.starts_with("file:"));
-        let trusted = ["path:", "git:file:"]
-            .iter()
-            .any(|kind| needed_by.source.starts_with(kind));
+        let local = origin.is_local();
+        let trusted = Origin::from_id(&needed_by.source, Path::new(""));
+        let trusted = trusted.is_ok_and(|origin| origin.is_local());
         if local && !trusted {
             return Err("a downloaded skill may not require one from this computer".into());
         }
@@ -557,6 +555,7 @@ mod tests {
             "C:/secret/b",
             "b=file:///home/me/private",
             "b=ext::sh",
+            "web:localhost:8080/b",
             "o/r/b@--upload-pack=x",
             "o/r/../b",
         ] {

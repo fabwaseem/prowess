@@ -40,6 +40,7 @@ cargo install --locked --path crates/prowess-cli
 | `prowess inspect owner/repo` | See what a source offers |
 | `prowess install owner/repo/skill` | Install into this project; `--global` for your account |
 | `prowess install owner/repo@^1.2 --all` | Everything in a source, within a version range |
+| `prowess install web:vercel.com --all` | From a website that publishes skills |
 | `prowess init`, then `prowess install` | List a project's skills in `prowess.toml`, and install them |
 | `prowess tree`, `why` | See which skills need which |
 | `prowess disable`, `enable` | Take a skill away from the agents for a while |

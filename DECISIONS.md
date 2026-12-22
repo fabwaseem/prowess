@@ -24,6 +24,7 @@ Newest last. Changing one means adding an entry that replaces it.
 | D-018 | Required skills go under `metadata` in `SKILL.md`, as `prowess-requires` | The format allows such keys and other tools ignore them; a second file could get lost | Our own key until there is a common one |
 | D-019 | One version per skill, newest that suits everyone, no search through older versions | A folder can hold one version; the result is predictable and conflicts are easy to explain | Some solvable cases have to be solved by hand |
 | D-020 | Policies are checked one by one, never merged | There is no merge rule that a project could abuse | The same problem can be reported twice |
+| D-021 | `ureq` for HTTPS, and `web:` in front of a host | Synchronous, like the rest (D-005), so no Tokio or Reqwest. The prefix keeps a website from being mistaken for a git address | Two more permissive licences among the libraries: ISC and CDLA-Permissive-2.0 |
 
 ## Differences from the original brief
 

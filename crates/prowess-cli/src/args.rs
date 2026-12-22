@@ -252,7 +252,7 @@ pub enum Command {
 
 #[derive(Debug, Args)]
 pub struct InstallArgs {
-    /// owner/repo, owner/repo/skill, a git URL, or a folder such as ./skill
+    /// owner/repo, owner/repo/skill, a git URL, web:example.com, or a folder such as ./skill
     pub source: Option<String>,
     /// Skills to take from the source
     #[arg(requires = "source")]

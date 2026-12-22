@@ -1,5 +1,6 @@
 //! Parses `owner/repo/skill@ref` and its relatives.
 
+use crate::web::{check_host, is_loopback};
 use prowess_core::check_relative_path;
 use semver::VersionReq;
 use std::fmt;
@@ -20,6 +21,8 @@ pub enum Origin {
         url: String,
         shorthand: Option<String>,
     },
+    /// A website with a list of skills. The host, and a port if needed.
+    Web(String),
     Local(PathBuf),
 }
 
@@ -95,7 +98,17 @@ impl Origin {
                 ..
             } => short.clone(),
             Self::Git { url, .. } => format!("git:{url}"),
+            Self::Web(host) => format!("web:{host}"),
             Self::Local(path) => format!("path:{}", path.to_string_lossy().replace('\\', "/")),
+        }
+    }
+
+    /// On this computer, so it means something else on another one.
+    pub fn is_local(&self) -> bool {
+        match self {
+            Self::Local(_) => true,
+            Self::Git { url, .. } => url.starts_with("file:"),
+            Self::Web(host) => is_loopback(host),
         }
     }
 
@@ -116,6 +129,10 @@ impl Origin {
                     url: rest.into(),
                     shorthand: None,
                 })
+            }
+            "web" => {
+                check_host(rest).map_err(|reason| fail(&reason))?;
+                Ok(Self::Web(rest.into()))
             }
             "path" => Ok(Self::Local(base.join(rest))),
             _ => Err(fail("the source type is not supported")),
@@ -152,6 +169,9 @@ fn parse(input: &str) -> Result<SourceSpec, String> {
     if input.contains("://") || is_scp(input) {
         return parse_url(input);
     }
+    if let Some(rest) = input.strip_prefix("web:") {
+        return parse_web(rest);
+    }
     let (kind, rest) = match input.split_once(':') {
         Some((kind @ ("github" | "gitlab"), rest)) => (kind, rest),
         Some(_) => return Err("the prefix before `:` is not known; use a full URL".into()),
@@ -166,6 +186,22 @@ fn parse(input: &str) -> Result<SourceSpec, String> {
         origin: host_origin(kind, &format!("{owner}/{repo}"))?,
         skill: parts.next().map(clean_skill).transpose()?,
         requested,
+    })
+}
+
+fn parse_web(input: &str) -> Result<SourceSpec, String> {
+    if input.contains(['@', '#']) {
+        return Err("a website offers only its newest version, so none can be chosen".into());
+    }
+    let (host, skill) = input.split_once('/').unwrap_or((input, ""));
+    let host = host.to_ascii_lowercase();
+    check_host(&host)?;
+    Ok(SourceSpec {
+        origin: Origin::Web(host),
+        skill: (!skill.is_empty())
+            .then(|| clean_skill(skill))
+            .transpose()?,
+        requested: Requested::Default,
     })
 }
 

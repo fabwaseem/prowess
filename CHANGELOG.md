@@ -5,6 +5,7 @@ Format: [Keep a Changelog](https://keepachangelog.com). Versioning: [SemVer](htt
 ## [Unreleased]
 
 ### Added
+- Websites as sources, such as `web:vercel.com`.
 - `prowess.toml`, `init` and `install --prune`.
 - Skills that require other skills, with `tree` and `why`.
 - `--recursive` for repositories with several projects, and default agents per project.

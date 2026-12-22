@@ -479,7 +479,7 @@ fn to_claim(entry: ForeignEntry) -> Result<Claim, String> {
         }
     };
     let mut spec = SourceSpec::parse(&source).map_err(|error| error.to_string())?;
-    if spec.skill.take().is_some() || matches!(spec.origin, Origin::Local(_)) {
+    if spec.skill.take().is_some() || !matches!(spec.origin, Origin::Git { .. }) {
         return Err("its source is not a repository".into());
     }
     if let Some(reference) = entry.reference {

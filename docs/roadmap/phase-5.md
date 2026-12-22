@@ -2,6 +2,10 @@
 
 **Complexity:** XL · **Depends on:** Phases 3 and 4
 
+**Done:** the client for the discovery draft (`web:example.com`), checked with Cloudflare and Vercel. A site keeps only its newest version, so `install --frozen` fails once the site has changed; `update` accepts the new one.
+
+**Left:** websites in `search`, and everything that needs a server someone runs and moderates.
+
 ## Objective
 
 Find skills beyond your own sources without a single point of control.
@@ -16,8 +20,6 @@ Find skills beyond your own sources without a single point of control.
 
 ## Technical tasks
 
-- Reqwest with Rustls; Tokio enters here
-- Archive reader with size, count and path limits
 - Axum or Next.js API over PostgreSQL: decide after a spike
 - Tokens in the operating system's credential store
 - Submit missing parts as proposals to the draft

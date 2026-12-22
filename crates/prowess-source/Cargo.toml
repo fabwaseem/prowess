@@ -11,11 +11,16 @@ description = "Source parsing, git access and skill discovery"
 workspace = true
 
 [dependencies]
+flate2 = "1.1.11"
 prowess-core.workspace = true
 regex.workspace = true
 semver.workspace = true
 serde.workspace = true
+serde_json.workspace = true
+tar = "0.4.47"
 thiserror.workspace = true
+ureq = { version = "3", default-features = false, features = ["rustls", "platform-verifier"] }
+zip = { version = "9.10.1", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
 tempfile.workspace = true

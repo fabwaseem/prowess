@@ -1,6 +1,6 @@
 # For `cargo about`, which lists the licences of everything built into the
 # program. The release workflow puts the result in every archive.
-accepted = ["MIT", "Apache-2.0", "Unicode-3.0", "Zlib", "BSD-3-Clause"]
+accepted = ["MIT", "Apache-2.0", "Unicode-3.0", "Zlib", "BSD-3-Clause", "ISC", "CDLA-Permissive-2.0"]
 ignore-dev-dependencies = true
 ignore-build-dependencies = true
 private = { ignore = true }

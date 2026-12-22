@@ -1,6 +1,7 @@
 //! One fixed state of a source, and the skills found in it.
 
 use crate::git::{Git, TreeEntry};
+use crate::web::{Entry, Site};
 use crate::{Origin, SourceError};
 use prowess_core::{FileSet, FileSetError, Limits, SKILL_FILE, Skill, is_ignored_component};
 use std::collections::{BTreeMap, HashMap};
@@ -53,6 +54,7 @@ enum Place {
         repo: PathBuf,
         entries: Vec<TreeEntry>,
     },
+    Web(Site),
     Local(PathBuf),
 }
 
@@ -60,7 +62,7 @@ enum Place {
 type Found = (String, Result<Vec<u8>, String>, Option<String>);
 
 impl Snapshot {
-    /// `revision` is required for git and ignored for local folders.
+    /// `revision` is required for git and ignored for anything else.
     pub fn open(git: &Git, origin: &Origin, revision: Option<&str>) -> Result<Self, SourceError> {
         let mut snapshot = Self::open_unlisted(git, origin, revision)?;
         snapshot.candidates = snapshot.discover()?;
@@ -81,6 +83,7 @@ impl Snapshot {
                 }
                 (Place::Local(path.clone()), None)
             }
+            (Origin::Web(host), _) => (Place::Web(Site::open(host)?), None),
             (Origin::Git { url, .. }, Some(revision)) => {
                 let repo = git.fetch(url, revision)?;
                 let entries = git.list_tree(&repo, revision)?;
@@ -106,6 +109,16 @@ impl Snapshot {
     fn discover(&self) -> Result<Vec<Candidate>, SourceError> {
         let mut found: Vec<Found> = Vec::new();
         match &self.place {
+            // The list has all that is needed; nothing is downloaded yet.
+            Place::Web(site) => {
+                let candidate = |entry: &Entry| Candidate {
+                    path: entry.name.clone(),
+                    parsed: Ok((entry.name.clone(), entry.description.clone())),
+                    hidden: false,
+                    also_at: Vec::new(),
+                };
+                return Ok(site.entries.iter().map(candidate).collect());
+            }
             Place::Local(root) => {
                 for path in local_skill_folders(root)? {
                     let file = root.join(&path).join(SKILL_FILE);
@@ -199,7 +212,7 @@ impl Snapshot {
     pub fn seed(&self, files: &[PathBuf]) -> Result<(), SourceError> {
         match &self.place {
             Place::Git { git, repo, .. } => git.seed(repo, files),
-            Place::Local(_) => Ok(()),
+            Place::Web(_) | Place::Local(_) => Ok(()),
         }
     }
 
@@ -238,6 +251,7 @@ impl Snapshot {
     pub fn load(&self, path: &str) -> Result<FileSet, SourceError> {
         let (git, repo, entries) = match &self.place {
             Place::Local(root) => return Ok(FileSet::from_dir(&root.join(path), &self.limits)?),
+            Place::Web(site) => return site.load(path, &self.limits),
             Place::Git { git, repo, entries } => (git, repo, entries),
         };
         let prefix = if path.is_empty() {

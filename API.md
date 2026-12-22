@@ -42,11 +42,11 @@ Within schema 1, fields may be added but not removed or changed. `ok` is true wh
 
 The crates are internal until `1.0`. `prowess-engine` is the intended embedding point.
 
-## Registry protocol (Phase 5, not built)
+## Registry protocol (Phase 5)
 
-Reading uses the [Agent Skills discovery draft](https://github.com/cloudflare/agent-skills-discovery-rfc): `GET /.well-known/agent-skills/index.json`, with `name`, `type`, `description`, `url` and `digest` per skill. Any static host can be a registry.
+Reading is built, as `web:<host>`. It uses the [Agent Skills discovery draft](https://github.com/cloudflare/agent-skills-discovery-rfc): `GET /.well-known/agent-skills/index.json`, with `name`, `type`, `description`, `url` and `digest` per skill. Any static host can be a registry.
 
-What the draft lacks, namely versions, search, publishing and deprecation, would be an optional API next to it:
+Version 0.2.0 of the draft is read; the older one has no checksums and is refused. Not built: what the draft lacks, namely versions, search, publishing and deprecation, which would be an optional API next to it:
 
 | Endpoint | Purpose |
 |---|---|

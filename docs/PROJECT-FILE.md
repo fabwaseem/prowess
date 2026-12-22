@@ -11,6 +11,7 @@ agents = ["claude-code", "codex"]   # optional: who gets the skills, for everyon
 pdf = "anthropics/skills"           # newest version of the default branch
 review = "owner/repository@^1.2"    # newest version tag in this range
 tables = "https://git.example.com/team/skills.git#v2.0.0"
+wrangler = "web:developers.cloudflare.com"   # a website that publishes skills
 ours = "./skills/ours"              # a folder in this project
 ```
 
@@ -76,6 +77,8 @@ expires = "2027-06-30"
 - **Project:** the same settings under `[policy]` in `prowess.toml`.
 
 A skill has to pass both. Nothing in a project can loosen the organisation's policy, and neither `--force` nor `--allow-critical` skips either one.
+
+A website has no versions to pin, so `pin = true` rules all of them out.
 
 Every install, update and rollback is checked, and `prowess policy` checks what is there already. It exits 4 when something is not allowed, so it works in CI.
 

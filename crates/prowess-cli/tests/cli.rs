@@ -886,3 +886,81 @@ fn sarif_works_through_a_linked_folder() {
     let text = read(&world.path("project/out.sarif"));
     assert!(text.contains("\".claude/skills/bad/SKILL.md\""), "{text}");
 }
+
+/// Serves the files below `root` on a free port until the test ends.
+fn serve(root: PathBuf) -> String {
+    use std::io::{BufRead, BufReader, Write};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let host = listener.local_addr().unwrap().to_string();
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            let mut stream = stream.unwrap();
+            let mut lines = BufReader::new(stream.try_clone().unwrap()).lines();
+            let first = lines.next().unwrap().unwrap();
+            // Read all of the request, or closing would reset the connection.
+            while lines.next().is_some_and(|line| !line.unwrap().is_empty()) {}
+            let path = first.split(' ').nth(1).unwrap().trim_start_matches('/');
+            let (status, body) = match fs::read(root.join(path)) {
+                Ok(body) => ("200 OK", body),
+                Err(_) => ("404 Not Found", Vec::new()),
+            };
+            let length = body.len();
+            let head = format!(
+                "HTTP/1.1 {status}\r\ncontent-length: {length}\r\nconnection: close\r\n\r\n"
+            );
+            stream.write_all(head.as_bytes()).unwrap();
+            stream.write_all(&body).unwrap();
+        }
+    });
+    host
+}
+
+#[test]
+fn a_website_is_a_source() {
+    let world = World::new();
+    let publish = |text: &str, digest: Option<&str>| {
+        let text = format!("---\nname: web-skill\n{HEAD}{text}\n");
+        let digest = digest.map(String::from);
+        let digest = digest.unwrap_or_else(|| prowess_core::sha256_hex(text.as_bytes()));
+        world.write("site/files/w.md", &text);
+        let index = serde_json::json!({
+            "$schema": "https://schemas.agentskills.io/discovery/0.2.0/schema.json",
+            "skills": [{
+                "name": "web-skill", "type": "skill-md", "description": "d",
+                "url": "/files/w.md", "digest": format!("sha256:{digest}"),
+            }],
+        });
+        world.write(
+            "site/.well-known/agent-skills/index.json",
+            &index.to_string(),
+        );
+    };
+    publish("one", None);
+    let source = format!("web:{}", serve(world.path("site")));
+
+    let data = world.json(&["inspect", &source], 0);
+    assert_eq!(data["skills"][0]["name"], "web-skill");
+    let run = world.run(&["install", &format!("{source}/web-skill"), "--yes"]);
+    assert_eq!(run.code, 0, "{}", run.err);
+    assert!(world.installed("web-skill"));
+    assert_eq!(world.run(&["outdated"]).code, 0);
+    fs::remove_dir_all(world.path("project/.claude")).unwrap();
+    assert_eq!(world.run(&["install", "--frozen"]).code, 0);
+
+    // Only the newest version exists, so the old one cannot be restored.
+    publish("two", None);
+    assert_eq!(world.run(&["outdated"]).code, 5);
+    fs::remove_dir_all(world.path("project/.claude")).unwrap();
+    assert_eq!(world.run(&["install", "--frozen"]).code, 5);
+    assert_eq!(world.run(&["update", "--yes"]).code, 0);
+    let file = world.path("project/.claude/skills/web-skill/SKILL.md");
+    assert!(read(&file).contains("two"));
+
+    // A file that is not the one in the index is never used.
+    publish("three", Some(&"0".repeat(64)));
+    let run = world.run(&["update", "--yes"]);
+    assert_eq!(run.code, 1);
+    assert!(run.err.contains("index describes"), "{}", run.err);
+    assert!(read(&file).contains("two"));
+    assert_eq!(world.run(&["install", &format!("{source}@v1")]).code, 2);
+}
