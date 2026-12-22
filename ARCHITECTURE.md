@@ -131,4 +131,4 @@ Libraries return typed errors (`thiserror`) carrying the path or source involved
 
 ## Concurrency
 
-The Phase 1 engine is synchronous. Work that benefits runs on a small, bounded pool of threads: resolving many remotes, hashing many skills. Tokio arrives with the HTTP registry client in Phase 5.
+The Phase 1 engine is synchronous. Work that benefits runs on a small, bounded pool of threads: resolving many remotes, hashing many skills. The web client is synchronous too (D-021).

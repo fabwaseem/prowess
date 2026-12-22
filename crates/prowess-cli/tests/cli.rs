@@ -940,7 +940,8 @@ fn a_website_is_a_source() {
 
     let data = world.json(&["inspect", &source], 0);
     assert_eq!(data["skills"][0]["name"], "web-skill");
-    let run = world.run(&["install", &format!("{source}/web-skill"), "--yes"]);
+    let skill = format!("{source}/web-skill");
+    let run = world.run(&["install", &skill, "--agent", "claude", "--yes"]);
     assert_eq!(run.code, 0, "{}", run.err);
     assert!(world.installed("web-skill"));
     assert_eq!(world.run(&["outdated"]).code, 0);
