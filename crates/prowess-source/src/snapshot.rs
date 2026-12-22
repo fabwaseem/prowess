@@ -62,6 +62,18 @@ type Found = (String, Result<Vec<u8>, String>, Option<String>);
 impl Snapshot {
     /// `revision` is required for git and ignored for local folders.
     pub fn open(git: &Git, origin: &Origin, revision: Option<&str>) -> Result<Self, SourceError> {
+        let mut snapshot = Self::open_unlisted(git, origin, revision)?;
+        snapshot.candidates = snapshot.discover()?;
+        Ok(snapshot)
+    }
+
+    /// Like `open`, but leaves `candidates` empty. Needs less from the network
+    /// when the path of a skill is already known.
+    pub fn open_unlisted(
+        git: &Git,
+        origin: &Origin,
+        revision: Option<&str>,
+    ) -> Result<Self, SourceError> {
         let (place, revision) = match (origin, revision) {
             (Origin::Local(path), _) => {
                 if !path.is_dir() {
@@ -83,14 +95,12 @@ impl Snapshot {
             }
             (Origin::Git { url, .. }, None) => return Err(SourceError::Empty(url.clone())),
         };
-        let mut snapshot = Self {
+        Ok(Self {
             candidates: Vec::new(),
             revision,
             limits: Limits::default(),
             place,
-        };
-        snapshot.candidates = snapshot.discover()?;
-        Ok(snapshot)
+        })
     }
 
     fn discover(&self) -> Result<Vec<Candidate>, SourceError> {
@@ -205,7 +215,7 @@ impl Snapshot {
         };
         let files = entries
             .iter()
-            .filter(|entry| entry.mode.starts_with('1') && entry.mode != "160000")
+            .filter(|entry| entry.is_file())
             .filter(|entry| wanted(&entry.path));
         self.download(git, repo, files).map(drop)
     }

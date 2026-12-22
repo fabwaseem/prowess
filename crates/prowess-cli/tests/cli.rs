@@ -434,6 +434,36 @@ fn hostile_text_is_escaped_and_output_is_plain_when_piped() {
 }
 
 #[test]
+fn adopts_an_older_version_by_its_tree_id() {
+    let world = World::new();
+    let text = read(&world.path("repo/skills/a/SKILL.md"));
+    world.write("project/.agents/skills/a/SKILL.md", &text);
+    let out = Command::new("git")
+        .current_dir(world.path("repo"))
+        .args(["rev-parse", "HEAD:skills/a"])
+        .output()
+        .unwrap();
+    let tree = String::from_utf8(out.stdout).unwrap();
+    for i in 0..3 {
+        world.skill("a", &format!("newer {i}"));
+        world.commit(&format!("v2.{i}.0"));
+    }
+    let lock = serde_json::json!({ "version": 2, "skills": { "a": {
+        "source": "x", "sourceType": "git", "sourceUrl": world.url(),
+        "skillPath": "skills/a/SKILL.md", "skillFolderHash": tree.trim() } } });
+    world.write("project/skills-lock.json", &lock.to_string());
+
+    assert_eq!(world.run(&["adopt", "--yes"]).code, 0);
+    assert_eq!(read(&world.path("project/.agents/skills/a/SKILL.md")), text);
+    assert_eq!(
+        world.json(&["outdated"], 5)["skills"][0]["state"],
+        "available"
+    );
+    assert_eq!(world.run(&["update", "--yes"]).code, 0);
+    assert!(read(&world.path("project/.agents/skills/a/SKILL.md")).ends_with("newer 2\n"));
+}
+
+#[test]
 fn adopts_skills_from_another_tool_without_touching_them() {
     let world = World::new();
     let copy = |name: &str| {

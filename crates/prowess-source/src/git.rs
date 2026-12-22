@@ -5,7 +5,7 @@
 
 use crate::SourceError;
 use crate::spec::Requested;
-use prowess_core::Limits;
+use prowess_core::sha256_hex;
 use semver::Version;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fs;
@@ -18,6 +18,8 @@ use std::time::{Duration, Instant};
 /// A backstop. Slow but moving downloads are fine; git itself gives up on
 /// stalled ones after 30 seconds, see `http.lowSpeedTime` below.
 const NETWORK_TIMEOUT: Duration = Duration::from_secs(900);
+/// How many commits `find_versions` looks at.
+const HISTORY: usize = 1_000;
 const LOCAL_TIMEOUT: Duration = Duration::from_secs(60);
 
 #[derive(Debug, Clone)]
@@ -50,6 +52,13 @@ pub(crate) struct TreeEntry {
     pub mode: String,
     pub oid: String,
     pub path: String,
+}
+
+impl TreeEntry {
+    /// A file or a link, as opposed to a folder or a submodule.
+    pub fn is_file(&self) -> bool {
+        self.mode.starts_with('1') && self.mode != "160000"
+    }
 }
 
 impl Git {
@@ -226,10 +235,7 @@ impl Git {
     }
 
     fn repo_dir(&self, url: &str) -> PathBuf {
-        let mut files = prowess_core::FileSet::new();
-        // Reuses the one hash function in the workspace for a short, safe name.
-        drop(files.insert("url", url.as_bytes().to_vec(), false, &Limits::default()));
-        self.cache.join(&files.checksum()["sha256:".len()..][..32])
+        self.cache.join(&sha256_hex(url.as_bytes())[..32])
     }
 
     /// Makes the file list of `revision` available locally and returns the
@@ -340,6 +346,80 @@ impl Git {
             Some(_) => Err(SourceError::GitOutput(action.into())),
             None => Ok(sizes),
         }
+    }
+
+    /// Finds the newest commits, going back from `head`, in which a folder had
+    /// exactly the wanted content. `wanted` holds paths and git tree IDs. The
+    /// files of the versions found are downloaded too.
+    pub fn find_versions(
+        &self,
+        url: &str,
+        head: &str,
+        wanted: &[(&str, &str)],
+    ) -> Result<Vec<Option<String>>, SourceError> {
+        let repo = self.fetch(url, head)?;
+        let done = repo.join(format!("prowess-history-{head}"));
+        if !done.exists() {
+            let _lock = self.lock(&repo)?;
+            let depth = format!("--depth={HISTORY}");
+            let args = ["--filter=blob:none", &depth, "origin", head];
+            self.download(&repo, &args, None, "download the history")?;
+            fs::write(&done, "").map_err(|source| SourceError::Io {
+                path: done.clone(),
+                source,
+            })?;
+        }
+        let mut list = self.command(Some(&repo));
+        let max = format!("--max-count={HISTORY}");
+        list.args(["rev-list", &max, head, "--"]);
+        let out = self.run(&mut list, "read the history", None, LOCAL_TIMEOUT)?;
+        let commits = String::from_utf8_lossy(&out).into_owned();
+        let commits: Vec<&str> = commits.lines().collect();
+
+        let mut questions = String::new();
+        for commit in &commits {
+            for (path, _) in wanted {
+                questions.extend([*commit, ":", path, "\n"]);
+            }
+        }
+        let action = "read the history";
+        let mut check = self.command(Some(&repo));
+        check.args(["cat-file", "--batch-check=%(objectname)"]);
+        let out = self.run(
+            &mut check,
+            action,
+            Some(questions.into_bytes()),
+            LOCAL_TIMEOUT,
+        )?;
+        let answers = String::from_utf8_lossy(&out).into_owned();
+        let answers: Vec<&str> = answers.lines().collect();
+        if answers.len() != commits.len() * wanted.len() {
+            return Err(SourceError::GitOutput(action.into()));
+        }
+        let mut found = vec![None; wanted.len()];
+        for (row, commit) in answers.chunks(wanted.len().max(1)).zip(&commits) {
+            for ((answer, (_, tree)), slot) in row.iter().zip(wanted).zip(&mut found) {
+                if slot.is_none() && answer == tree {
+                    *slot = Some((*commit).to_string());
+                }
+            }
+        }
+
+        let mut files = Vec::new();
+        for ((_, tree), _) in wanted
+            .iter()
+            .zip(&found)
+            .filter(|(_, commit)| commit.is_some())
+        {
+            files.extend(self.list_tree(&repo, tree)?);
+        }
+        let oids: Vec<&str> = files
+            .iter()
+            .filter(|entry| entry.is_file())
+            .map(|entry| entry.oid.as_str())
+            .collect();
+        self.ensure_blobs(&repo, head, &oids)?;
+        Ok(found)
     }
 
     /// Sizes of the blobs that are present locally.

@@ -6,7 +6,7 @@ mod path;
 mod skill;
 mod validate;
 
-pub use files::{FileEntry, FileSet, FileSetError, Limits, is_ignored_component};
+pub use files::{FileEntry, FileSet, FileSetError, Limits, is_ignored_component, sha256_hex};
 pub use path::{PathError, check_relative_path};
 pub use skill::{SKILL_FILE, Skill, SkillError};
 pub use validate::{Issue, IssueLevel, is_valid_name, validate};

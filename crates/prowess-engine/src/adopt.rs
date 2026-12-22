@@ -12,9 +12,9 @@ use crate::ops::{Fetched, lock_source, parallel, usable, version_of};
 use crate::plan::{Folder, Plan, Planner, Problem, ProblemKind, read_folder};
 use prowess_agents::{AGENTS, Scope};
 use prowess_core::{FileSet, SKILL_FILE, check_relative_path};
-use prowess_source::{Origin, Requested, SourceError, SourceSpec};
+use prowess_source::{Origin, Requested, Snapshot, SourceError, SourceSpec};
 use serde::Deserialize;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::io::ErrorKind;
 use std::path::PathBuf;
 
@@ -34,6 +34,7 @@ struct ForeignEntry {
     reference: Option<String>,
     commit: Option<String>,
     skill_path: Option<String>,
+    skill_folder_hash: Option<String>,
 }
 
 /// Where the other tool says a skill came from. Checked, but not trusted.
@@ -41,8 +42,27 @@ struct ForeignEntry {
 struct Claim {
     spec: SourceSpec,
     path: String,
+    /// Recorded by the other tool, or found in the history.
     commit: Option<String>,
+    /// Git's ID for the content of the folder.
+    tree: Option<String>,
+    /// Why the history could not be searched.
+    trouble: Option<String>,
 }
+
+impl Claim {
+    fn request(&self, commit: Option<String>) -> Request {
+        (
+            self.spec.origin.id(),
+            self.spec.requested.to_string(),
+            commit,
+        )
+    }
+}
+
+type Claims = BTreeMap<String, Result<Claim, String>>;
+type Folders = BTreeMap<String, Vec<Unmanaged>>;
+type Sources = BTreeMap<Request, Result<Fetched, String>>;
 
 /// What is asked of the network: a source, and the commit if one is known.
 type Request = (String, String, Option<String>);
@@ -55,8 +75,8 @@ impl Engine {
         names: &[String],
         force: bool,
     ) -> Result<Plan, EngineError> {
-        let claims = read_claims(context)?;
-        let mut folders: BTreeMap<String, Vec<Unmanaged>> = BTreeMap::new();
+        let mut claims = read_claims(context)?;
+        let mut folders: Folders = BTreeMap::new();
         for found in context.inventory()?.unmanaged {
             // Links lead to one of the real folders and stay as they are.
             if !found.link {
@@ -71,58 +91,13 @@ impl Engine {
             _ => names.contains(name),
         });
 
-        let requests: BTreeSet<Request> = folders
-            .keys()
-            .filter_map(|name| claims.get(name)?.as_ref().ok())
-            .flat_map(|claim| {
-                let request = |commit| {
-                    (
-                        claim.spec.origin.id(),
-                        claim.spec.requested.to_string(),
-                        commit,
-                    )
-                };
-                [
-                    Some(request(None)),
-                    claim.commit.clone().map(|commit| request(Some(commit))),
-                ]
-            })
-            .flatten()
+        let mut sources = self.fetch_heads(context, &folders, &claims);
+        let installed: BTreeMap<String, Vec<Option<String>>> = folders
+            .iter()
+            .map(|(name, found)| (name.clone(), checksums(found)))
             .collect();
-        let specs: BTreeMap<String, &SourceSpec> = claims
-            .values()
-            .flatten()
-            .map(|claim| (claim.spec.origin.id(), &claim.spec))
-            .collect();
-        let sources: BTreeMap<Request, Result<Fetched, String>> = parallel(
-            requests.into_iter().collect(),
-            |(id, requested, commit): &Request| {
-                let requested = match (commit, requested.as_str()) {
-                    (Some(commit), _) => Requested::parse(commit)?,
-                    (None, "") => Requested::Default,
-                    (None, text) => Requested::parse(text)?,
-                };
-                let spec = SourceSpec {
-                    requested,
-                    ..specs[id].clone()
-                };
-                let fetched = self
-                    .fetch(&spec, &context.base)
-                    .map_err(|error| error.to_string())?;
-                let paths = folders
-                    .keys()
-                    .filter_map(|name| claims.get(name)?.as_ref().ok())
-                    .filter(|claim| claim.spec.origin.id() == *id)
-                    .map(|claim| claim.path.as_str());
-                fetched
-                    .snapshot
-                    .prefetch(paths)
-                    .map_err(|error| error.to_string())?;
-                Ok(fetched)
-            },
-        )
-        .into_iter()
-        .collect();
+        self.search_history(&installed, &sources, &mut claims);
+        sources.extend(self.fetch_commits(&folders, &claims));
 
         let mut planner = Planner::new(context, "adopt".into(), force)?;
         for (name, found) in folders {
@@ -146,7 +121,7 @@ impl Engine {
                     continue;
                 }
             };
-            match find_match(&name, claim, &found, &sources, force) {
+            match find_match(&name, claim, &installed[&name], &sources, force) {
                 Ok((fetched, files)) => {
                     let skill = usable(&claim.path, &files)?;
                     let targets: Vec<String> = found.iter().map(|f| f.dir.clone()).collect();
@@ -169,6 +144,134 @@ impl Engine {
         }
         Ok(planner.finish())
     }
+
+    /// The version each source offers now.
+    fn fetch_heads(&self, context: &ScopeContext, folders: &Folders, claims: &Claims) -> Sources {
+        let wanted: BTreeMap<Request, Vec<&Claim>> =
+            group(folders, claims, |claim| Some(claim.request(None)));
+        parallel(wanted.into_iter().collect(), |(_, claims)| {
+            let fetched = self.fetch(&claims[0].spec, &context.base);
+            let fetched = fetched.map_err(|error| error.to_string())?;
+            let paths = claims.iter().map(|claim| claim.path.as_str());
+            let ready = fetched.snapshot.prefetch(paths);
+            ready.map_err(|error| error.to_string())?;
+            Ok(fetched)
+        })
+        .into_iter()
+        .map(|((request, _), result)| (request, result))
+        .collect()
+    }
+
+    /// Finds the commit of skills that are not up to date. The other tool
+    /// records the git tree ID of a skill, so its history can be searched.
+    fn search_history(
+        &self,
+        installed: &BTreeMap<String, Vec<Option<String>>>,
+        sources: &Sources,
+        claims: &mut Claims,
+    ) {
+        let mut open: BTreeMap<Request, Vec<(String, String, String)>> = BTreeMap::new();
+        for (name, sums) in installed {
+            let Some(Ok(claim)) = claims.get(name) else {
+                continue;
+            };
+            let request = claim.request(None);
+            let (Some(tree), None, Some(Ok(head))) =
+                (&claim.tree, &claim.commit, sources.get(&request))
+            else {
+                continue;
+            };
+            let current = head
+                .snapshot
+                .load(&claim.path)
+                .map(|files| files.checksum())
+                .ok();
+            if sums.iter().any(|sum| *sum != current) {
+                let item = (name.clone(), claim.path.clone(), tree.clone());
+                open.entry(request).or_default().push(item);
+            }
+        }
+        let results = parallel(open.into_iter().collect(), |(request, items)| {
+            let Some(Ok(head)) = sources.get(request) else {
+                return Ok(Vec::new());
+            };
+            let (Origin::Git { url, .. }, Some(revision)) = (&head.origin, head.revision()) else {
+                return Ok(Vec::new());
+            };
+            let wanted: Vec<_> = items
+                .iter()
+                .map(|(_, path, tree)| (path.as_str(), tree.as_str()))
+                .collect();
+            self.git.find_versions(url, revision, &wanted)
+        });
+        for ((_, items), result) in results {
+            let (found, trouble) = match result {
+                Ok(found) => (found, None),
+                Err(error) => (Vec::new(), Some(error.to_string())),
+            };
+            for (index, (name, ..)) in items.iter().enumerate() {
+                if let Some(Ok(claim)) = claims.get_mut(name) {
+                    claim.commit = found.get(index).cloned().flatten();
+                    claim.trouble.clone_from(&trouble);
+                }
+            }
+        }
+    }
+
+    /// The versions that were recorded or found in the history.
+    fn fetch_commits(&self, folders: &Folders, claims: &Claims) -> Sources {
+        let wanted = group(folders, claims, |claim| {
+            claim
+                .commit
+                .clone()
+                .map(|commit| claim.request(Some(commit)))
+        });
+        parallel(wanted.into_iter().collect(), |((_, _, commit), claims)| {
+            let origin = claims[0].spec.origin.clone();
+            let open = || {
+                let snapshot = Snapshot::open_unlisted(&self.git, &origin, commit.as_deref())?;
+                snapshot.prefetch(claims.iter().map(|claim| claim.path.as_str()))?;
+                Ok(snapshot)
+            };
+            let snapshot = open().map_err(|error: SourceError| error.to_string())?;
+            Ok(Fetched {
+                origin: origin.clone(),
+                requested: claims[0].spec.requested.clone(),
+                resolved: None,
+                snapshot,
+            })
+        })
+        .into_iter()
+        .map(|((request, _), result)| (request, result))
+        .collect()
+    }
+}
+
+/// Claims about installed skills, by what has to be asked for them.
+fn group<'a>(
+    folders: &Folders,
+    claims: &'a Claims,
+    request: impl Fn(&Claim) -> Option<Request>,
+) -> BTreeMap<Request, Vec<&'a Claim>> {
+    let mut groups: BTreeMap<Request, Vec<&Claim>> = BTreeMap::new();
+    for name in folders.keys() {
+        if let Some(Ok(claim)) = claims.get(name)
+            && let Some(request) = request(claim)
+        {
+            groups.entry(request).or_default().push(claim);
+        }
+    }
+    groups
+}
+
+fn checksums(found: &[Unmanaged]) -> Vec<Option<String>> {
+    found
+        .iter()
+        .map(|place| match read_folder(&place.path) {
+            Folder::Files(files) => Some(files.checksum()),
+            _ => None,
+        })
+        .collect()
 }
 
 /// The version of the skill whose files are what is installed. With `force`,
@@ -176,17 +279,10 @@ impl Engine {
 fn find_match<'a>(
     name: &str,
     claim: &Claim,
-    found: &[Unmanaged],
-    sources: &'a BTreeMap<Request, Result<Fetched, String>>,
+    installed: &[Option<String>],
+    sources: &'a Sources,
     force: bool,
 ) -> Result<(&'a Fetched, FileSet), (ProblemKind, String)> {
-    let installed: Vec<Option<String>> = found
-        .iter()
-        .map(|place| match read_folder(&place.path) {
-            Folder::Files(files) => Some(files.checksum()),
-            _ => None,
-        })
-        .collect();
     let (id, requested) = (claim.spec.origin.id(), claim.spec.requested.to_string());
     let mut newest = None;
     let mut reason = (ProblemKind::GoneUpstream, id.clone());
@@ -225,7 +321,10 @@ fn find_match<'a>(
     }
     match newest {
         Some(newest) if force => Ok(newest),
-        Some(_) => Err((ProblemKind::Differs, id)),
+        Some(_) => Err(match &claim.trouble {
+            Some(trouble) => (ProblemKind::SourceFailed, trouble.clone()),
+            None => (ProblemKind::Differs, id),
+        }),
         None => Err(reason),
     }
 }
@@ -250,9 +349,7 @@ fn foreign_lock_path(context: &ScopeContext) -> PathBuf {
     }
 }
 
-fn read_claims(
-    context: &ScopeContext,
-) -> Result<BTreeMap<String, Result<Claim, String>>, EngineError> {
+fn read_claims(context: &ScopeContext) -> Result<Claims, EngineError> {
     let path = foreign_lock_path(context);
     let text = match std::fs::read(&path) {
         Ok(text) => text,
@@ -302,13 +399,13 @@ fn to_claim(entry: ForeignEntry) -> Result<Claim, String> {
     if !path.is_empty() {
         check_relative_path(path).map_err(|error| error.to_string())?;
     }
-    let commit = entry
-        .commit
-        .filter(|commit| matches!(Requested::parse(commit), Ok(Requested::Commit(_))));
+    let full = |id: &String| matches!(Requested::parse(id), Ok(Requested::Commit(_)));
     Ok(Claim {
         spec,
         path: path.into(),
-        commit,
+        commit: entry.commit.filter(full),
+        tree: entry.skill_folder_hash.filter(full),
+        trouble: None,
     })
 }
 

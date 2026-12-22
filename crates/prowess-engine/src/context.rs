@@ -2,8 +2,8 @@ use crate::error::{EngineError, IoContext};
 use crate::fsx::write_atomic;
 use crate::lockfile::Lockfile;
 use prowess_agents::{Environment, Scope};
+use prowess_core::sha256_hex;
 use prowess_source::Git;
-use sha2::{Digest, Sha256};
 use std::fs::{self, File, TryLockError};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -73,7 +73,7 @@ impl Engine {
         if fs::canonicalize(&self.env.home).is_ok_and(|home| home == base) {
             return Err(EngineError::ProjectIsHome);
         }
-        let digest = format!("{:x}", Sha256::digest(base.to_string_lossy().as_bytes()));
+        let digest = sha256_hex(base.to_string_lossy().as_bytes());
         Ok(ScopeContext {
             scope: Scope::Project,
             lock_path: base.join(LOCKFILE),

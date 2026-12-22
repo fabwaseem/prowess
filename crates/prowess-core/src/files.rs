@@ -71,6 +71,20 @@ pub struct FileSet {
     total: u64,
 }
 
+fn hex(bytes: &[u8]) -> String {
+    use std::fmt::Write;
+    bytes.iter().fold(String::new(), |mut out, byte| {
+        // Writing to a string cannot fail.
+        let _ = write!(out, "{byte:02x}");
+        out
+    })
+}
+
+/// SHA-256 of `bytes` in lowercase hexadecimal.
+pub fn sha256_hex(bytes: &[u8]) -> String {
+    hex(&Sha256::digest(bytes))
+}
+
 /// Version-control data and interpreter caches are never part of a skill.
 pub fn is_ignored_component(name: &str) -> bool {
     name.eq_ignore_ascii_case(".git") || name == "__pycache__"
@@ -224,7 +238,7 @@ impl FileSet {
             hasher.update([0]);
             hasher.update(content);
         }
-        format!("sha256:{:x}", hasher.finalize())
+        format!("sha256:{}", hex(&hasher.finalize()))
     }
 
     pub fn iter(&self) -> impl Iterator<Item = (&str, &FileEntry)> {
