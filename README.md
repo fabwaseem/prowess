@@ -1,8 +1,12 @@
-# Prowess
+<p align="center"><img src="apps/desktop/icon.svg" width="104" alt=""></p>
+<h1 align="center">Prowess</h1>
+<p align="center">See, install and check the skills of all your AI agents in one place.<br>For Windows, macOS and Linux. Open source, without an account.</p>
+
+![The Prowess app: every skill, the agents that can use it, and the files of one](docs/images/skills.png)
 
 A package manager for AI agent skills. It installs `SKILL.md` folders for Claude Code, Codex, OpenCode, Copilot, Gemini CLI and others, and can always tell you what is installed, where it came from, and which copy your agent will use.
 
-> **Early version.** The command line works and is tested on Windows, Linux and macOS.
+> **Early version.** The command line works and is tested on Windows, Linux and macOS. The desktop app is newer.
 
 ```console
 $ prowess install anthropics/skills/internal-comms --agent claude,opencode
@@ -23,11 +27,15 @@ One folder, because both agents read `.claude/skills`.
 - **It reads skills before you install them.** The audit covers instructions as well as code, shows file and line, and blocks the few patterns with no innocent use. It cannot prove a skill is safe.
 - **It gives everyone the same skills.** `prowess.toml` says what a project wants, `prowess.lock` records commit and checksum. Skills can require other skills.
 - **It can enforce rules.** A [policy](docs/PROJECT-FILE.md#policies) limits sources, versions and risk, for a project or a whole organisation.
-- **It is only a program.** No account, no background process, no telemetry. It never runs anything from a skill.
+- **It is only a program.** No account, no background process, no telemetry. The app asks GitHub once a day for a new version, unless you turn that off. It never runs anything from a skill.
 
 ## Install
 
-You need `git`. Published versions are on the [releases page](https://github.com/fabwaseem/prowess/releases), for Windows and Linux on x64, and Linux and macOS on ARM. Unpack one and put `prowess` in a folder on your `PATH`. The programs are not signed, so Windows and macOS may warn you; `SHA256SUMS` and `gh attestation verify <file> --repo fabwaseem/prowess` show that a download was built here.
+You need `git`.
+
+**The desktop app** will be on the [releases page](https://github.com/fabwaseem/prowess/releases) from version 0.2.0 on: `-setup.exe` for Windows, `.dmg` for macOS 14.5 or newer on Apple silicon, and `.deb` for Ubuntu 22.04 and Debian 13 or newer. It tells you when there is a new version, and installs it when you say so. The packages are not signed by Microsoft or Apple. On Windows, choose **More info**, then **Run anyway**. On macOS, open it once, then allow it under **Privacy & Security** in the settings. Until then, [run it from source](apps/desktop/README.md).
+
+**The command line.** Published versions are on the [releases page](https://github.com/fabwaseem/prowess/releases), for Windows and Linux on x64, and Linux and macOS on ARM. Unpack one and put `prowess` in a folder on your `PATH`. The programs are not signed, so Windows and macOS may warn you; `SHA256SUMS` and `gh attestation verify <file> --repo fabwaseem/prowess` show that a download was built here.
 
 To build it yourself, use [Rust](https://rustup.rs) 1.89 or newer:
 
@@ -66,6 +74,8 @@ prowess completions powershell | Out-String | Invoke-Expression
 ```
 
 ### Let your agent ask for skills
+
+![What agents ask for, next to all skills](docs/images/suggestions.png)
 
 ```sh
 claude mcp add prowess -- prowess mcp

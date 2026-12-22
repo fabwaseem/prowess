@@ -6,7 +6,9 @@
 
 Clicked through on Windows with real skills, except taking over a skill whose source is known, which only has tests with a stand-in, and the two that open a system dialog to choose a folder. With 5,000 skills the list is there 1.3 to 1.7 seconds after the start (8 seconds the first time a new build ran), and filtering takes about 0.1 seconds. See [the app's README](../../apps/desktop/README.md).
 
-**Left:** editing policies, cancelling a download, macOS and Linux in use, a screen reader pass, and packages: before shipping any, the licences of the libraries, icons and fonts in the app have to be checked and included, as they are for the command line.
+Packages for Windows, macOS and Linux are built, installed and started on clean computers by a workflow, and the app updates itself.
+
+**Left:** editing policies, cancelling a download, use by hand on macOS and Linux, a screen reader pass, certificates from Microsoft and Apple so that their systems do not warn, and packages for Linux systems other than Debian and Ubuntu.
 
 This started before the engine has been stable for two releases, which was the plan. The window therefore gets its own types, so a change in the engine stops at `view.rs`.
 

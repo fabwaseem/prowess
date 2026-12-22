@@ -7,8 +7,9 @@ Format: [Keep a Changelog](https://keepachangelog.com). Versioning: [SemVer](htt
 ### Added
 - `mcp`, with which an agent can search your sources and suggest skills, and `suggestions` to answer it.
 - `create` and `pack`, for people who write skills.
+- Packages of the desktop app for Windows, macOS and Linux. It updates itself, when you agree.
 - `source add` takes websites, so `search` and `recommend` cover them.
-- An early desktop app in `apps/desktop`, to run from source: see, compare, install, share between agents, and undo.
+- An early desktop app: see, compare, install, share between agents, and undo.
 
 ### Fixed
 - Several downloads from one repository at the same moment could fail on Windows.

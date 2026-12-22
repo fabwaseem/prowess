@@ -28,6 +28,9 @@ Newest last. Changing one means adding an entry that replaces it.
 | D-022 | The desktop app is a Cargo workspace of its own, with its own types for the window | The command line stays free of Tauri, and changes in the engine do not reach the screens unnoticed | Two lockfiles to keep up to date |
 | D-023 | An agent can only suggest through MCP. Accepting is a command or a button, not a tool | Phase 7 asks that no agent installs without a person approving that plan. A tool that takes a plan ID would leave the approval to the agent | One more step for the person |
 | D-024 | The MCP protocol is written by hand, about 200 lines | Only tools are needed. The official Rust library is built on Tokio, which D-005 avoids | New protocol versions have to be followed by hand |
+| D-025 | Desktop packages are `-setup.exe`, `.dmg` and `.deb`; no AppImage | An AppImage contains LGPL libraries of the system | Other Linux systems build from source for now |
+| D-026 | MPL-2.0 is accepted for the desktop app only | Five libraries under Tauri have it. They are used unchanged, and the licence list says where their source is | Changing one of them would mean publishing the change |
+| D-027 | New versions of the app are downloaded by themselves but installed on request | Nobody should lose their place because of us, and an old version should not stay by accident | The app contacts GitHub once a day unless told not to |
 
 ## Differences from the original brief
 

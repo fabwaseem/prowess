@@ -2,7 +2,7 @@
 
 The same engine as the command line, in a window. An early version, not part of the releases yet.
 
-![Three panes: groups and agents, the skills with who can use them, and the details of one](screenshot.png)
+![Three panes: groups and agents, the skills with who can use them, and the details of one](../../docs/images/skills.png)
 
 ```sh
 npm ci
@@ -49,3 +49,22 @@ It works like other desktop programs: right click for everything a skill can do,
 - Every change goes through a plan. The window gets the plan's number, and only the newest plan can be applied, once.
 - The web view can call our own commands, and move, size and close its own window. Nothing else: no files, no shell, no network. Folders are chosen in a system dialog that Rust opens, or from the projects opened before; a folder can be a source only after it was chosen there. To show a skill in the file manager, the page names the skill, not a folder.
 - Instructions are shown as formatted text, without images, HTML or links that work. "Exactly as written" shows the file itself. Hidden characters are made visible in both.
+
+## Packages and updates
+
+`.github/workflows/packages.yml` builds a `-setup.exe`, a `.dmg` and `.deb`s. It then installs and starts each on a clean computer. On Windows it also updates from one version to the next, after offering two updates that have to be refused: a changed file, and an old version that claims to be new.
+
+- `packaging/licences.sh` collects the licences of all libraries, fonts and icons into the package, and stops at one that nobody has looked at. Settings shows the list.
+- There is no AppImage: it would contain the system's own libraries, which are under the LGPL and bring duties of their own. A `.deb` uses those that are installed.
+- The app looks for a new version at each start and once a day, downloads it, and installs it only when asked. It accepts only a file that is signed with our key for the version it is announced as (`requireSignedVersion`).
+- A copy built from source has no updater. The settings for it are in `src-tauri/tauri.release.conf.json`, which only a release uses.
+
+### The signing key
+
+Whoever has the key can give every installed app a new version, so it belongs to the person who publishes. **If it is lost, installed apps cannot be updated any more.** Keep a copy of the file and its password in a safe place. It is made once:
+
+```sh
+npx tauri signer generate -w ~/.tauri/prowess.key
+```
+
+The content of `prowess.key.pub` goes into `tauri.release.conf.json` as `plugins.updater.pubkey`. The other half goes into the repository's secrets, as `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.

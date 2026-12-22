@@ -31,6 +31,7 @@ A skill is text that an agent treats as instructions, plus files it may run. Ins
 | A hostile text makes a connected agent install something | `prowess mcp` has no tool for it; a person sees each suggestion, with its findings, and approves the plan | An agent that may also run commands can call `prowess` itself, with `--yes`. Do not allow that without being asked |
 | A hostile text makes a connected agent send data out through us | Tools take only names from sources the user has added, never an address | — |
 | Skill text reaches the agent through a search result | Marked as data, invisible characters escaped, findings given without the text that was found | A description can still try to persuade |
+| Someone offers the desktop app a hostile update | Fetched over HTTPS and signed with a key that only the publisher has; a file for another version is refused, so an old one cannot be passed off as new | Someone who steals the key, or the publisher |
 | Control codes in skill text or server messages | Escaped before printing | — |
 | Secrets in output | URLs with embedded credentials are refused; evidence that looks like a secret is masked | — |
 
