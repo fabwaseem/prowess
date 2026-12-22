@@ -54,7 +54,7 @@ impl Failure {
 impl From<EngineError> for Failure {
     fn from(error: EngineError) -> Self {
         let exit = match &error {
-            EngineError::Blocked(_) => exit::BLOCKED,
+            EngineError::Blocked(_) | EngineError::NotAllowed(_) => exit::BLOCKED,
             EngineError::ChecksumMismatch { .. } => exit::DRIFT,
             EngineError::ChoiceNeeded { .. }
             | EngineError::Ambiguous { .. }

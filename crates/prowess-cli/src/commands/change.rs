@@ -237,14 +237,15 @@ impl App<'_> {
             return Outcome::ok(json!({ "plan": plan, "change": null, "applied": false }));
         }
         self.show(context, &plan);
+        let refused = plan.refused();
+        if args.dry_run || refused.is_empty() {
+            self.show_violations(&plan.violations);
+        }
         let critical = plan.critical();
         if args.dry_run {
             self.ui.say("Dry run: nothing was changed.");
-            let exit = if critical.is_empty() || allow_critical {
-                0
-            } else {
-                exit::BLOCKED
-            };
+            let fine = refused.is_empty() && (critical.is_empty() || allow_critical);
+            let exit = if fine { 0 } else { exit::BLOCKED };
             return Outcome::with(
                 json!({ "plan": plan, "change": null, "applied": false }),
                 exit,
@@ -252,6 +253,9 @@ impl App<'_> {
         }
         if !allow_critical && !critical.is_empty() {
             return Err(EngineError::Blocked(critical).into());
+        }
+        if !refused.is_empty() {
+            return Err(EngineError::NotAllowed(refused).into());
         }
         self.ui.confirm("Go ahead?", approved)?;
         let data = json!({ "plan": plan, "applied": true });

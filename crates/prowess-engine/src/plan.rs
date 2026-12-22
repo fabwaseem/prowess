@@ -4,6 +4,7 @@ use crate::context::ScopeContext;
 use crate::error::EngineError;
 use crate::fsx::{exists, is_link};
 use crate::lockfile::{LockEntry, Lockfile};
+use crate::policy::{Policies, Violation};
 use crate::transaction::{self, Change};
 use prowess_audit::{Finding, Severity, audit};
 use prowess_core::{FileSet, Issue, Limits, validate};
@@ -144,6 +145,8 @@ pub struct Plan {
     pub items: Vec<PlanItem>,
     /// Skills left alone, and why.
     pub skipped: Vec<Problem>,
+    /// What the policies say about the skills that would change.
+    pub violations: Vec<Violation>,
     #[serde(skip)]
     changes: Vec<Planned>,
     #[serde(skip)]
@@ -184,6 +187,7 @@ pub(crate) struct Planner<'a> {
     context: &'a ScopeContext,
     force: bool,
     vouched: HashSet<String>,
+    policies: Policies,
     plan: Plan,
 }
 
@@ -194,16 +198,18 @@ impl<'a> Planner<'a> {
         force: bool,
     ) -> Result<Self, EngineError> {
         // A manifest that cannot be read could not be kept in step.
-        context.manifest()?;
+        let policies = context.policies()?;
         let before = context.lockfile()?;
         Ok(Self {
             context,
             force,
             vouched: HashSet::new(),
+            policies,
             plan: Plan {
                 command,
                 items: Vec::new(),
                 skipped: Vec::new(),
+                violations: Vec::new(),
                 changes: Vec::new(),
                 after: before.clone(),
                 before,
@@ -532,14 +538,21 @@ impl<'a> Planner<'a> {
     }
 
     /// For commands where leaving something out is acceptable if reported.
-    pub fn finish(self) -> Plan {
+    pub fn finish(mut self) -> Plan {
+        for item in &self.plan.items {
+            let writes = item.action != Action::Unchanged;
+            if let Some(entry) = item.after.as_ref().filter(|_| writes) {
+                let violations = self.policies.check(entry, &item.findings);
+                self.plan.violations.extend(violations);
+            }
+        }
         self.plan
     }
 
     /// For commands that must do everything or nothing.
     pub fn finish_strict(self) -> Result<Plan, EngineError> {
         if self.plan.skipped.is_empty() {
-            Ok(self.plan)
+            Ok(self.finish())
         } else {
             Err(EngineError::Problems(self.plan.skipped))
         }
@@ -591,6 +604,15 @@ impl Plan {
     }
 
     /// Names of skills with a critical finding that would be written.
+    /// What a policy forbids. Nothing overrides this.
+    pub fn refused(&self) -> Vec<Violation> {
+        let refused = self
+            .violations
+            .iter()
+            .filter(|violation| violation.enforced);
+        refused.cloned().collect()
+    }
+
     pub fn critical(&self) -> Vec<String> {
         self.items
             .iter()
@@ -615,6 +637,10 @@ impl Plan {
         let critical = self.critical();
         if !allow_critical && !critical.is_empty() {
             return Err(EngineError::Blocked(critical));
+        }
+        let refused = self.refused();
+        if !refused.is_empty() {
+            return Err(EngineError::NotAllowed(refused));
         }
         let _guard = context.acquire()?;
         transaction::recover(context)?;

@@ -12,6 +12,7 @@ mod lockfile;
 mod manifest;
 mod ops;
 mod plan;
+mod policy;
 mod resolve;
 mod settings;
 #[cfg(test)]
@@ -27,5 +28,6 @@ pub use lockfile::{LockEntry, Lockfile};
 pub use manifest::{Drift, Manifest};
 pub use ops::{Fetched, Selection, UpdateCheck, UpdateState};
 pub use plan::{Action, FileChanges, Plan, PlanItem, Problem, ProblemKind, TargetPlan};
+pub use policy::{Policies, Violation};
 pub use resolve::{Reason, Requirement};
 pub use transaction::{HistoryItem, HistoryRecord};

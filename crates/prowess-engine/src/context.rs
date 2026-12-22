@@ -18,6 +18,8 @@ pub struct Engine {
     pub(crate) home: PathBuf,
     pub(crate) env: Environment,
     pub(crate) git: Git,
+    /// The organisation's policy, and whether it has to exist.
+    policy: (PathBuf, bool),
 }
 
 /// One place skills are installed into: a project, or the user's home.
@@ -29,6 +31,7 @@ pub struct ScopeContext {
     pub lock_path: PathBuf,
     pub(crate) state: PathBuf,
     pub(crate) env: Environment,
+    pub(crate) policy: (PathBuf, bool),
 }
 
 /// Held while state changes. The operating system releases it on exit.
@@ -40,7 +43,19 @@ impl Engine {
     /// `home` is Prowess's own folder, normally `~/.prowess`.
     pub fn new(home: PathBuf, env: Environment) -> Self {
         let git = Git::new(home.join("cache").join("git"));
-        Self { home, env, git }
+        let policy = (home.join("policy.toml"), false);
+        Self {
+            home,
+            env,
+            git,
+            policy,
+        }
+    }
+
+    /// Uses the organisation's policy at `path`, which then has to exist.
+    pub fn with_policy(mut self, path: PathBuf) -> Self {
+        self.policy = (path, true);
+        self
     }
 
     pub fn git(&self) -> &Git {
@@ -66,6 +81,7 @@ impl Engine {
             lock_path: self.home.join(LOCKFILE),
             state: self.home.join("state").join("user"),
             env: self.env.clone(),
+            policy: self.policy.clone(),
         }
     }
 
@@ -84,6 +100,7 @@ impl Engine {
                 .join(format!("project-{}", &digest[..16])),
             base,
             env: self.env.clone(),
+            policy: self.policy.clone(),
         })
     }
 }

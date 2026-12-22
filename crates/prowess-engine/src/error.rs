@@ -1,4 +1,5 @@
 use crate::plan::Problem;
+use crate::policy::Violation;
 use prowess_core::FileSetError;
 use prowess_source::{SourceError, SpecError};
 use std::io;
@@ -66,6 +67,10 @@ pub enum EngineError {
     TooManyRounds,
     #[error("{}: {reason}", path.display())]
     Manifest { path: PathBuf, reason: String },
+    #[error("{} is not a valid policy: {reason}", path.display())]
+    Policy { path: PathBuf, reason: String },
+    #[error("not allowed:\n  {}", lines(.0).join("\n  "))]
+    NotAllowed(Vec<Violation>),
     #[error("prowess.lock does not match prowess.toml: {}", .0.join(", "))]
     OutOfDate(Vec<String>),
     #[error("`{0}` is disabled")]
@@ -109,8 +114,11 @@ pub enum EngineError {
 }
 
 fn describe(problems: &[Problem]) -> String {
-    let lines: Vec<String> = problems.iter().map(ToString::to_string).collect();
-    lines.join("\n")
+    lines(problems).join("\n")
+}
+
+fn lines(items: &[impl ToString]) -> Vec<String> {
+    items.iter().map(ToString::to_string).collect()
 }
 
 pub(crate) trait IoContext<T> {
@@ -147,6 +155,7 @@ impl EngineError {
             Self::NoCommonVersion { .. } | Self::TooManyRounds => "no-common-version",
             Self::BadRequirement { .. } => "invalid-skill",
             Self::Manifest { .. } => "manifest",
+            Self::Policy { .. } | Self::NotAllowed(_) => "policy",
             Self::OutOfDate(_) => "out-of-date",
             Self::Settings { .. } => "settings",
             Self::Problems(_) => "conflict",

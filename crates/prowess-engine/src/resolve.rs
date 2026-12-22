@@ -176,7 +176,7 @@ fn combine(requests: &[Requested]) -> Option<Requested> {
     }
 }
 
-fn tag_version(tag: &str) -> Option<Version> {
+pub(crate) fn tag_version(tag: &str) -> Option<Version> {
     Version::parse(tag.strip_prefix('v').unwrap_or(tag)).ok()
 }
 

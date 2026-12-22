@@ -16,6 +16,7 @@ use crate::fsx::write_atomic;
 use crate::lockfile::{LockEntry, Lockfile};
 use crate::ops::{Selection, lock_source, new_entry, usable};
 use crate::plan::{Plan, Planner};
+use crate::policy::{self, Policy};
 use crate::resolve::{Sources, parse_request, requirements};
 use prowess_agents::{Agent, Scope, find, place};
 use prowess_core::is_valid_name;
@@ -32,6 +33,7 @@ const HEADER: &str = "# The skills this project needs. `prowess install` install
 pub struct Manifest {
     pub agents: Option<Vec<&'static Agent>>,
     pub skills: BTreeMap<String, SourceSpec>,
+    pub policy: Option<Policy>,
 }
 
 /// How the lockfile differs from the manifest.
@@ -154,6 +156,7 @@ fn parse(document: &DocumentMut) -> Result<Manifest, String> {
                     manifest.skills.insert(name.into(), spec);
                 }
             }
+            "policy" => manifest.policy = policy::from_manifest(&document.to_string())?,
             // A misspelled key would otherwise be ignored without a word.
             other => return Err(format!("`{}` is not a known key", other.escape_debug())),
         }

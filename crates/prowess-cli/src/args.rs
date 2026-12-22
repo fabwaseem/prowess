@@ -178,6 +178,14 @@ pub enum Command {
         #[command(flatten)]
         scope: ScopeArg,
     },
+    /// Check that installed skills are allowed by the policies
+    Policy {
+        #[command(flatten)]
+        scope: ScopeArg,
+        /// Every project at or below the current folder
+        #[arg(short, long, conflicts_with = "global")]
+        recursive: bool,
+    },
     /// Check skill folders against the Agent Skills specification
     Validate {
         #[arg(default_value = ".")]
@@ -313,6 +321,7 @@ impl Command {
             Self::Inspect { .. } => "inspect",
             Self::Status { .. } => "status",
             Self::Audit { .. } => "audit",
+            Self::Policy { .. } => "policy",
             Self::Validate { .. } => "validate",
             Self::Rollback { .. } => "rollback",
             Self::History { .. } => "history",

@@ -1,6 +1,7 @@
 mod change;
 mod check;
 mod look;
+mod policy;
 mod project;
 mod sources;
 
@@ -59,6 +60,10 @@ pub fn run(command: Command, ui: &Ui) -> Result<Outcome, Failure> {
             recursive: true, ..
         } => app.in_projects(|context| app.status_of(context)),
         Command::Status { scope, .. } => app.status_of(&app.scope(scope.global)?),
+        Command::Policy {
+            recursive: true, ..
+        } => app.in_projects(|context| app.policy(context)),
+        Command::Policy { scope, .. } => app.policy(&app.scope(scope.global)?),
         Command::Tree { scope } => app.tree(scope.global),
         Command::Why { name, scope } => app.why(&name, scope.global),
         Command::Audit {
@@ -101,11 +106,12 @@ impl<'a> App<'a> {
                 .map(|path| std::env::split_paths(&path).collect())
                 .unwrap_or_default(),
         };
-        Ok(Self {
-            ui,
-            engine: Engine::new(state, env),
-            cwd,
-        })
+        let engine = Engine::new(state, env);
+        let engine = match variable("PROWESS_POLICY") {
+            Some(path) => engine.with_policy(cwd.join(path)),
+            None => engine,
+        };
+        Ok(Self { ui, engine, cwd })
     }
 
     /// The project or user scope, with any interrupted change repaired.
