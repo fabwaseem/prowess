@@ -179,7 +179,11 @@ impl Engine {
         };
         let resolved = match &origin {
             Origin::Local(_) => None,
-            Origin::Git { url, .. } => Some(self.git.remote_refs(url)?.resolve(&spec.requested)?),
+            Origin::Git { url, .. } => Some(
+                self.git
+                    .refs_for(url, std::iter::once(&spec.requested))?
+                    .resolve(&spec.requested)?,
+            ),
         };
         self.open(origin, spec.requested.clone(), resolved)
     }
@@ -386,7 +390,12 @@ impl Engine {
                 let refs = match &origin {
                     Origin::Local(_) => None,
                     Origin::Git { url, .. } => {
-                        Some(self.git.remote_refs(url).map_err(|e| e.to_string())?)
+                        let mut wanted = Vec::new();
+                        for entry in entries.iter().filter(|entry| entry.source == *id) {
+                            wanted.push(requested(entry)?);
+                        }
+                        let refs = self.git.refs_for(url, wanted.iter());
+                        Some(refs.map_err(|e| e.to_string())?)
                     }
                 };
                 Ok((origin, refs))
@@ -428,10 +437,7 @@ impl Engine {
         refs: Option<&RemoteRefs>,
         paths: &[String],
     ) -> Result<(UpdateState, Option<Update>), String> {
-        let requested = match &entry.requested {
-            Some(text) => Requested::parse(text)?,
-            None => Requested::Default,
-        };
+        let requested = requested(entry)?;
         let newer = || {
             let latest = refs?.latest_version()?;
             let current = semver::Version::parse(entry.version.as_deref()?).ok()?;
@@ -677,6 +683,13 @@ pub(crate) fn lock_source(origin: &Origin, context: &ScopeContext) -> String {
             Origin::Local(Path::new(".").join(inside)).id()
         }
         _ => Origin::Local(PathBuf::from(crate::plan::display_path(&real))).id(),
+    }
+}
+
+fn requested(entry: &LockEntry) -> Result<Requested, String> {
+    match &entry.requested {
+        Some(text) => Requested::parse(text),
+        None => Ok(Requested::Default),
     }
 }
 

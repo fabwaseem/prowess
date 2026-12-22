@@ -18,6 +18,8 @@ use std::time::{Duration, Instant};
 /// A backstop. Slow but moving downloads are fine; git itself gives up on
 /// stalled ones after 30 seconds, see `http.lowSpeedTime` below.
 const NETWORK_TIMEOUT: Duration = Duration::from_secs(900);
+/// A file in a cache repository: the commit and depth of the history it has.
+const HISTORY_MARK: &str = "prowess-history";
 const LOCAL_TIMEOUT: Duration = Duration::from_secs(60);
 
 #[derive(Debug, Clone)]
@@ -194,6 +196,60 @@ impl Git {
         Err(git_error(explain(&String::from_utf8_lossy(&stderr))))
     }
 
+    /// What is needed to resolve every request in `wanted`.
+    pub fn refs_for<'a>(
+        &self,
+        url: &str,
+        mut wanted: impl Iterator<Item = &'a Requested>,
+    ) -> Result<RemoteRefs, SourceError> {
+        if wanted.all(|requested| *requested == Requested::Default) {
+            self.fetch_head(url)
+        } else {
+            self.remote_refs(url)
+        }
+    }
+
+    /// Fetches the newest commit of the default branch. Listing the branches
+    /// first would take minutes for repositories with tens of thousands.
+    fn fetch_head(&self, url: &str) -> Result<RemoteRefs, SourceError> {
+        let repo = self.repo_dir(url);
+        let _lock = self.lock(&repo)?;
+        self.prepare(&repo, url)?;
+        let mut args = vec!["--filter=blob:none"];
+        // Asking for one commit would cut off a history that is here already.
+        if !repo.join(HISTORY_MARK).exists() {
+            args.push("--depth=1");
+        }
+        args.extend(["origin", "+HEAD:refs/prowess/head"]);
+        self.download(&repo, &args, None, &format!("read {url}"))
+            .map_err(|error| match error {
+                SourceError::Git { detail, .. } if detail.contains("remote ref HEAD") => {
+                    SourceError::Empty(url.into())
+                }
+                other => other,
+            })?;
+        let mut parse = self.command(Some(&repo));
+        parse.args(["rev-parse", "--verify", "refs/prowess/head^{commit}"]);
+        let action = "read the newest commit";
+        let out = self.run(&mut parse, action, None, LOCAL_TIMEOUT)?;
+        Ok(RemoteRefs {
+            url: url.into(),
+            head: Some(String::from_utf8_lossy(&out).trim().into()),
+            ..RemoteRefs::default()
+        })
+    }
+
+    fn prepare(&self, repo: &Path, url: &str) -> Result<(), SourceError> {
+        let mut init = self.command(None);
+        init.args(["init", "--quiet", "--bare", "--template=", "--"])
+            .arg(repo);
+        self.run(&mut init, "create a cache repository", None, LOCAL_TIMEOUT)?;
+        let mut remote = self.command(Some(repo));
+        remote.args(["config", "remote.origin.url", url]);
+        self.run(&mut remote, "set up the cache", None, LOCAL_TIMEOUT)
+            .map(drop)
+    }
+
     pub fn remote_refs(&self, url: &str) -> Result<RemoteRefs, SourceError> {
         let mut command = self.command(None);
         command.args([
@@ -256,13 +312,7 @@ impl Git {
         if present() {
             return Ok(repo); // Another process fetched it while we waited.
         }
-        let mut init = self.command(None);
-        init.args(["init", "--quiet", "--bare", "--template=", "--"])
-            .arg(&repo);
-        self.run(&mut init, "create a cache repository", None, LOCAL_TIMEOUT)?;
-        let mut remote = self.command(Some(&repo));
-        remote.args(["config", "remote.origin.url", url]);
-        self.run(&mut remote, "set up the cache", None, LOCAL_TIMEOUT)?;
+        self.prepare(&repo, url)?;
         self.download(
             &repo,
             &["--filter=blob:none", "--depth=1", "origin", revision],
@@ -383,15 +433,16 @@ impl Git {
 
     /// Downloads the last `depth` commits before `head`, without file content.
     fn deepen(&self, repo: &Path, head: &str, depth: usize) -> Result<(), SourceError> {
-        let done = repo.join(format!("prowess-history-{head}-{depth}"));
-        if done.exists() {
+        let mark = repo.join(HISTORY_MARK);
+        let done = format!("{head} {depth}");
+        let _lock = self.lock(repo)?;
+        if fs::read_to_string(&mark).is_ok_and(|text| text == done) {
             return Ok(());
         }
-        let _lock = self.lock(repo)?;
         let depth = format!("--depth={depth}");
         let args = ["--filter=blob:none", &depth, "origin", head];
         self.download(repo, &args, None, "download the history")?;
-        fs::write(&done, "").map_err(|source| SourceError::Io { path: done, source })
+        fs::write(&mark, done).map_err(|source| SourceError::Io { path: mark, source })
     }
 
     fn search(
