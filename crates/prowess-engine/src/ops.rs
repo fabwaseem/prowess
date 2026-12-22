@@ -4,6 +4,7 @@ use crate::context::{Engine, ScopeContext};
 use crate::error::EngineError;
 use crate::lockfile::LockEntry;
 use crate::plan::{Plan, Planner, Problem, ProblemKind};
+use crate::resolve::{Graph, Sources, effective, requirements, with_requirements};
 use crate::transaction;
 use prowess_agents::{Agent, Scope, detect, find, place};
 use prowess_core::{FileSet, Limits, SKILL_FILE, Skill, is_valid_name};
@@ -245,20 +246,13 @@ impl Engine {
                 .map(|entry| entry.targets.clone())
                 .unwrap_or_default();
 
-            let entry = LockEntry {
-                source: lock_source(&fetched.origin, context),
-                path: candidate.path.clone(),
-                requested: Some(fetched.requested.to_string()).filter(|text| !text.is_empty()),
-                revision: fetched.revision().map(String::from),
-                version: version_of(fetched.resolved.as_ref(), &skill),
-                checksum: files.checksum(),
-                agents: all.iter().map(|agent| agent.id.to_string()).collect(),
-                targets: place(&all, context.scope, &existing),
-                disabled: Vec::new(),
-                name: skill.name,
-            };
+            let mut entry = new_entry(fetched, &candidate.path, &skill, &files, context);
+            entry.agents = all.iter().map(|agent| agent.id.to_string()).collect();
+            entry.targets = place(&all, context.scope, &existing);
+            entry.requires = requirements(&skill, &entry)?;
             planner.put(entry, &files)?;
         }
+        self.complete(context, &mut planner, &mut Sources::default())?;
         planner.finish_strict()
     }
 
@@ -319,6 +313,16 @@ impl Engine {
         force: bool,
     ) -> Result<Plan, EngineError> {
         let mut planner = Planner::new(context, command, force)?;
+        self.restore_into(context, &mut planner, entries)?;
+        planner.finish_strict()
+    }
+
+    pub(crate) fn restore_into(
+        &self,
+        context: &ScopeContext,
+        planner: &mut Planner<'_>,
+        entries: Vec<LockEntry>,
+    ) -> Result<(), EngineError> {
         let snapshots = self.snapshots(context, &entries);
         for entry in entries {
             let snapshot = snapshots[&source_key(&entry)]
@@ -335,7 +339,7 @@ impl Engine {
             }
             planner.put(entry, &files)?;
         }
-        planner.finish_strict()
+        Ok(())
     }
 
     /// Opens each distinct source and commit once, several at a time.
@@ -377,13 +381,16 @@ impl Engine {
         if let Some(missing) = names.iter().find(|name| !lock.skills.contains_key(*name)) {
             return Err(EngineError::NotInstalled(missing.clone()));
         }
-        let entries: Vec<LockEntry> = lock
+        let names = with_requirements(&lock, names);
+        let graph = Graph::new(&lock);
+        let entries: Vec<(LockEntry, Result<Requested, String>)> = lock
             .skills
-            .into_values()
+            .values()
             .filter(|entry| names.is_empty() || names.contains(&entry.name))
+            .map(|entry| (entry.clone(), effective(entry, &graph)))
             .collect();
 
-        let origins: BTreeSet<String> = entries.iter().map(|entry| entry.source.clone()).collect();
+        let origins: BTreeSet<String> = entries.iter().map(|(e, _)| e.source.clone()).collect();
         let remotes: BTreeMap<String, Result<(Origin, Option<RemoteRefs>), String>> =
             parallel(origins.into_iter().collect(), |id: &String| {
                 let origin = Origin::from_id(id, &context.base).map_err(|e| e.to_string())?;
@@ -391,8 +398,8 @@ impl Engine {
                     Origin::Local(_) => None,
                     Origin::Git { url, .. } => {
                         let mut wanted = Vec::new();
-                        for entry in entries.iter().filter(|entry| entry.source == *id) {
-                            wanted.push(requested(entry)?);
+                        for (_, request) in entries.iter().filter(|(e, _)| e.source == *id) {
+                            wanted.extend(request.clone().ok());
                         }
                         let refs = self.git.refs_for(url, wanted.iter());
                         Some(refs.map_err(|e| e.to_string())?)
@@ -404,19 +411,25 @@ impl Engine {
             .collect();
 
         let mut paths: BTreeMap<String, Vec<String>> = BTreeMap::new();
-        for entry in &entries {
+        for (entry, _) in &entries {
             let list = paths.entry(entry.source.clone()).or_default();
             list.push(entry.path.clone());
         }
 
-        Ok(parallel(entries, |entry: &LockEntry| {
+        Ok(parallel(entries, |(entry, request)| {
             let remote = remotes[&entry.source].as_ref().map_err(Clone::clone);
             remote.and_then(|(origin, refs)| {
-                self.check_one(entry, origin, refs.as_ref(), &paths[&entry.source])
+                self.check_one(
+                    entry,
+                    request.clone()?,
+                    origin,
+                    refs.as_ref(),
+                    &paths[&entry.source],
+                )
             })
         })
         .into_iter()
-        .map(|(entry, result)| {
+        .map(|((entry, _), result)| {
             let (state, files) =
                 result.unwrap_or_else(|error| (UpdateState::Failed { error }, None));
             UpdateCheck {
@@ -433,11 +446,11 @@ impl Engine {
     fn check_one(
         &self,
         entry: &LockEntry,
+        requested: Requested,
         origin: &Origin,
         refs: Option<&RemoteRefs>,
         paths: &[String],
     ) -> Result<(UpdateState, Option<Update>), String> {
-        let requested = requested(entry)?;
         let newer = || {
             let latest = refs?.latest_version()?;
             let current = semver::Version::parse(entry.version.as_deref()?).ok()?;
@@ -469,7 +482,7 @@ impl Engine {
 
         let text = |error: EngineError| error.to_string();
         let fetched = self
-            .open(origin.clone(), requested, resolved)
+            .open(origin.clone(), requested.clone(), resolved)
             .map_err(text)?;
         // The first check of a source downloads what all of them need.
         fetched
@@ -508,16 +521,19 @@ impl Engine {
         if checksum == entry.checksum && !fixed_tag {
             return Ok((UpdateState::Current, None));
         }
-        let updated = LockEntry {
+        let constraint = Some(requested.to_string()).filter(|text| !text.is_empty());
+        let mut updated = LockEntry {
+            constraint: constraint.filter(|text| Some(text) != entry.requested.as_ref()),
             path: path.clone(),
             revision: fetched.revision().map(String::from),
             version: version_of(fetched.resolved.as_ref(), &skill),
             checksum,
             ..entry.clone()
         };
+        updated.requires = requirements(&skill, &updated).map_err(text)?;
         let state = if fixed_tag {
             UpdateState::TagMoved {
-                tag: entry.requested.clone().unwrap_or_default(),
+                tag: entry.deciding().unwrap_or_default().into(),
                 revision: updated.revision.clone().unwrap_or_default(),
             }
         } else {
@@ -560,6 +576,7 @@ impl Engine {
                 _ => {}
             }
         }
+        self.complete(context, &mut planner, &mut Sources::default())?;
         Ok(planner.finish())
     }
 
@@ -570,9 +587,20 @@ impl Engine {
         force: bool,
     ) -> Result<Plan, EngineError> {
         let mut planner = Planner::new(context, format!("remove {}", names.join(" ")), force)?;
+        // Without these skills, does anything that stays still need one?
+        let mut rest = context.lockfile()?;
+        rest.skills.retain(|name, _| !names.contains(name));
         for name in names.iter().collect::<BTreeSet<_>>() {
+            let mut reasons = rest.reasons(name);
+            if !reasons.is_empty() {
+                return Err(EngineError::Needed {
+                    name: name.clone(),
+                    by: reasons.iter_mut().filter_map(|r| r.path.pop()).collect(),
+                });
+            }
             planner.remove(name)?;
         }
+        self.complete(context, &mut planner, &mut Sources::default())?;
         planner.finish_strict()
     }
 
@@ -664,6 +692,27 @@ pub(crate) fn usable(path: &str, files: &FileSet) -> Result<Skill, EngineError> 
     Ok(skill)
 }
 
+/// A lockfile entry for a skill the user asked for. Agents, folders and
+/// requirements are for the caller to add.
+pub(crate) fn new_entry(
+    fetched: &Fetched,
+    path: &str,
+    skill: &Skill,
+    files: &FileSet,
+    context: &ScopeContext,
+) -> LockEntry {
+    LockEntry {
+        name: skill.name.clone(),
+        source: lock_source(&fetched.origin, context),
+        path: path.into(),
+        requested: Some(fetched.requested.to_string()).filter(|text| !text.is_empty()),
+        revision: fetched.revision().map(String::from),
+        version: version_of(fetched.resolved.as_ref(), skill),
+        checksum: files.checksum(),
+        ..LockEntry::default()
+    }
+}
+
 pub(crate) fn version_of(resolved: Option<&Resolved>, skill: &Skill) -> Option<String> {
     resolved
         .and_then(|resolved| resolved.version.as_ref())
@@ -683,13 +732,6 @@ pub(crate) fn lock_source(origin: &Origin, context: &ScopeContext) -> String {
             Origin::Local(Path::new(".").join(inside)).id()
         }
         _ => Origin::Local(PathBuf::from(crate::plan::display_path(&real))).id(),
-    }
-}
-
-fn requested(entry: &LockEntry) -> Result<Requested, String> {
-    match &entry.requested {
-        Some(text) => Requested::parse(text),
-        None => Ok(Requested::Default),
     }
 }
 

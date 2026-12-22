@@ -193,6 +193,8 @@ impl<'a> Planner<'a> {
         command: String,
         force: bool,
     ) -> Result<Self, EngineError> {
+        // A manifest that cannot be read could not be kept in step.
+        context.manifest()?;
         let before = context.lockfile()?;
         Ok(Self {
             context,
@@ -223,10 +225,38 @@ impl<'a> Planner<'a> {
         self.plan.skipped.push(problem);
     }
 
+    /// The lockfile as it will be.
+    pub fn after(&self) -> &Lockfile {
+        &self.plan.after
+    }
+
+    /// Takes back what was planned for one skill.
+    pub fn forget(&mut self, name: &str) {
+        self.plan.items.retain(|item| item.name != name);
+        self.plan
+            .changes
+            .retain(|planned| planned.change.name != name);
+        match self.plan.before.skills.get(name) {
+            Some(entry) => self.plan.after.skills.insert(name.into(), entry.clone()),
+            None => self.plan.after.skills.remove(name),
+        };
+    }
+
+    /// Like `put`, but a problem is an error at once.
+    pub fn put_all(&mut self, entry: LockEntry, files: &FileSet) -> Result<(), EngineError> {
+        let known = self.plan.skipped.len();
+        self.put(entry, files)?;
+        match self.plan.skipped.split_off(known) {
+            new if new.is_empty() => Ok(()),
+            new => Err(EngineError::Problems(new)),
+        }
+    }
+
     /// Adds an install or update of `entry.name` with `files`, or records why
     /// it cannot go ahead.
     pub fn put(&mut self, entry: LockEntry, files: &FileSet) -> Result<(), EngineError> {
         let name = entry.name.clone();
+        self.forget(&name);
         let before = self.current(&name).cloned();
         let mut problems = Vec::new();
         if let Some(old) = before.as_ref().filter(|old| old.source != entry.source) {
@@ -575,6 +605,12 @@ impl Plan {
     }
 
     /// Carries out the plan and returns the number of the change in history.
+    /// The skills that will need `name`.
+    pub fn needed_by(&self, name: &str) -> Vec<String> {
+        let reasons = self.after.reasons(name).into_iter();
+        reasons.filter_map(|mut reason| reason.path.pop()).collect()
+    }
+
     pub fn apply(self, context: &ScopeContext, allow_critical: bool) -> Result<u64, EngineError> {
         let critical = self.critical();
         if !allow_critical && !critical.is_empty() {
@@ -601,6 +637,10 @@ impl Plan {
             .into_iter()
             .map(|planned| planned.change)
             .collect();
-        transaction::run(context, &self.command, changes, &self.after)
+        let id = transaction::run(context, &self.command, changes, &self.after)?;
+        // After the lockfile: a manifest that lags behind is reported by the
+        // next `install`, while one that is ahead would install something new.
+        context.update_manifest(&self.before, &self.after)?;
+        Ok(id)
     }
 }

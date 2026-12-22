@@ -256,13 +256,25 @@ impl App<'_> {
         Outcome::ok(json!({ "changes": changes }))
     }
 
-    pub fn agents(&self, set: &[String], clear: bool) -> Result<Outcome, Failure> {
-        if clear {
-            self.engine.choose_agents(&[])?;
-        } else if !set.is_empty() {
-            self.engine.choose_agents(&self.choose_agents(set)?)?;
+    pub fn agents(&self, set: &[String], clear: bool, project: bool) -> Result<Outcome, Failure> {
+        let context = self.scope(!project)?;
+        if clear || !set.is_empty() {
+            let agents = if clear {
+                Vec::new()
+            } else {
+                self.choose_agents(set, &context)?
+            };
+            if project {
+                context.choose_agents(&agents)?;
+            } else {
+                self.engine.choose_agents(&agents)?;
+            }
         }
-        let chosen = self.engine.chosen_agents()?;
+        let chosen = if project {
+            context.manifest()?.and_then(|manifest| manifest.agents)
+        } else {
+            self.engine.chosen_agents()?
+        };
         let detections = detect(self.engine.environment());
         let mut rows = Vec::new();
         for detection in &detections {

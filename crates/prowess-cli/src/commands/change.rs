@@ -17,24 +17,18 @@ use serde_json::json;
 
 impl App<'_> {
     pub fn install(&self, args: InstallArgs) -> Result<Outcome, Failure> {
+        if args.recursive {
+            return self.in_projects(|context| self.install_project(context, &args));
+        }
         let context = self.scope(args.change.scope.global)?;
         let Some(source) = &args.source else {
-            if args.frozen && !context.lock_path.exists() {
-                return Err(Failure::new(
-                    "lockfile",
-                    "there is no prowess.lock to install from",
-                ));
-            }
-            self.ui.progress("Fetching the skills in the lockfile…");
-            let plan = self.engine.plan_restore(&context, args.change.force)?;
-            let approved = args.change.yes || args.frozen;
-            return self.carry_out(&context, plan, &args.change, approved, args.allow_critical);
+            return self.install_project(&context, &args);
         };
 
         let spec = SourceSpec::parse(source)?;
         let mut names = args.skills;
         names.extend(spec.skill.clone());
-        let agents = self.choose_agents(&args.agent)?;
+        let agents = self.choose_agents(&args.agent, &context)?;
         self.ui.progress(format!("Fetching {}…", clean(source)));
         let fetched = self.engine.fetch(&spec, &self.cwd)?;
         let selection = match (args.all, names.is_empty()) {
@@ -73,9 +67,13 @@ impl App<'_> {
         )
     }
 
-    pub fn choose_agents(&self, wanted: &[String]) -> Result<Vec<&'static Agent>, Failure> {
+    pub fn choose_agents(
+        &self,
+        wanted: &[String],
+        context: &ScopeContext,
+    ) -> Result<Vec<&'static Agent>, Failure> {
         if wanted.is_empty() {
-            return Ok(self.engine.default_agents()?);
+            return Ok(self.engine.agents_for(context)?);
         }
         wanted
             .iter()
@@ -131,8 +129,9 @@ impl App<'_> {
         let exit = self.report_skipped(&plan, "replaces these with the newest version");
         let mut outcome = self.carry_out(&context, plan, args, args.yes, allow_critical)?;
         if outcome.data["applied"] == true {
-            self.ui
-                .say("From now on, update these with prowess, not with `npx skills`.");
+            self.ui.say(
+                "From now on, update these with prowess, not with the tool that installed them.",
+            );
         }
         outcome.exit = outcome.exit.max(exit);
         Ok(outcome)
@@ -225,7 +224,7 @@ impl App<'_> {
         Ok(outcome)
     }
 
-    fn carry_out(
+    pub fn carry_out(
         &self,
         context: &ScopeContext,
         plan: Plan,
@@ -275,13 +274,13 @@ impl App<'_> {
             if item.action == Action::Unchanged && !self.ui.verbose {
                 continue;
             }
-            self.show_item(item);
+            self.show_item(item, &plan.needed_by(&item.name));
         }
         self.ui
             .say(paint(DIM, format!("in {}", path(&context.base))));
     }
 
-    fn show_item(&self, item: &PlanItem) {
+    fn show_item(&self, item: &PlanItem, needed_by: &[String]) {
         let (style, verb) = match item.action {
             Action::Install => (GREEN, "install"),
             Action::Update => (CYAN, "update"),
@@ -309,6 +308,11 @@ impl App<'_> {
         }
         self.ui.say(line);
 
+        let is_new = item.action == Action::Install;
+        if is_new && item.after.as_ref().is_some_and(|entry| entry.dependency) {
+            self.ui
+                .say(format!("    needed by {}", clean(&needed_by.join(", "))));
+        }
         if let (Action::Install | Action::Repair | Action::Enable, Some(entry)) =
             (item.action, &item.after)
         {

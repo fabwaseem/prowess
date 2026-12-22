@@ -52,6 +52,22 @@ pub enum EngineError {
     NoAgents,
     #[error("`{0}` is not installed here")]
     NotInstalled(String),
+    #[error("`{name}` is needed by {}", by.join(", "))]
+    Needed { name: String, by: Vec<String> },
+    #[error("no version of `{name}` suits everyone:\n  {}", reasons.join("\n  "))]
+    NoCommonVersion { name: String, reasons: Vec<String> },
+    #[error("`{name}` asks for a skill that cannot be used, `{item}`: {reason}")]
+    BadRequirement {
+        name: String,
+        item: String,
+        reason: String,
+    },
+    #[error("the versions that these skills ask for keep changing each other")]
+    TooManyRounds,
+    #[error("{}: {reason}", path.display())]
+    Manifest { path: PathBuf, reason: String },
+    #[error("prowess.lock does not match prowess.toml: {}", .0.join(", "))]
+    OutOfDate(Vec<String>),
     #[error("`{0}` is disabled")]
     Disabled(String),
     #[error("{} is not valid: {reason}", path.display())]
@@ -127,6 +143,11 @@ impl EngineError {
             Self::NoAgents => "no-agents",
             Self::NotInstalled(_) => "not-installed",
             Self::Disabled(_) => "disabled",
+            Self::Needed { .. } => "needed",
+            Self::NoCommonVersion { .. } | Self::TooManyRounds => "no-common-version",
+            Self::BadRequirement { .. } => "invalid-skill",
+            Self::Manifest { .. } => "manifest",
+            Self::OutOfDate(_) => "out-of-date",
             Self::Settings { .. } => "settings",
             Self::Problems(_) => "conflict",
             Self::Blocked(_) => "blocked",
@@ -165,6 +186,9 @@ impl EngineError {
                 available.first().map_or("name", String::as_str),
                 list(available)
             ),
+            Self::Needed { .. } => "remove those first, or together with it".into(),
+            Self::NoCommonVersion { .. } => "ask for other versions of the skills listed".into(),
+            Self::OutOfDate(_) => "run `prowess install` and commit prowess.lock".into(),
             Self::Disabled(name) => format!("`prowess enable {name}` puts it back"),
             Self::Settings { .. } => "correct the file or delete it".into(),
             Self::NoAgents => "name one with --agent; `prowess agents` lists them".into(),

@@ -1,6 +1,7 @@
 mod change;
 mod check;
 mod look;
+mod project;
 mod sources;
 
 use crate::args::{Cli, Command};
@@ -9,7 +10,7 @@ use crate::ui::Ui;
 use clap::CommandFactory;
 use prowess_agents::Environment;
 use prowess_engine::{Engine, EngineError, ScopeContext, find_project_root};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// What every command needs.
 pub struct App<'a> {
@@ -30,6 +31,7 @@ pub fn run(command: Command, ui: &Ui) -> Result<Outcome, Failure> {
     }
     let app = App::new(ui)?;
     match command {
+        Command::Init { agent } => app.init(&agent),
         Command::Install(args) => app.install(args),
         Command::Adopt {
             names,
@@ -53,7 +55,12 @@ pub fn run(command: Command, ui: &Ui) -> Result<Outcome, Failure> {
         Command::List { scope } => app.list(scope.global),
         Command::Info { name, scope } => app.info(&name, scope.global),
         Command::Inspect { source } => app.inspect(&source),
-        Command::Status { scope } => app.status(scope.global),
+        Command::Status {
+            recursive: true, ..
+        } => app.in_projects(|context| app.status_of(context)),
+        Command::Status { scope, .. } => app.status_of(&app.scope(scope.global)?),
+        Command::Tree { scope } => app.tree(scope.global),
+        Command::Why { name, scope } => app.why(&name, scope.global),
         Command::Audit {
             target,
             fail_on,
@@ -66,7 +73,8 @@ pub fn run(command: Command, ui: &Ui) -> Result<Outcome, Failure> {
         Command::Agents {
             set_default,
             clear_default,
-        } => app.agents(&set_default, clear_default),
+            project,
+        } => app.agents(&set_default, clear_default, project),
         Command::Search { words, limit } => app.search(&words, limit),
         Command::Source(command) => app.source(command),
         Command::Clean { backups, yes } => app.clean(backups, yes),
@@ -102,12 +110,20 @@ impl<'a> App<'a> {
 
     /// The project or user scope, with any interrupted change repaired.
     fn scope(&self, global: bool) -> Result<ScopeContext, Failure> {
-        let context = if global {
-            self.engine.user()
-        } else {
-            let root = find_project_root(&self.cwd, &self.engine.environment().home);
-            self.engine.project(&root)?
-        };
+        if global {
+            return self.repaired(self.engine.user());
+        }
+        self.project_at(&find_project_root(
+            &self.cwd,
+            &self.engine.environment().home,
+        ))
+    }
+
+    fn project_at(&self, root: &Path) -> Result<ScopeContext, Failure> {
+        self.repaired(self.engine.project(root)?)
+    }
+
+    fn repaired(&self, context: ScopeContext) -> Result<ScopeContext, Failure> {
         if self.engine.recover(&context)? {
             self.ui
                 .warn("the last change had been interrupted and was repaired");

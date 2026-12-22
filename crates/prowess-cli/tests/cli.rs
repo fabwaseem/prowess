@@ -55,6 +55,21 @@ impl World {
         );
     }
 
+    /// Like `skill`, for one that needs others.
+    fn needing(&self, name: &str, needs: &str) {
+        let needs = format!("metadata:\n  prowess-requires: {needs}\n---\n");
+        let head = HEAD.replace("---\n", &needs);
+        self.write(
+            &format!("repo/skills/{name}/SKILL.md"),
+            &format!("---\nname: {name}\n{head}"),
+        );
+    }
+
+    fn installed(&self, name: &str) -> bool {
+        self.path(&format!("project/.claude/skills/{name}/SKILL.md"))
+            .exists()
+    }
+
     fn git(&self, args: &[&str]) {
         let out = Command::new("git")
             .current_dir(self.path("repo"))
@@ -603,4 +618,156 @@ fn adopts_skills_that_gh_marked_and_restores_the_original() {
     fs::write(&file, format!("{marked}mine\n")).unwrap();
     let data = world.json(&["adopt", "--yes"], 5);
     assert_eq!(data["plan"]["skipped"][0]["kind"], "differs");
+}
+
+#[test]
+fn required_skills_come_along_and_leave_again() {
+    let world = World::new();
+    // `c` needs `d`, which needs `a` and, in a circle, `c`.
+    world.needing("c", "d");
+    world.needing("d", "a c");
+    world.commit("v1.1.0");
+
+    assert_eq!(world.install(&["c"]).code, 0);
+    assert!(["a", "c", "d"].iter().all(|name| world.installed(name)));
+    assert!(!world.installed("b"));
+    let data = world.json(&["why", "a"], 0);
+    assert_eq!(data["direct"], false);
+    assert_eq!(data["needed_by"][0]["path"], serde_json::json!(["c", "d"]));
+    let tree = world.run(&["tree"]).out;
+    assert_eq!(tree.lines().count(), 4, "{tree}");
+    assert_eq!(world.run(&["status"]).code, 0);
+
+    let error = world.json(&["remove", "a", "--yes"], 1);
+    assert_eq!(error["code"], "needed");
+    assert_eq!(world.run(&["remove", "c", "--yes"]).code, 0);
+    assert!(["a", "c", "d"].iter().all(|name| !world.installed(name)));
+    assert_eq!(world.run(&["rollback", "--yes"]).code, 0);
+    assert!(["a", "c", "d"].iter().all(|name| world.installed(name)));
+
+    // A skill the user asked for stays when nothing needs it any more.
+    assert_eq!(world.install(&["a"]).code, 0);
+    assert_eq!(world.run(&["remove", "c", "--yes"]).code, 0);
+    assert!(world.installed("a") && !world.installed("d"));
+}
+
+#[test]
+fn one_version_has_to_suit_everyone() {
+    let world = World::new();
+    let url = world.url();
+    world.skill("a", "two");
+    world.commit("v2.0.0");
+    world.needing("old", &format!("a={url}#^1"));
+    world.needing("new", &format!("a={url}#^2"));
+    world.commit("v3.0.0");
+
+    // The newest version that suits, although there are newer ones.
+    assert_eq!(world.install(&["old"]).code, 0);
+    let file = world.path("project/.claude/skills/a/SKILL.md");
+    assert!(read(&file).contains("one"));
+    assert_eq!(world.run(&["update", "--yes"]).code, 0);
+    assert!(read(&file).contains("one"), "an update respects the range");
+
+    let lock = read(&world.path("project/prowess.lock"));
+    let run = world.install(&["new"]);
+    assert_eq!(run.code, 1);
+    for part in ["old wants ^1", "new wants ^2"] {
+        assert!(run.err.contains(part), "{}", run.err);
+    }
+    assert_eq!(read(&world.path("project/prowess.lock")), lock);
+    assert!(!world.installed("new"));
+}
+
+#[test]
+fn an_update_brings_new_requirements() {
+    let world = World::new();
+    assert_eq!(world.install(&["b"]).code, 0);
+    world.needing("b", "a");
+    world.commit("v1.1.0");
+    assert_eq!(world.run(&["update", "--yes"]).code, 0);
+    assert!(world.installed("a"));
+    world.skill("b", "three");
+    world.commit("v1.2.0");
+    assert_eq!(world.run(&["update", "--yes"]).code, 0);
+    assert!(!world.installed("a"));
+}
+
+#[test]
+fn a_manifest_drives_the_project() {
+    let world = World::new();
+    world.needing("c", "a");
+    world.commit("v1.1.0");
+    let manifest = world.path("project/prowess.toml");
+    let url = world.url();
+    assert_eq!(world.run(&["init", "--agent", "claude"]).code, 0);
+    assert_eq!(world.run(&["init"]).code, 1, "never overwrites");
+    let text = read(&manifest) + &format!("# why\nc = \"{url}\"\n");
+    fs::write(&manifest, &text).unwrap();
+
+    assert_eq!(world.run(&["install", "--yes"]).code, 0);
+    assert!(world.installed("c") && world.installed("a"));
+    assert_eq!(read(&manifest), text, "dependencies are not listed");
+    assert_eq!(world.run(&["install", "--frozen"]).code, 0);
+
+    // `install` and `remove` keep the manifest in step, and so does undoing.
+    let run = world.run(&["install", &format!("{url}#^1"), "b", "--yes"]);
+    assert_eq!(run.code, 0, "{}", run.err);
+    assert!(read(&manifest).contains(&format!("b = \"{url}#^1\"")));
+    assert_eq!(world.run(&["rollback", "--yes"]).code, 0);
+    assert_eq!(read(&manifest), text);
+
+    // Someone else edits it.
+    let edited = text.replace("c = ", "b = ");
+    fs::write(&manifest, &edited).unwrap();
+    let error = world.json(&["install", "--frozen"], 1);
+    assert_eq!(error["code"], "out-of-date");
+    assert_eq!(world.run(&["install", "--yes"]).code, 0);
+    assert!(world.installed("b") && world.installed("c"));
+    assert_eq!(world.run(&["install", "--yes", "--prune"]).code, 0);
+    assert!(world.installed("b") && !world.installed("c") && !world.installed("a"));
+    assert_eq!(read(&manifest), edited);
+
+    // The lockfile is rebuilt from nothing but the manifest.
+    let lock = read(&world.path("project/prowess.lock"));
+    fs::remove_file(world.path("project/prowess.lock")).unwrap();
+    assert_eq!(world.run(&["install", "--yes"]).code, 0);
+    assert_eq!(read(&world.path("project/prowess.lock")), lock);
+
+    fs::write(&manifest, "[skils]\n").unwrap();
+    let error = world.json(&["install", "--yes"], 1);
+    assert_eq!(error["code"], "manifest");
+}
+
+#[test]
+fn a_project_chooses_its_agents() {
+    let world = World::new();
+    let set = ["agents", "--project", "--set-default", "codex"];
+    assert_eq!(world.run(&set).code, 0);
+    assert_eq!(world.run(&["install", &world.url(), "a", "--yes"]).code, 0);
+    assert!(world.path("project/.agents/skills/a/SKILL.md").exists());
+    assert!(!world.installed("a"));
+    let clear = ["agents", "--project", "--clear-default"];
+    assert_eq!(world.run(&clear).code, 0);
+    assert!(!read(&world.path("project/prowess.toml")).contains("codex"));
+}
+
+#[test]
+fn several_projects_in_one_repository() {
+    let world = World::new();
+    let line = format!("agents = [\"claude\"]\n[skills]\na = \"{}\"\n", world.url());
+    for dir in ["one", "deep/two", "node_modules/x", ".hidden"] {
+        world.write(&format!("project/{dir}/prowess.toml"), &line);
+    }
+    let data = world.json(&["install", "--recursive", "--yes"], 0);
+    assert_eq!(data["projects"].as_array().unwrap().len(), 2);
+    let two = world.path("project/deep/two/.claude/skills/a/SKILL.md");
+    assert!(two.exists());
+    fs::write(&two, "edited").unwrap();
+    assert_eq!(world.run(&["status", "--recursive"]).code, 5);
+
+    // One broken project does not stop the other.
+    world.write("project/deep/two/prowess.toml", "oops");
+    fs::remove_dir_all(world.path("project/one/.claude")).unwrap();
+    assert_eq!(world.run(&["install", "--recursive", "--yes"]).code, 1);
+    assert!(world.path("project/one/.claude/skills/a/SKILL.md").exists());
 }

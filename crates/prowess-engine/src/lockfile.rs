@@ -1,4 +1,5 @@
 use crate::error::{EngineError, IoContext};
+use crate::resolve::Requirement;
 use prowess_agents::{AGENTS, Scope};
 use prowess_core::{check_relative_path, is_valid_name};
 use serde::{Deserialize, Serialize};
@@ -10,7 +11,7 @@ use std::path::Path;
 const VERSION: u32 = 1;
 const HEADER: &str = "# Written by Prowess. Commit this file; do not edit it by hand.\n";
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LockEntry {
     pub name: String,
     /// `github:owner/repo`, `gitlab:…`, `git:<url>` or `path:<folder>`.
@@ -34,6 +35,22 @@ pub struct LockEntry {
     /// then `targets` is empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub disabled: Vec<String>,
+    /// Here only because other skills need it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub dependency: bool,
+    /// What other skills ask for, when that differs from `requested`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub constraint: Option<String>,
+    /// The skills it needs, as its author wrote them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub requires: Vec<Requirement>,
+}
+
+impl LockEntry {
+    /// The request that led to the installed revision.
+    pub fn deciding(&self) -> Option<&str> {
+        self.constraint.as_deref().or(self.requested.as_deref())
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -105,6 +122,9 @@ fn check_entry(entry: &LockEntry, scope: Scope) -> Result<(), String> {
     if !entry.path.is_empty() {
         check_relative_path(&entry.path).map_err(|error| error.to_string())?;
     }
+    for requirement in &entry.requires {
+        requirement.check(entry)?;
+    }
     let hex =
         |text: &str, length| text.len() == length && text.bytes().all(|b| b.is_ascii_hexdigit());
     if !entry
@@ -158,7 +178,7 @@ mod tests {
             checksum: format!("sha256:{}", "0".repeat(64)),
             agents: vec!["claude-code".into()],
             targets: vec![".claude/skills".into()],
-            disabled: Vec::new(),
+            ..LockEntry::default()
         }
     }
 

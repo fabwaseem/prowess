@@ -21,9 +21,11 @@ serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 toml.workspace = true
+toml_edit = "0.25.22"
 
 [dev-dependencies]
 criterion.workspace = true
+proptest.workspace = true
 tempfile.workspace = true
 
 [[bench]]

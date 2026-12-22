@@ -6,7 +6,7 @@ use crate::failure::{Failure, Outcome, exit};
 use crate::ui::{BOLD, CYAN, DIM, GREEN, RED, YELLOW, clean, count, paint, path};
 use prowess_audit::{Finding, Severity, audit};
 use prowess_core::{FileSet, Issue, IssueLevel, Limits, is_valid_name, validate};
-use prowess_engine::{CheckLevel, EngineError, Selection, TargetState, UpdateState};
+use prowess_engine::{CheckLevel, EngineError, ScopeContext, Selection, TargetState, UpdateState};
 use prowess_source::SourceSpec;
 use serde::Serialize;
 use serde_json::json;
@@ -104,8 +104,7 @@ impl App<'_> {
         )
     }
 
-    pub fn status(&self, global: bool) -> Result<Outcome, Failure> {
-        let context = self.scope(global)?;
+    pub fn status_of(&self, context: &ScopeContext) -> Result<Outcome, Failure> {
         let targets = context.status()?;
         let mut rows = Vec::new();
         for target in &targets {

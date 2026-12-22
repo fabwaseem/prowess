@@ -1,6 +1,7 @@
 use crate::error::{EngineError, IoContext};
 use crate::fsx::write_atomic;
 use crate::lockfile::Lockfile;
+use crate::manifest::MANIFEST;
 use prowess_agents::{Environment, Scope};
 use prowess_core::sha256_hex;
 use prowess_source::Git;
@@ -87,14 +88,56 @@ impl Engine {
     }
 }
 
-/// The closest folder with a lockfile, else the closest git repository, else
+/// The closest folder with a manifest or lockfile, else the closest git repository, else
 /// `cwd`. Never goes up to the home folder or beyond it.
 pub fn find_project_root(cwd: &Path, home: &Path) -> PathBuf {
     let within: Vec<&Path> = cwd.ancestors().take_while(|dir| *dir != home).collect();
     let closest = |name: &str| within.iter().find(|dir| dir.join(name).exists());
-    closest(LOCKFILE)
+    let managed = |dir: &&&Path| {
+        [MANIFEST, LOCKFILE]
+            .iter()
+            .any(|name| dir.join(name).exists())
+    };
+    let project = within.iter().find(managed);
+    project
         .or_else(|| closest(".git"))
         .map_or_else(|| cwd.to_path_buf(), |dir| dir.to_path_buf())
+}
+
+/// Folders that hold other people's projects, or nothing but build results.
+const SKIPPED: &[&str] = &["node_modules", "target", "vendor", "dist", "build"];
+
+/// Every folder at or below `root` with a manifest or lockfile, sorted. Links
+/// and hidden folders are not followed.
+pub fn find_projects(root: &Path, home: &Path) -> Result<Vec<PathBuf>, EngineError> {
+    let mut found = Vec::new();
+    let mut open = vec![root.to_path_buf()];
+    while let Some(dir) = open.pop() {
+        let managed = [MANIFEST, LOCKFILE]
+            .iter()
+            .any(|name| dir.join(name).exists());
+        if managed && dir != home {
+            found.push(dir.clone());
+        }
+        let entries = match fs::read_dir(&dir) {
+            Ok(entries) => entries,
+            // One private folder should not stop the search.
+            Err(_) if dir != root => continue,
+            Err(error) => return Err(error).at("read", &dir),
+        };
+        for entry in entries {
+            let entry = entry.at("read", &dir)?;
+            let name = entry.file_name();
+            let name = name.to_string_lossy();
+            let skipped = name.starts_with('.') || SKIPPED.contains(&&*name);
+            let is_dir = entry.file_type().is_ok_and(|kind| kind.is_dir());
+            if is_dir && !skipped && !crate::fsx::is_link(&entry.path()) {
+                open.push(entry.path());
+            }
+        }
+    }
+    found.sort();
+    Ok(found)
 }
 
 impl ScopeContext {

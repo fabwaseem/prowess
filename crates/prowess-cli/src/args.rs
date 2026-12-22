@@ -61,14 +61,20 @@ pub struct ChangeArgs {
 
 #[derive(Debug, Subcommand)]
 pub enum Command {
-    /// Install skills from a source, or everything in the lockfile
+    /// Start a prowess.toml with the skills that are installed here
+    Init {
+        /// The agents this project installs for
+        #[arg(short, long, value_delimiter = ',')]
+        agent: Vec<String>,
+    },
+    /// Install skills from a source, or what prowess.toml or prowess.lock lists
     #[command(
         visible_alias = "i",
         after_help = "Examples:
   prowess install anthropics/skills/pdf
   prowess install owner/repo@^1.2 --all --agent claude,codex
   prowess install ./my-skill --global
-  prowess install                 restore what prowess.lock lists
+  prowess install                 what prowess.toml or prowess.lock lists
   prowess install --frozen        the same in CI, without questions"
     )]
     Install(InstallArgs),
@@ -132,6 +138,17 @@ pub enum Command {
         #[command(flatten)]
         scope: ScopeArg,
     },
+    /// Show installed skills and the skills they need
+    Tree {
+        #[command(flatten)]
+        scope: ScopeArg,
+    },
+    /// Show why a skill is installed
+    Why {
+        name: String,
+        #[command(flatten)]
+        scope: ScopeArg,
+    },
     /// Show everything known about an installed skill
     Info {
         name: String,
@@ -145,6 +162,9 @@ pub enum Command {
     },
     /// Check that installed files match the lockfile
     Status {
+        /// Every project at or below the current folder
+        #[arg(short, long, conflicts_with = "global")]
+        recursive: bool,
         #[command(flatten)]
         scope: ScopeArg,
     },
@@ -185,6 +205,9 @@ pub enum Command {
         /// Go back to installing for the agents found on this computer
         #[arg(long, conflicts_with = "set_default")]
         clear_default: bool,
+        /// Keep that choice in this project's prowess.toml, for everyone who works on it
+        #[arg(long)]
+        project: bool,
     },
     /// Search the sources you added
     Search {
@@ -226,6 +249,12 @@ pub struct InstallArgs {
     /// Install exactly what the lockfile lists, without asking; fail if there is none
     #[arg(long, conflicts_with_all = ["source", "dry_run"])]
     pub frozen: bool,
+    /// Remove skills that prowess.toml does not list
+    #[arg(long, conflicts_with_all = ["source", "frozen", "global"])]
+    pub prune: bool,
+    /// Every project at or below the current folder
+    #[arg(short, long, conflicts_with_all = ["source", "global"])]
+    pub recursive: bool,
     /// Go ahead despite critical security findings
     #[arg(long)]
     pub allow_critical: bool,
@@ -269,6 +298,9 @@ impl From<SeverityArg> for Severity {
 impl Command {
     pub fn name(&self) -> &'static str {
         match self {
+            Self::Init { .. } => "init",
+            Self::Tree { .. } => "tree",
+            Self::Why { .. } => "why",
             Self::Install(_) => "install",
             Self::Adopt { .. } => "adopt",
             Self::Disable { .. } => "disable",

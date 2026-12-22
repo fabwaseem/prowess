@@ -8,9 +8,9 @@
 use crate::context::{Engine, ScopeContext};
 use crate::error::{EngineError, IoContext};
 use crate::inventory::Unmanaged;
-use crate::lockfile::LockEntry;
-use crate::ops::{Fetched, lock_source, parallel, usable, version_of};
+use crate::ops::{Fetched, new_entry, parallel, usable};
 use crate::plan::{Folder, Plan, Planner, Problem, ProblemKind, read_folder};
+use crate::resolve::requirements;
 use prowess_agents::{AGENTS, Scope};
 use prowess_core::{FileSet, Limits, SKILL_FILE, Skill, check_relative_path};
 use prowess_source::{Origin, Requested, Snapshot, SourceError, SourceSpec};
@@ -142,19 +142,12 @@ impl Engine {
                 Ok((fetched, files)) => {
                     let skill = usable(&claim.path, &files)?;
                     let targets: Vec<String> = found.iter().map(|f| f.dir.clone()).collect();
-                    let entry = LockEntry {
-                        name,
-                        source: lock_source(&fetched.origin, context),
-                        path: claim.path.clone(),
-                        requested: Some(claim.spec.requested.to_string())
-                            .filter(|text| !text.is_empty()),
-                        revision: fetched.revision().map(String::from),
-                        version: version_of(fetched.resolved.as_ref(), &skill),
-                        checksum: files.checksum(),
-                        agents: readers(context.scope, &targets),
-                        targets,
-                        disabled: Vec::new(),
-                    };
+                    let mut entry = new_entry(fetched, &claim.path, &skill, &files, context);
+                    entry.requested =
+                        Some(claim.spec.requested.to_string()).filter(|text| !text.is_empty());
+                    entry.agents = readers(context.scope, &targets);
+                    entry.targets = targets;
+                    entry.requires = requirements(&skill, &entry)?;
                     for copy in installed[&entry.name].iter().flatten() {
                         if is_copy(copy, &files) {
                             planner.vouch(copy.checksum());
