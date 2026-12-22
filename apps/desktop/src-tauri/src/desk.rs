@@ -2,13 +2,13 @@
 //! each call goes to the engine, the same one the command line uses.
 
 use crate::view::{
-    AgentRow, Change, Condition, Offer, Overview, PlanView, Request, SkillRow, Source,
+    AgentRow, Change, Condition, Offer, Overview, PlanView, Request, SkillRow, Source, Wish,
 };
 use prowess_agents::{Agent, Evidence, detect, find};
 use prowess_core::FileSet;
 use prowess_engine::{Catalog, Engine, EngineError, Plan, ScopeContext, Selection, TargetState};
-use prowess_source::{Origin, Requested, SourceSpec};
-use std::collections::BTreeMap;
+use prowess_source::{Candidate, Origin, Requested, SourceSpec};
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
@@ -28,6 +28,8 @@ pub(crate) struct State {
     pub pending: Option<(u32, Plan, ScopeContext)>,
     /// The files of the skill that was looked at last.
     pub inspected: Option<FileSet>,
+    /// Folders the user has chosen since the start, as sources.
+    pub folders: BTreeSet<String>,
 }
 
 pub(crate) type Answer<T> = Result<T, String>;
@@ -150,6 +152,10 @@ impl Desk {
                 .iter()
                 .map(Change::from)
                 .collect(),
+            suggestions: {
+                let waiting = self.engine.suggestions().map_err(say)?;
+                waiting.into_iter().map(Wish::from).collect()
+            },
         })
     }
 
@@ -184,15 +190,7 @@ impl Desk {
         }
         let revision = fetched.revision().unwrap_or_default();
         self.catalog()?.put(&id, revision, &offered).map_err(say)?;
-        let offers = offered.iter().filter_map(|candidate| {
-            Some(Offer {
-                name: candidate.name()?.into(),
-                description: candidate.description()?.into(),
-                source: id.clone(),
-                path: candidate.path.clone(),
-            })
-        });
-        Ok(offers.collect())
+        Ok(offers(&id, &offered))
     }
 
     pub fn forget_source(&self, source: &str) -> Answer<()> {
@@ -209,7 +207,7 @@ impl Desk {
                 skills,
                 agents,
             } => {
-                let spec = remote(&source)?;
+                let spec = self.spec(&source)?;
                 let agents = if agents.is_empty() {
                     engine.agents_for(&context).map_err(say)?
                 } else {
@@ -299,6 +297,18 @@ fn strings(list: &[&str]) -> Vec<String> {
 fn known(ids: &[String]) -> Answer<Vec<&'static Agent>> {
     let agents: Option<Vec<_>> = ids.iter().map(|id| find(id)).collect();
     agents.ok_or_else(|| "one of the agents is not supported".into())
+}
+
+pub(crate) fn offers(source: &str, offered: &[&Candidate]) -> Vec<Offer> {
+    let offer = |candidate: &&Candidate| {
+        Some(Offer {
+            name: candidate.name()?.into(),
+            description: candidate.description()?.into(),
+            source: source.into(),
+            path: candidate.path.clone(),
+        })
+    };
+    offered.iter().filter_map(offer).collect()
 }
 
 /// The window can be given only addresses, never folders on this computer.

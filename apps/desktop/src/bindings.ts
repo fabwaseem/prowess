@@ -26,7 +26,11 @@ project: string | null, agents: Array<AgentRow>,
 /**
  * Who gets a skill when nobody is named, by id.
  */
-defaultAgents: Array<string>, skills: Array<SkillRow>, history: Array<Change>, };
+defaultAgents: Array<string>, skills: Array<SkillRow>, history: Array<Change>, 
+/**
+ * From agents, for every project.
+ */
+suggestions: Array<Wish>, };
 
 export type Details = { description: string | null, license: string | null, requires: string | null, allowedTools: string | null, 
 /**
@@ -71,6 +75,16 @@ broken: Array<string>, };
 export type Change = { id: number, command: string, time: number, };
 
 export type Health = { level: string, message: string, fix: string | null, };
+
+export type Wish = { id: string, name: string, source: string, 
+/**
+ * In the agent's own words.
+ */
+reason: string, 
+/**
+ * Nothing for the whole user account.
+ */
+project: string | null, };
 
 export type Offer = { name: string, description: string, source: string, 
 /**

@@ -5,6 +5,7 @@
 
 mod desk;
 mod look;
+mod own;
 mod project;
 #[cfg(test)]
 mod tests;
@@ -164,6 +165,47 @@ fn look_at(desk: State<'_, Desk>, source: String) -> Answer<Vec<Offer>> {
     desk.look_at(&source)
 }
 
+/// Skills in a folder that is chosen in a system dialog. Nothing if the user
+/// cancelled.
+#[tauri::command(async)]
+fn look_in_folder(app: AppHandle, desk: State<'_, Desk>) -> Answer<Option<Vec<Offer>>> {
+    let Some(folder) = app.dialog().file().blocking_pick_folder() else {
+        return Ok(None);
+    };
+    let folder = folder.into_path().map_err(|error| error.to_string())?;
+    desk.look_in(&folder).map(Some)
+}
+
+/// Starts a skill in a folder that is chosen in a system dialog, and shows it.
+#[tauri::command(async)]
+fn create_skill(
+    app: AppHandle,
+    desk: State<'_, Desk>,
+    name: String,
+    description: String,
+) -> Answer<Option<Vec<Offer>>> {
+    own::check_name(&name)?;
+    let Some(parent) = app.dialog().file().blocking_pick_folder() else {
+        return Ok(None);
+    };
+    let parent = parent.into_path().map_err(|error| error.to_string())?;
+    let (folder, offers) = desk.create(&parent, &name, &description)?;
+    app.opener()
+        .reveal_item_in_dir(folder)
+        .map_err(|error| error.to_string())?;
+    Ok(Some(offers))
+}
+
+#[tauri::command(async)]
+fn review(desk: State<'_, Desk>, id: String) -> Answer<Offer> {
+    desk.review(&id)
+}
+
+#[tauri::command(async)]
+fn dismiss(desk: State<'_, Desk>, id: String) -> Answer<()> {
+    desk.dismiss(&id)
+}
+
 #[tauri::command(async)]
 fn forget_source(desk: State<'_, Desk>, source: String) -> Answer<()> {
     desk.forget_source(&source)
@@ -217,6 +259,10 @@ fn main() {
             sources,
             search,
             look_at,
+            look_in_folder,
+            create_skill,
+            review,
+            dismiss,
             forget_source,
             plan,
             apply,

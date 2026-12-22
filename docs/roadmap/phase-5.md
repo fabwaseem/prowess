@@ -6,6 +6,8 @@
 
 Websites can also be added to `search`.
 
+`pack` turns a folder of skills into such a website: static files for any host. A test installs from one that it made. `create` starts a skill.
+
 **Left:** everything that needs a server someone runs and moderates.
 
 ## Objective

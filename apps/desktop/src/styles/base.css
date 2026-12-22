@@ -83,7 +83,7 @@ button.ghost { border-color: transparent; background: none; box-shadow: none; }
 button.ghost:hover:not(:disabled) { background: var(--press); }
 button.square { width: 28px; min-height: 28px; padding: 0; }
 
-input:not([type="checkbox"], [type="radio"]) {
+input:not([type="checkbox"], [type="radio"]), textarea {
   width: 100%;
   min-width: 0;
   height: 28px;
@@ -92,7 +92,8 @@ input:not([type="checkbox"], [type="radio"]) {
   border-radius: 7px;
   background: var(--raised);
 }
-input::placeholder { color: var(--soft); opacity: 1; }
+textarea { height: auto; padding: 7px 9px; resize: vertical; font: inherit; line-height: 1.45; }
+input::placeholder, textarea::placeholder { color: var(--soft); opacity: 1; }
 input[type="checkbox"], input[type="radio"] { flex: none; width: 15px; height: 15px; margin: 0; }
 input[type="checkbox"]:not([role]) { appearance: none; display: grid; place-items: center; border: 1.5px solid var(--edge); border-radius: 4.5px; background: var(--sheet); }
 input[type="checkbox"]:not([role])::after { content: ""; width: 7px; height: 4px; margin-top: -2px; border: solid var(--sheet); border-width: 0 0 2px 2px; rotate: -45deg; opacity: 0; }

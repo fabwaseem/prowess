@@ -969,3 +969,198 @@ fn a_website_is_a_source() {
     assert!(read(&file).contains("two"));
     assert_eq!(world.run(&["install", &format!("{source}@v1")]).code, 2);
 }
+
+/// Sends each request to `prowess mcp` and returns the results or errors.
+fn agent_asks(world: &World, dir: &str, requests: &[(&str, Value)]) -> Vec<Value> {
+    use std::io::Write;
+    let mut child = world
+        .command(dir, &["mcp"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut input = child.stdin.take().unwrap();
+    for (id, (method, params)) in requests.iter().enumerate() {
+        let message =
+            serde_json::json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params });
+        writeln!(input, "{message}").unwrap();
+    }
+    drop(input);
+    let run = Run::from(child.wait_with_output().unwrap());
+    assert_eq!(run.code, 0);
+    let replies: Vec<Value> = run
+        .out
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    assert_eq!(replies.len(), requests.len());
+    replies
+        .into_iter()
+        .map(|reply| match reply.get("result") {
+            Some(result) => result.clone(),
+            None => reply["error"].clone(),
+        })
+        .collect()
+}
+
+fn tool(name: &str, arguments: Value) -> (&'static str, Value) {
+    (
+        "tools/call",
+        serde_json::json!({ "name": name, "arguments": arguments }),
+    )
+}
+
+/// The JSON in a tool's answer.
+fn said(result: &Value) -> Value {
+    assert_eq!(result["isError"], false, "{result}");
+    serde_json::from_str(result["content"][0]["text"].as_str().unwrap()).unwrap()
+}
+
+#[test]
+fn an_agent_suggests_and_a_person_decides() {
+    use serde_json::json;
+    let world = World::new();
+    assert_eq!(world.run(&["source", "add", &world.url()]).code, 0);
+    let source = format!("git:{}", world.url());
+    let wish =
+        |name: &str| json!({ "source": source, "name": name, "reason": "It\u{1b}[31m helps." });
+    let replies = agent_asks(
+        &world,
+        "project",
+        &[
+            ("initialize", json!({ "protocolVersion": "2025-11-25" })),
+            ("tools/list", json!({})),
+            tool("search_skills", json!({ "query": "thing" })),
+            tool("inspect_skill", json!({ "source": source, "name": "a" })),
+            tool("suggest_skill", wish("a")),
+            tool("suggest_skill", wish("a")),
+            tool("suggest_skill", wish("b")),
+            tool("list_skills", json!({})),
+        ],
+    );
+    assert_eq!(replies[1]["tools"].as_array().unwrap().len(), 4);
+    assert_eq!(said(&replies[2])["skills"].as_array().unwrap().len(), 2);
+    assert_eq!(said(&replies[3])["files"][0]["path"], "SKILL.md");
+    assert_eq!(said(&replies[7])["skills"], json!([]));
+    assert!(!world.installed("a"), "asking installs nothing");
+
+    let waiting = world.json(&["suggestions"], 0)["suggestions"].clone();
+    assert_eq!(
+        waiting.as_array().unwrap().len(),
+        2,
+        "the same wish counts once"
+    );
+    assert!(!world.run(&["suggestions"]).out.contains('\u{1b}'));
+    let id = |name: &str| {
+        let all = waiting.as_array().unwrap();
+        let one = all.iter().find(|s| s["name"] == name).unwrap();
+        one["id"].as_str().unwrap().to_string()
+    };
+    let (a, b) = (id("a"), id("b"));
+    let accept = ["suggestions", "accept", &a, "--agent", "claude"];
+    assert_eq!(world.run(&accept).code, 3, "a person has to agree");
+    assert!(!world.installed("a"));
+    // It goes to the project it was made for, wherever the command runs.
+    let run = world.command("home", &[&accept[..], &["--yes"]].concat());
+    let run = Run::from({ run }.output().unwrap());
+    assert_eq!(run.code, 0, "{}", run.err);
+    assert!(world.installed("a"));
+    assert_eq!(world.run(&["suggestions", "dismiss", &b]).code, 0);
+    assert_eq!(world.json(&["suggestions"], 0)["suggestions"], json!([]));
+    assert_eq!(
+        world.json(&["suggestions", "dismiss", &b], 1)["code"],
+        "not-found"
+    );
+    let again = agent_asks(&world, "project", &[tool("suggest_skill", wish("a"))]);
+    assert_eq!(again[0]["isError"], true, "it is installed already");
+}
+
+#[test]
+fn an_agent_cannot_reach_beyond_the_sources() {
+    use serde_json::json;
+    let world = World::new();
+    let url = world.url();
+    assert_eq!(world.run(&["source", "add", &url]).code, 0);
+    let id = format!("git:{url}");
+    let bad = [
+        ("https://evil.invalid/x", "a"),
+        ("web:evil.invalid", "a"),
+        ("./repo", "a"),
+        (url.as_str(), "a"),
+        (id.as_str(), "../../a"),
+        (id.as_str(), "nope"),
+        (id.as_str(), ""),
+    ];
+    let mut requests = Vec::new();
+    for (source, name) in bad {
+        let given = json!({ "source": source, "name": name, "reason": "x" });
+        requests.push(tool("inspect_skill", given.clone()));
+        requests.push(tool("suggest_skill", given));
+    }
+    let given = json!({ "source": id, "name": "a", "reason": "x", "for": "../elsewhere" });
+    requests.push(tool("suggest_skill", given));
+    for (request, reply) in requests
+        .iter()
+        .zip(agent_asks(&world, "project", &requests))
+    {
+        assert_eq!(reply["isError"], true, "{request:?}");
+    }
+    let tools = ["install_skill", "remove_skill", "accept"].map(|name| tool(name, json!({})));
+    for reply in agent_asks(&world, "project", &tools) {
+        assert_eq!(reply["code"], -32602);
+    }
+    assert_eq!(world.json(&["suggestions"], 0)["suggestions"], json!([]));
+    for id in ["../../project/x", "", "zzzzzzzzzzzz"] {
+        assert_eq!(
+            world.json(&["suggestions", "dismiss", id], 1)["code"],
+            "not-found"
+        );
+    }
+}
+
+#[test]
+fn from_an_idea_to_a_website() {
+    let world = World::new();
+    let about = "Writes notes: \"short\" ones. Use it when a release is being prepared.";
+    let create = ["create", "notes", "-d", about, "--in", "mine"];
+    assert_eq!(world.run(&create).code, 0);
+    assert_eq!(world.json(&create, 1)["code"], "exists");
+    assert_eq!(
+        world.json(&["create", "No Good", "-d", "x"], 1)["code"],
+        "usage"
+    );
+    assert_eq!(world.run(&["validate", "mine/notes"]).code, 0);
+
+    let pack = ["pack", "mine", "--out", "../site"];
+    assert_eq!(world.run(&pack).code, 0);
+    let index = world.path("site/.well-known/agent-skills/index.json");
+    let first = read(&index);
+    assert_eq!(world.run(&pack).code, 0, "packing again is fine");
+    assert_eq!(read(&index), first);
+
+    let web = format!("web:{}", serve(world.path("site")));
+    let run = world.run(&["install", &web, "--yes", "--agent", "claude"]);
+    assert_eq!(run.code, 0, "{}", run.err);
+    let installed = world.path("project/.claude/skills/notes/SKILL.md");
+    assert_eq!(
+        read(&installed),
+        read(&world.path("project/mine/notes/SKILL.md"))
+    );
+
+    // Nothing half good is published, and nothing of others is replaced.
+    world.write(
+        "project/mine/other/SKILL.md",
+        "---\nname: wrong\ndescription: x\n---\n",
+    );
+    world.write("project/mine/broken/SKILL.md", "no");
+    let error = world.json(&pack, 1);
+    let message = error["message"].as_str().unwrap();
+    assert!(
+        message.contains("wrong") && message.contains("broken"),
+        "{message}"
+    );
+    assert_eq!(read(&index), first);
+    world.write("theirs/.well-known/agent-skills/index.html", "x");
+    let theirs = world.json(&["pack", "mine/notes", "--out", "../theirs"], 1);
+    assert_eq!(theirs["code"], "exists");
+}

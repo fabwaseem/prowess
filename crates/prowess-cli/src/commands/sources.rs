@@ -13,7 +13,7 @@ const NO_SOURCES: &str =
     "No sources yet. Add one: `prowess source add owner/repo` or `web:example.com`.";
 
 impl App<'_> {
-    fn catalog(&self) -> Result<Catalog, Failure> {
+    pub fn catalog(&self) -> Result<Catalog, Failure> {
         Ok(Catalog::open(&self.engine.catalog_path())?)
     }
 

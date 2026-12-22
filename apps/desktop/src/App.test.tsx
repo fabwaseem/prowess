@@ -17,6 +17,7 @@ const overview: Overview = {
     { name: "mine", source: null, version: null, condition: "unmanaged", visibleTo: [], neededBy: [] },
   ],
   history: [{ id: 1, command: "install o/r", time: 1_700_000_000 }],
+  suggestions: [],
 };
 const plan: PlanView = {
   id: 7,
@@ -270,4 +271,45 @@ test("shows every skill as an icon with its name", async () => {
   const tiles = screen.getByRole("list", { name: "Skills" });
   expect(within(tiles).getByRole("button", { name: "pdf" }).textContent).toBe("pdf");
   expect(within(tiles).getByRole("button", { name: "mine" }).textContent).toBe("mine");
+});
+
+test("what an agent asks for is read first and installed only through a plan", async () => {
+  const user = userEvent.setup();
+  const wish = { id: "abc", name: "lint", source: "github:o/r", reason: "It finds mistakes.", project: "C:/work/shop" };
+  answers.overview = { ...overview, suggestions: [wish] };
+  answers.review = { name: "lint", description: "Finds mistakes.", source: "github:o/r", path: "skills/lint" };
+  answers.inspect = details;
+  render(<App />);
+  expect(await screen.findByText("“It finds mistakes.”")).toBeTruthy();
+  expect(screen.getByText("o/r, for shop")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Review lint" }));
+  const dialog = await screen.findByRole("dialog", { name: "lint" });
+  expect(asked("plan")).toEqual([]);
+  await user.click(await within(dialog).findByRole("button", { name: "Install" }));
+  expect(asked("plan")).toEqual([
+    { request: { kind: "install", source: "github:o/r", skills: ["skills/lint"], agents: ["claude-code"] } },
+  ]);
+  expect(asked("apply")).toEqual([]);
+  await user.click(await screen.findByRole("button", { name: "Cancel" }));
+  answers.overview = overview;
+  await user.click(screen.getByRole("button", { name: "Dismiss lint" }));
+  expect(asked("dismiss")).toEqual([{ id: "abc" }]);
+  expect(screen.queryByText("Your agents ask for")).toBeNull();
+});
+
+test("a new skill needs a valid name and can be installed at once", async () => {
+  const user = userEvent.setup();
+  answers.create_skill = [{ name: "my-notes", description: "Writes.", source: "path:C:/x/my-notes", path: "" }];
+  render(<App />);
+  await user.click(await screen.findByRole("button", { name: /^Discover/ }));
+  await user.click(await screen.findByRole("button", { name: "New skill" }));
+  const create = screen.getByRole<HTMLButtonElement>("button", { name: "Create" });
+  await user.type(screen.getByLabelText("When should an agent use it?"), "Writes.");
+  await user.type(screen.getByLabelText("Name"), "My Notes!");
+  expect(create.disabled).toBe(true);
+  await user.type(screen.getByLabelText("Name"), "{Backspace}");
+  await user.click(create);
+  expect(asked("create_skill")).toEqual([{ name: "my-notes", description: "Writes." }]);
+  await user.click(await screen.findByRole("button", { name: "Install my-notes" }));
+  expect(asked("plan").length).toBe(1);
 });

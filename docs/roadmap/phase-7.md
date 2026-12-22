@@ -2,6 +2,10 @@
 
 **Complexity:** XL · **Depends on:** Phase 5
 
+**Done:** the MCP server, `prowess mcp`, with search, inspect, list and suggest. Suggestions are answered with `prowess suggestions` or in the desktop app. Claude Code 2.1.337 connects to it; the tools themselves were called by tests and scripts, not yet by a model. There is no tool that applies a plan, see D-023.
+
+**Left:** everything else.
+
 ## Objective
 
 Provenance and control for organisations, and safe automation for agents.

@@ -1,9 +1,12 @@
+mod author;
 mod change;
 mod check;
 mod look;
+mod mcp;
 mod policy;
 mod project;
 mod sources;
+mod suggestions;
 
 use crate::args::{Cli, Command};
 use crate::failure::{Failure, Outcome};
@@ -89,6 +92,14 @@ pub fn run(command: Command, ui: &Ui) -> Result<Outcome, Failure> {
         Command::Recommend { limit } => app.recommend(limit),
         Command::Source(command) => app.source(command),
         Command::Clean { backups, yes } => app.clean(backups, yes),
+        Command::Create {
+            name,
+            description,
+            parent,
+        } => app.create(&name, &description, &parent),
+        Command::Pack { folder, out } => app.pack(&folder, &out),
+        Command::Mcp => app.mcp(),
+        Command::Suggestions { command } => app.suggestions(command),
         Command::Completions { .. } => unreachable!("handled above"),
     }
 }

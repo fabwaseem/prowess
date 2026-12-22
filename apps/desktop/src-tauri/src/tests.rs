@@ -279,3 +279,69 @@ fn what_the_catalogue_lists_can_be_used() {
     assert_eq!(plan.unwrap().items.len(), 1);
     assert!(world.desk.look_at("git:./repo").is_err());
 }
+
+#[test]
+fn a_suggestion_opens_its_project_and_is_answered_by_installing() {
+    let world = World::new();
+    let source = world.source();
+    world.desk.look_at(&source).unwrap();
+    let hit = |name: &str| prowess_engine::Hit {
+        name: name.into(),
+        description: "Does it.".into(),
+        source: format!("git:{source}"),
+        path: name.into(),
+    };
+    let engine = &world.desk.engine;
+    let project = engine.project(&world.dir.path().join("project")).unwrap();
+    let id = engine.suggest(&project, hit("a"), "It helps.").unwrap().id;
+    let other = engine.suggest(&engine.user(), hit("bad"), "x").unwrap().id;
+    world.desk.open(None).unwrap();
+    assert_eq!(world.desk.overview().unwrap().suggestions.len(), 2);
+
+    let offer = world.desk.review(&id).unwrap();
+    assert!(world.desk.overview().unwrap().project.is_some());
+    assert!(world.names().is_empty(), "looking installs nothing");
+    let plan = world.desk.plan(Request::Install {
+        source: offer.source,
+        skills: vec![offer.path],
+        agents: Vec::new(),
+    });
+    world.desk.apply(plan.unwrap().id, false).unwrap();
+    world.desk.dismiss(&other).unwrap();
+    assert!(world.desk.overview().unwrap().suggestions.is_empty());
+    assert!(world.desk.review(&id).is_err());
+}
+
+#[test]
+fn only_folders_that_were_chosen_can_be_sources() {
+    let world = World::new();
+    let parent = world.dir.path().join("mine");
+    let id = |name: &str| {
+        let path = std::fs::canonicalize(parent.join(name)).unwrap();
+        format!("path:{}", crate::desk::display(&path).replace('\\', "/"))
+    };
+    let install = |source: String, skill: &str| {
+        world.desk.plan(Request::Install {
+            source,
+            skills: vec![skill.into()],
+            agents: vec!["claude-code".into()],
+        })
+    };
+    let (folder, offers) = world
+        .desk
+        .create(&parent, "notes", "Writes notes.")
+        .unwrap();
+    assert!(folder.join("SKILL.md").is_file());
+    prowess_engine::create_skill(&parent, "secret", "x").unwrap();
+    assert!(install(id("secret"), "secret").is_err(), "was never chosen");
+    assert!(world.desk.inspect(&id("secret"), "secret").is_err());
+
+    let offer = &offers[0];
+    assert_eq!(offer.source, id("notes"));
+    let plan = install(offer.source.clone(), &offer.name).unwrap();
+    world.desk.apply(plan.id, false).unwrap();
+    let skills = world.desk.overview().unwrap().skills;
+    assert_eq!(skills[0].name, "notes");
+    assert!(world.desk.create(&parent, "notes", "again").is_err());
+    assert!(crate::own::check_name("../x").is_err());
+}

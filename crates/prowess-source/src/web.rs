@@ -18,7 +18,7 @@ use ureq::Agent;
 use ureq::tls::{RootCerts, TlsConfig};
 
 const INDEX: &str = "/.well-known/agent-skills/index.json";
-const SCHEMA: &str = "https://schemas.agentskills.io/discovery/0.2.0/schema.json";
+pub(crate) const SCHEMA: &str = "https://schemas.agentskills.io/discovery/0.2.0/schema.json";
 const MAX_INDEX_BYTES: u64 = 5 * 1024 * 1024;
 const MAX_SKILLS: usize = 5_000;
 const TIMEOUT: Duration = Duration::from_secs(120);
@@ -156,7 +156,7 @@ impl Site {
     }
 }
 
-fn read_index(bytes: &[u8]) -> Result<Vec<Entry>, String> {
+pub(crate) fn read_index(bytes: &[u8]) -> Result<Vec<Entry>, String> {
     let index: Index = serde_json::from_slice(bytes)
         .map_err(|error| format!("its list of skills cannot be read: {error}"))?;
     match index.schema.as_deref() {
@@ -206,7 +206,7 @@ fn resolve(base: &str, url: &str) -> Result<String, String> {
 }
 
 #[derive(Debug)]
-enum Unpack {
+pub(crate) enum Unpack {
     Files(FileSetError),
     Archive(String),
 }
@@ -219,7 +219,7 @@ impl From<FileSetError> for Unpack {
 
 /// Unpacks into memory. Nothing in the archive decides where files go: each
 /// path passes the same checks as those from git, and links are refused.
-fn unpack(bytes: &[u8], limits: &Limits) -> Result<FileSet, Unpack> {
+pub(crate) fn unpack(bytes: &[u8], limits: &Limits) -> Result<FileSet, Unpack> {
     // The content is more reliable than what a server says about it.
     match bytes {
         [0x1f, 0x8b, ..] => unpack_tar(bytes, limits),

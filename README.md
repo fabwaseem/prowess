@@ -55,12 +55,23 @@ cargo install --locked --path crates/prowess-cli
 | `prowess policy` | Check what is installed against the rules |
 | `prowess source add owner/repo`, then `search words` | Search offline |
 | `prowess recommend` | Search those sources for what this project uses |
+| `prowess suggestions` | Accept or dismiss what your agents asked for |
+| `prowess create name -d "what and when"` | Start a skill of your own |
+| `prowess pack skills --out site` | Prepare a folder of skills for a website |
 
 `prowess help <command>` has the rest. For PowerShell completions:
 
 ```powershell
 prowess completions powershell | Out-String | Invoke-Expression
 ```
+
+### Let your agent ask for skills
+
+```sh
+claude mcp add prowess -- prowess mcp
+```
+
+A connected agent can search the sources you added, look at a skill's safety check, and suggest it. It cannot install anything through this connection: a suggestion waits until you accept it with `prowess suggestions` or in the desktop app. Checked with Claude Code; other agents that speak MCP need `prowess mcp` as the command.
 
 ### In CI
 

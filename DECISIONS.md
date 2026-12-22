@@ -26,6 +26,8 @@ Newest last. Changing one means adding an entry that replaces it.
 | D-020 | Policies are checked one by one, never merged | There is no merge rule that a project could abuse | The same problem can be reported twice |
 | D-021 | `ureq` for HTTPS, and `web:` in front of a host | Synchronous, like the rest (D-005), so no Tokio or Reqwest. The prefix keeps a website from being mistaken for a git address | Two more permissive licences among the libraries: ISC and CDLA-Permissive-2.0 |
 | D-022 | The desktop app is a Cargo workspace of its own, with its own types for the window | The command line stays free of Tauri, and changes in the engine do not reach the screens unnoticed | Two lockfiles to keep up to date |
+| D-023 | An agent can only suggest through MCP. Accepting is a command or a button, not a tool | Phase 7 asks that no agent installs without a person approving that plan. A tool that takes a plan ID would leave the approval to the agent | One more step for the person |
+| D-024 | The MCP protocol is written by hand, about 200 lines | Only tools are needed. The official Rust library is built on Tokio, which D-005 avoids | New protocol versions have to be followed by hand |
 
 ## Differences from the original brief
 

@@ -2,6 +2,7 @@
 //! diagnostics and the search catalogue. It never prints and never prompts.
 
 mod adopt;
+mod author;
 mod catalog;
 mod context;
 mod doctor;
@@ -16,10 +17,12 @@ mod policy;
 mod resolve;
 mod settings;
 mod stack;
+mod suggest;
 #[cfg(test)]
 mod tests;
 mod transaction;
 
+pub use author::{Packed, create_skill};
 pub use catalog::{Catalog, Hit, SourceRow};
 pub use context::{Engine, ScopeContext, find_project_root, find_projects};
 pub use doctor::{Check, CheckLevel};
@@ -32,4 +35,5 @@ pub use plan::{Action, FileChanges, Plan, PlanItem, Problem, ProblemKind, Target
 pub use policy::{Policies, Violation};
 pub use resolve::{Reason, Requirement};
 pub use stack::{Technology, technologies};
+pub use suggest::Suggestion;
 pub use transaction::{HistoryItem, HistoryRecord};

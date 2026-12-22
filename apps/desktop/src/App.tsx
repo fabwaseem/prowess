@@ -9,7 +9,7 @@ import {
 } from "@hugeicons/core-free-icons";
 import { type MouseEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { api, count, type Run } from "./api";
-import type { Overview, PlanView, Request, Scanned, SkillRow, Update } from "./bindings";
+import type { Offer, Overview, PlanView, Request, Scanned, SkillRow, Update } from "./bindings";
 import { Agents } from "./pages/Agents";
 import { Discover } from "./pages/Discover";
 import { HealthPage } from "./pages/Health";
@@ -20,6 +20,7 @@ import { Settings } from "./pages/Settings";
 import { Skills } from "./pages/Skills";
 import { Icon } from "./parts/Icon";
 import { Menu, type MenuItem } from "./parts/Menu";
+import { OfferDialog } from "./parts/OfferDialog";
 import { Palette } from "./parts/Palette";
 import { PlanReview } from "./parts/PlanReview";
 import { pagesFor, Sidebar } from "./parts/Sidebar";
@@ -46,6 +47,8 @@ export function App() {
   const [updates, setUpdates] = useState<ReadonlyMap<string, Update>>();
   const [selected, setSelected] = useState<string>();
   const [plan, setPlan] = useState<PlanView>();
+  /** What an agent asked for, while it is being looked at. */
+  const [wished, setWished] = useState<Offer>();
   const [palette, setPalette] = useState(false);
   const [busy, setBusy] = useState<string>();
   const [message, setMessage] = useState<{ text: string; bad: boolean }>();
@@ -75,6 +78,16 @@ export function App() {
   useEffect(() => {
     void run("Reading your skills", reload);
   }, [run, reload]);
+
+  // An agent or the command line may have changed something meanwhile.
+  useEffect(() => {
+    const look = () => {
+      if (busy || document.querySelector("dialog[open]")) return;
+      api.overview().then(setOverview, (error) => setMessage({ text: String(error), bad: true }));
+    };
+    window.addEventListener("focus", look);
+    return () => window.removeEventListener("focus", look);
+  }, [busy]);
 
   const project = !!overview?.project;
   useEffect(() => {
@@ -152,6 +165,13 @@ export function App() {
       if (page === "Project") open("Skills");
       setUpdates(undefined);
       setSelected(undefined);
+      await reload();
+    });
+
+  const review = (id: string) => move("Opening the suggestion", async () => setWished(await api.review(id)));
+  const dismiss = (id: string) =>
+    void run("Dismissing it", async () => {
+      await api.dismiss(id);
       await reload();
     });
 
@@ -250,7 +270,7 @@ export function App() {
           {overview && page === "Discover" && (
             <Discover key={overview.project} overview={overview} busy={!!busy} run={run} ask={ask} />
           )}
-          {overview && page === "Agents" && <Agents overview={overview} busy={!!busy} choose={chooseAgents} />}
+          {overview && page === "Agents" && <Agents overview={overview} busy={!!busy} run={run} choose={chooseAgents} />}
           {page === "Health" && <HealthPage key={overview?.project} run={run} busy={!!busy} />}
           {overview && page === "History" && (
             <History changes={overview.history} busy={!!busy} undo={() => ask({ kind: "undo" })} />
@@ -272,7 +292,7 @@ export function App() {
                 close={() => setSelected(undefined)}
               />
             ) : (
-              <Summary overview={overview} test={test} updates={updates} busy={!!busy} ask={ask} go={go} checkUpdates={checkUpdates} />
+              <Summary overview={overview} test={test} updates={updates} busy={!!busy} ask={ask} go={go} review={review} dismiss={dismiss} checkUpdates={checkUpdates} />
             )}
           </>
         )}
@@ -291,6 +311,18 @@ export function App() {
       <StatusBar overview={overview} scanned={!!scan} test={test} busy={busy} go={go} />
       {menu && <Menu {...menu} close={closeMenu} />}
       {plan && <PlanReview plan={plan} agents={overview?.agents ?? []} apply={apply} cancel={cancel} />}
+      {wished && overview && (
+        <OfferDialog
+          offer={wished}
+          installed={overview.skills.some((one) => one.name === wished.name && one.source === wished.source)}
+          install={
+            overview.defaultAgents.length > 0
+              ? () => ask({ kind: "install", source: wished.source, skills: [wished.path], agents: overview.defaultAgents })
+              : undefined
+          }
+          close={() => setWished(undefined)}
+        />
+      )}
       {palette && (
         <Palette project={project} skills={overview?.skills ?? []} commands={commands} go={open} show={visit} close={() => setPalette(false)} />
       )}

@@ -1,9 +1,11 @@
 //! What the window shows. These types are the whole interface between the two
 //! sides; `src/bindings.ts` is generated from them.
 
+use crate::desk::display;
+use crate::look::visible;
 use prowess_audit::Finding;
 use prowess_engine::{
-    Check, HistoryRecord, Hit, Plan, PlanItem, SourceRow, UpdateCheck, UpdateState,
+    Check, HistoryRecord, Hit, Plan, PlanItem, SourceRow, Suggestion, UpdateCheck, UpdateState,
 };
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -56,6 +58,21 @@ pub struct Overview {
     pub default_agents: Vec<String>,
     pub skills: Vec<SkillRow>,
     pub history: Vec<Change>,
+    /// From agents, for every project.
+    pub suggestions: Vec<Wish>,
+}
+
+/// A skill that an agent asks for.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct Wish {
+    pub id: String,
+    pub name: String,
+    pub source: String,
+    /// In the agent's own words.
+    pub reason: String,
+    /// Nothing for the whole user account.
+    pub project: Option<String>,
 }
 
 /// Everything about one skill.
@@ -403,6 +420,29 @@ impl From<Hit> for Offer {
     }
 }
 
+impl From<Suggestion> for Offer {
+    fn from(suggestion: Suggestion) -> Self {
+        Self {
+            path: suggestion.place().into(),
+            name: suggestion.name,
+            description: suggestion.description,
+            source: suggestion.source,
+        }
+    }
+}
+
+impl From<Suggestion> for Wish {
+    fn from(suggestion: Suggestion) -> Self {
+        Self {
+            id: suggestion.id,
+            name: visible(&suggestion.name),
+            source: suggestion.source,
+            reason: visible(&suggestion.reason),
+            project: suggestion.project.as_deref().map(display),
+        }
+    }
+}
+
 impl From<SourceRow> for Source {
     fn from(row: SourceRow) -> Self {
         Self {
@@ -445,6 +485,7 @@ mod tests {
             Rules::decl(&config),
             Change::decl(&config),
             Health::decl(&config),
+            Wish::decl(&config),
             Offer::decl(&config),
             Source::decl(&config),
             Request::decl(&config),

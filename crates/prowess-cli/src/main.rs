@@ -4,6 +4,7 @@
 mod args;
 mod commands;
 mod failure;
+mod mcp;
 mod sarif;
 mod ui;
 

@@ -3,6 +3,8 @@ import {
   ArrowLeft01Icon,
   Delete02Icon,
   Download04Icon,
+  Folder01Icon,
+  FolderOpenIcon,
   GithubIcon,
   Globe02Icon,
   Search01Icon,
@@ -11,6 +13,7 @@ import {
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { api, type Ask, count, plainSource, type Run } from "../api";
 import type { Offer, Overview, Source } from "../bindings";
+import { CreateDialog } from "../parts/CreateDialog";
 import { Glyph } from "../parts/Glyph";
 import { OfferDialog } from "../parts/OfferDialog";
 import { AgentIcon, Icon } from "../parts/Icon";
@@ -25,7 +28,8 @@ interface Props {
   ask: Ask;
 }
 
-const sourceIcon = (source: string) => (source.startsWith("web:") ? Globe02Icon : GithubIcon);
+const sourceIcon = (source: string) =>
+  source.startsWith("web:") ? Globe02Icon : source.startsWith("path:") ? Folder01Icon : GithubIcon;
 
 export function Discover({ overview, busy, run, ask }: Props) {
   const [address, setAddress] = useState("");
@@ -33,6 +37,7 @@ export function Discover({ overview, busy, run, ask }: Props) {
   const [sources, setSources] = useState<Source[]>();
   const [results, setResults] = useState<{ title: string; offers: Offer[] }>();
   const [opened, setOpened] = useState<Offer>();
+  const [creating, setCreating] = useState(false);
   const [agents, setAgents] = useState<string[]>(overview.defaultAgents);
 
   const loadSources = useCallback(async () => setSources(await api.sources()), []);
@@ -45,6 +50,18 @@ export function Discover({ overview, busy, run, ask }: Props) {
       setResults({ title: plainSource(source), offers: await api.lookAt(source) });
       setAddress("");
       await loadSources();
+    });
+  const fromFolder = () =>
+    void run("Looking in the folder", async () => {
+      const offers = await api.lookInFolder();
+      if (offers) setResults({ title: "Your folder", offers });
+    });
+  const create = (name: string, description: string) =>
+    void run("Creating the skill", async () => {
+      const offers = await api.createSkill(name, description);
+      if (!offers) return;
+      setResults({ title: "Your new skill", offers });
+      return `${name} is ready to be written. Install it when SKILL.md says what you want.`;
     });
   const add = (event: FormEvent) => {
     event.preventDefault();
@@ -76,8 +93,19 @@ export function Discover({ overview, busy, run, ask }: Props) {
           <h1>Discover</h1>
           <p className="soft">Search the repositories and websites you have added.</p>
         </div>
+        <div className="tools">
+          <button disabled={busy} onClick={fromFolder}>
+            <Icon of={FolderOpenIcon} />
+            From a folder
+          </button>
+          <button disabled={busy} onClick={() => setCreating(true)}>
+            <Icon of={Add01Icon} />
+            New skill
+          </button>
+        </div>
       </div>
 
+      {creating && <CreateDialog create={create} close={() => setCreating(false)} />}
       <form className="search" onSubmit={search}>
         <Icon of={Search01Icon} size={22} />
         <input

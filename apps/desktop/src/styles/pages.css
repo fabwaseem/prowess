@@ -200,3 +200,14 @@
 .wanted div { flex: 1; min-width: 0; }
 .wanted small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .prune { margin-top: 10px; }
+
+.create-fields { display: grid; gap: 6px; padding: 4px 18px 16px; }
+.create-fields .glyph { margin-bottom: 8px; }
+.create-fields label { font-weight: 600; }
+.create-fields small { margin-bottom: 10px; }
+
+.connect { margin: 26px 0; }
+.connect p { max-width: 72ch; margin: 4px 0 10px; }
+.connect li { display: grid; grid-template-columns: 170px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 9px 0; border-top: 1px solid var(--line); }
+.connect li b, .connect li small { display: block; }
+.connect li > code { overflow-wrap: anywhere; user-select: text; }

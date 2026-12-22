@@ -2,9 +2,9 @@
 
 **Complexity:** XL · **Depends on:** Phases 1–4, stable engine API
 
-**Done:** the skills in three panes, as a list that shows who can use what or as icons; groups and agents in the sidebar; giving a skill to one more agent; the details of a skill, its safety check and its files, also before installing it; a comparison of what an update changes; Discover; projects with their `prowess.toml`; Safety; Health, with the policy; History with undo; Agents, with who gets new skills; a menu on right click; commands on Ctrl K; light and dark; and the plan review in front of every change.
+**Done:** the skills in three panes, as a list that shows who can use what or as icons; groups and agents in the sidebar; giving a skill to one more agent; the details of a skill, its safety check and its files, also before installing it; a comparison of what an update changes; Discover; projects with their `prowess.toml`; Safety; Health, with the policy; History with undo; Agents, with who gets new skills; a menu on right click; commands on Ctrl K; light and dark; suggestions from agents; starting a skill; installing from a folder; and the plan review in front of every change.
 
-Clicked through on Windows with real skills, except taking over a skill whose source is known, which only has tests with a stand-in. With 5,000 skills the list is there 1.3 to 1.7 seconds after the start (8 seconds the first time a new build ran), and filtering takes about 0.1 seconds. See [the app's README](../../apps/desktop/README.md).
+Clicked through on Windows with real skills, except taking over a skill whose source is known, which only has tests with a stand-in, and the two that open a system dialog to choose a folder. With 5,000 skills the list is there 1.3 to 1.7 seconds after the start (8 seconds the first time a new build ran), and filtering takes about 0.1 seconds. See [the app's README](../../apps/desktop/README.md).
 
 **Left:** editing policies, cancelling a download, macOS and Linux in use, a screen reader pass, and packages: before shipping any, the licences of the libraries, icons and fonts in the app have to be checked and included, as they are for the command line.
 

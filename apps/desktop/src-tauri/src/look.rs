@@ -1,7 +1,7 @@
 //! Looking into skills: what is in them, what is wrong with them, and what an
 //! update would change.
 
-use crate::desk::{Answer, Desk, display, remote, say};
+use crate::desk::{Answer, Desk, display, say};
 use crate::view::{Details, DiffLine, FileRow, FindingView, Health, Rules, Scanned, Update};
 use prowess_audit::audit;
 use prowess_core::{FileSet, Limits, SKILL_FILE, Skill};
@@ -69,7 +69,7 @@ impl Desk {
     pub fn inspect(&self, source: &str, path: &str) -> Answer<Details> {
         let fetched = self
             .engine
-            .fetch(&remote(source)?, Path::new(""))
+            .fetch(&self.spec(source)?, Path::new(""))
             .map_err(say)?;
         let chosen = fetched
             .select(&Selection::Named(vec![path.into()]))
@@ -246,7 +246,7 @@ fn difference(old: &str, new: &str) -> Vec<DiffLine> {
 
 /// Shows what a skill's author could have hidden: characters that take no
 /// space or change the order of the text.
-fn visible(text: &str) -> String {
+pub(crate) fn visible(text: &str) -> String {
     let mut shown = String::with_capacity(text.len());
     for c in text.chars() {
         let hidden = matches!(c,

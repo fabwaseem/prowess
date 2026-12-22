@@ -164,6 +164,21 @@ impl Catalog {
         Ok(Vec::new())
     }
 
+    /// The skills with exactly this name in one source.
+    pub fn named(&self, source: &str, name: &str) -> Result<Vec<Hit>, EngineError> {
+        let query = || {
+            self.db
+                .prepare(
+                    "SELECT s.name, s.description, o.spec, s.path
+                     FROM skills s JOIN sources o ON o.id = s.source_id
+                     WHERE o.spec = ?1 AND s.name = ?2 ORDER BY s.path",
+                )?
+                .query_map([source, name], hit)?
+                .collect()
+        };
+        self.wrap(query())
+    }
+
     fn matching(&self, query: &str, limit: usize) -> rusqlite::Result<Vec<Hit>> {
         if query.is_empty() {
             return Ok(Vec::new());
@@ -176,16 +191,18 @@ impl Catalog {
                  ORDER BY bm25(skills_fts, 8.0, 1.0), s.name, o.spec
                  LIMIT ?2",
             )?
-            .query_map(params![query, limit as i64], |row| {
-                Ok(Hit {
-                    name: row.get(0)?,
-                    description: row.get(1)?,
-                    source: row.get(2)?,
-                    path: row.get(3)?,
-                })
-            })?
+            .query_map(params![query, limit as i64], hit)?
             .collect()
     }
+}
+
+fn hit(row: &rusqlite::Row<'_>) -> rusqlite::Result<Hit> {
+    Ok(Hit {
+        name: row.get(0)?,
+        description: row.get(1)?,
+        source: row.get(2)?,
+        path: row.get(3)?,
+    })
 }
 
 fn migrate(db: &mut Connection) -> rusqlite::Result<()> {
@@ -266,6 +283,11 @@ mod tests {
         assert_eq!(names("react"), ["react", "forms"]);
         assert_eq!(names("reac test"), ["forms"]);
         assert_eq!(names("extract"), ["pdf"]);
+        assert_eq!(
+            catalog.named("github:o/r", "pdf").unwrap()[0].path,
+            "skills/pdf"
+        );
+        assert!(catalog.named("github:o/r", "pd").unwrap().is_empty());
         assert_eq!(names("pdf react").len(), 3, "falls back to any word");
         for odd in ["", "\"", "NOT", "a OR", "* -", "name:x", "🦀"] {
             names(odd);

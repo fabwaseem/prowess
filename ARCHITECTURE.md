@@ -7,7 +7,7 @@ flowchart TB
   subgraph clients [Clients]
     CLI[prowess-cli]
     DESK[Desktop app · early]
-    MCP[MCP server · Phase 7]
+    MCP[MCP server]
   end
   ENG[prowess-engine<br/>plans, transactions, lockfile, history, doctor, catalogue]
   AG[prowess-agents<br/>adapters, detection, placement]
@@ -16,7 +16,7 @@ flowchart TB
   CORE[prowess-core<br/>SKILL.md, validation, file sets, checksums]
   CLI --> ENG
   DESK -.-> ENG
-  MCP -.-> ENG
+  MCP --> ENG
   ENG --> AG & SRC & AUD & CORE
   SRC --> CORE
   AUD --> CORE

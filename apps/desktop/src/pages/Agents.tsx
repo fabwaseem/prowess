@@ -1,15 +1,17 @@
 import { Folder01Icon } from "@hugeicons/core-free-icons";
-import { count } from "../api";
+import { count, type Run } from "../api";
 import type { AgentRow, Overview } from "../bindings";
+import { Connect } from "../parts/Connect";
 import { AgentIcon, Icon } from "../parts/Icon";
 
 interface Props {
   overview: Overview;
   busy: boolean;
+  run: Run;
   choose: (ids: string[]) => void;
 }
 
-export function Agents({ overview, busy, choose }: Props) {
+export function Agents({ overview, busy, run, choose }: Props) {
   const found = overview.agents.filter((agent) => agent.found);
   const others = overview.agents.filter((agent) => !agent.found);
   const { defaultAgents } = overview;
@@ -72,6 +74,7 @@ export function Agents({ overview, busy, choose }: Props) {
         </button>
       </div>
       {list(found)}
+      <Connect run={run} />
       {others.length > 0 && (
         <>
           <h2>Not found here</h2>

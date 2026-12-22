@@ -28,6 +28,9 @@ A skill is text that an agent treats as instructions, plus files it may run. Ins
 | A website serves a hostile archive | Unpacked in memory with limits on size and number of files; links, devices and unsafe paths are refused | — |
 | A website swaps a file | HTTPS only, and the file must match the checksum in the site's index; the lockfile keeps our own checksum | Whoever controls the site controls both, so this does not prove who wrote a skill |
 | Name confusion | No implicit registry; an install always names its source | A lookalike owner name |
+| A hostile text makes a connected agent install something | `prowess mcp` has no tool for it; a person sees each suggestion, with its findings, and approves the plan | An agent that may also run commands can call `prowess` itself, with `--yes`. Do not allow that without being asked |
+| A hostile text makes a connected agent send data out through us | Tools take only names from sources the user has added, never an address | — |
+| Skill text reaches the agent through a search result | Marked as data, invisible characters escaped, findings given without the text that was found | A description can still try to persuade |
 | Control codes in skill text or server messages | Escaped before printing | — |
 | Secrets in output | URLs with embedded credentials are refused; evidence that looks like a secret is masked | — |
 

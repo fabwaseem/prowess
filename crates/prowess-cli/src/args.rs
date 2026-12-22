@@ -246,6 +246,38 @@ pub enum Command {
         #[arg(short, long)]
         yes: bool,
     },
+    /// Start a new skill in a folder of its own
+    Create {
+        /// Lowercase letters, digits and hyphens, as in `release-notes`
+        name: String,
+        /// What it does and when an agent should use it
+        #[arg(short, long)]
+        description: String,
+        /// The folder to create it in
+        #[arg(long = "in", value_name = "FOLDER", default_value = ".")]
+        parent: PathBuf,
+    },
+    /// Prepare a folder of skills for a website, so that others can install them from it
+    Pack {
+        /// The folder with the skills
+        #[arg(default_value = ".")]
+        folder: PathBuf,
+        /// The root of the website
+        #[arg(short, long, value_name = "FOLDER")]
+        out: PathBuf,
+    },
+    /// Let an agent search your sources and suggest skills, over MCP
+    #[command(after_help = "An agent starts this itself. For Claude Code:
+  claude mcp add prowess -- prowess mcp
+
+The agent cannot install, change or remove anything. What it suggests waits in
+`prowess suggestions` until you accept or dismiss it.")]
+    Mcp,
+    /// List the skills that agents suggested, and accept or dismiss them
+    Suggestions {
+        #[command(subcommand)]
+        command: Option<SuggestionCommand>,
+    },
     /// Print a completion script for your shell
     Completions { shell: Shell },
 }
@@ -289,6 +321,25 @@ pub enum SourceCommand {
     Remove { source: String },
     /// Fetch the latest skill lists
     Refresh,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum SuggestionCommand {
+    /// Install a suggested skill, after showing the plan
+    Accept {
+        id: String,
+        /// Agents to install for
+        #[arg(short, long, value_delimiter = ',')]
+        agent: Vec<String>,
+        /// Do not ask for confirmation
+        #[arg(short, long)]
+        yes: bool,
+        /// Show what would happen and stop
+        #[arg(long)]
+        dry_run: bool,
+    },
+    /// Delete a suggestion
+    Dismiss { id: String },
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
@@ -340,6 +391,10 @@ impl Command {
             Self::Search { .. } => "search",
             Self::Source(_) => "source",
             Self::Clean { .. } => "clean",
+            Self::Create { .. } => "create",
+            Self::Pack { .. } => "pack",
+            Self::Mcp => "mcp",
+            Self::Suggestions { .. } => "suggestions",
             Self::Completions { .. } => "completions",
         }
     }

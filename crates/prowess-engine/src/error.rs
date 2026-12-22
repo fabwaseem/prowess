@@ -106,6 +106,20 @@ pub enum EngineError {
     CatalogTooNew(PathBuf),
     #[error("{0} is not in your source list")]
     NoSuchSource(String),
+    #[error("{} already exists", .0.display())]
+    Exists(PathBuf),
+    #[error("`{0}` is not a valid name; use 1 to 64 lowercase letters, digits and single hyphens")]
+    BadName(String),
+    #[error("not ready to be published:\n  {}", .0.join("\n  "))]
+    NotReady(Vec<String>),
+    #[error("{} holds files that Prowess did not make", .0.display())]
+    NotOurs(PathBuf),
+    #[error("{0} suggestions are already waiting for an answer")]
+    TooManySuggestions(usize),
+    #[error("there is no suggestion `{0}`")]
+    NoSuchSuggestion(String),
+    #[error("`{0}` is already installed from there")]
+    AlreadyInstalled(String),
     #[error("{0}, and undoing it also failed: {1}")]
     RollbackFailed(Box<EngineError>, Box<EngineError>),
     #[cfg(test)]
@@ -164,6 +178,12 @@ impl EngineError {
             Self::Stale(_) => "stale",
             Self::NoHistory | Self::NoSuchChange(_) | Self::ChangedSince { .. } => "history",
             Self::Catalog { .. } | Self::CatalogTooNew(_) => "catalog",
+            Self::Exists(_) | Self::NotOurs(_) => "exists",
+            Self::BadName(_) => "usage",
+            Self::NotReady(_) => "invalid-skill",
+            Self::TooManySuggestions(_) => "too-many",
+            Self::NoSuchSuggestion(_) => "not-found",
+            Self::AlreadyInstalled(_) => "installed",
             Self::RollbackFailed(..) => "rollback-failed",
             #[cfg(test)]
             Self::Injected { .. } => "injected",
@@ -217,6 +237,8 @@ impl EngineError {
                 )
             }
             Self::CatalogTooNew(_) => "update Prowess".into(),
+            Self::NotReady(_) => "`prowess validate` and `prowess audit` show more".into(),
+            Self::NotOurs(_) => "choose an empty folder".into(),
             Self::RollbackFailed(..) => "run `prowess doctor`".into(),
             _ => return None,
         })

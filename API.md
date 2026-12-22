@@ -25,9 +25,22 @@ When several apply, 1 wins. A remote that could not be checked is always 1.
 { "schema": 1, "command": "install", "ok": false, "error": { "code": "blocked", "message": "…", "hint": "…" } }
 ```
 
-`error.code` is one of: `usage`, `invalid-source`, `choice-needed`, `not-found`, `source`, `invalid-skill`, `no-agents`, `not-installed`, `disabled`, `settings`, `conflict`, `blocked`, `approval-needed`, `declined`, `checksum`, `stale`, `busy`, `history`, `lockfile`, `manifest`, `out-of-date`, `needed`, `no-common-version`, `policy`, `catalog`, `project`, `io`, `rollback-failed`. For wrong usage, `command` is `null`.
+`error.code` is one of: `usage`, `invalid-source`, `choice-needed`, `not-found`, `source`, `invalid-skill`, `no-agents`, `not-installed`, `disabled`, `settings`, `conflict`, `blocked`, `approval-needed`, `declined`, `checksum`, `stale`, `busy`, `history`, `lockfile`, `manifest`, `out-of-date`, `needed`, `no-common-version`, `policy`, `catalog`, `project`, `io`, `exists`, `too-many`, `installed`, `rollback-failed`. For wrong usage, `command` is `null`.
 
 Within schema 1, fields may be added but not removed or changed. `ok` is true when the command did its job, so `outdated` with updates is `ok: true` and exit 5.
+
+## MCP
+
+`prowess mcp` is a server over standard input and output, for the project it is started in. It speaks protocol version 2026-07-28 and, with `initialize`, 2025-11-25, 2025-06-18, 2025-03-26 and 2024-11-05.
+
+| Tool | Arguments | Effect |
+|---|---|---|
+| `search_skills` | `query` | Searches the added sources, without a network |
+| `inspect_skill` | `source`, `name` | Files and findings of one skill; downloads it from that source |
+| `list_skills` | | What is installed for the project and the user |
+| `suggest_skill` | `source`, `name`, `reason`, `for` | Leaves a suggestion. At most 20 wait at a time |
+
+`source` has to be one the user has added. No tool takes a path or an address, and none installs, changes or removes a skill. Tools answer with JSON in a text block.
 
 ## Environment
 
@@ -46,7 +59,9 @@ The crates are internal until `1.0`. `prowess-engine` is the intended embedding 
 
 Reading is built, as `web:<host>`. It uses the [Agent Skills discovery draft](https://github.com/cloudflare/agent-skills-discovery-rfc): `GET /.well-known/agent-skills/index.json`, with `name`, `type`, `description`, `url` and `digest` per skill. Any static host can be a registry.
 
-Version 0.2.0 of the draft is read; the older one has no checksums and is refused. Not built: what the draft lacks, namely versions, search, publishing and deprecation, which would be an optional API next to it:
+Version 0.2.0 of the draft is read; the older one has no checksums and is refused. `prowess pack` writes such an index with one `.tar.gz` per skill; the same skills always give the same bytes. It refuses skills that break the specification or have a critical finding, and leaves archives of skills that are gone.
+
+Not built: what the draft lacks, namely versions, search, publishing and deprecation, which would be an optional API next to it:
 
 | Endpoint | Purpose |
 |---|---|

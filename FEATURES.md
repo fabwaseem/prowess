@@ -70,6 +70,8 @@ See [COMPATIBILITY.md](COMPATIBILITY.md).
 
 ## Later
 
-- [~] Desktop application: see, inspect, compare, find, install, update, share between agents, disable, remove, take over and undo; projects. Runs from source only; see [what is missing](docs/roadmap/phase-6.md) (Phase 6)
-- [ ] MCP server, signatures, organisations (Phase 7)
-- [ ] Creating and publishing skills: `create`, `publish` (Phase 5)
+- [~] Desktop application: see, inspect, compare, find, install, update, share between agents, disable, remove, take over and undo; projects; suggestions from agents; own skills. Runs from source only; see [what is missing](docs/roadmap/phase-6.md) (Phase 6)
+- [x] MCP server with which an agent searches, inspects and suggests, and a person decides. The connection was checked with Claude Code 2.1.337 (Phase 7)
+- [x] `create` a skill, and `pack` a folder of them for any website (Phase 5)
+- [ ] Publishing to a registry (Phase 5)
+- [ ] Signatures, organisations (Phase 7)

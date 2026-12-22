@@ -1,12 +1,13 @@
 import {
   Alert02Icon,
+  BulbIcon,
   CompassIcon,
   FileEditIcon,
   PackageReceiveIcon,
   Refresh01Icon,
 } from "@hugeicons/core-free-icons";
 import type { IconSvgElement } from "@hugeicons/react";
-import { type Ask, count } from "../api";
+import { type Ask, count, folderName, plainSource } from "../api";
 import type { Overview, Update } from "../bindings";
 import type { Filter, Place, Test } from "../place";
 import { Icon } from "./Icon";
@@ -30,21 +31,48 @@ interface Props {
   busy: boolean;
   ask: Ask;
   go: (place: Place) => void;
+  review: (id: string) => void;
+  dismiss: (id: string) => void;
   checkUpdates: () => void;
 }
 
 /** What the details pane shows while no skill is selected. */
-export function Summary({ overview, test, updates, busy, ask, go, checkUpdates }: Props) {
-  const { skills, history } = overview;
+export function Summary({ overview, test, updates, busy, ask, go, review, dismiss, checkUpdates }: Props) {
+  const { skills, history, suggestions } = overview;
   const many = (filter: Filter) => skills.filter((skill) => test(skill, filter)).length;
   const risky = many("risky");
   const changed = many("changed");
   const foreign = many("foreign");
   const ready = skills.filter((skill) => test(skill, "updates")).map((skill) => skill.name);
   const canCheck = skills.length > foreign && !updates;
-  const quiet = risky + changed + foreign + ready.length === 0 && !canCheck && skills.length > 0;
+  const quiet = risky + changed + foreign + ready.length + suggestions.length === 0 && !canCheck && skills.length > 0;
   return (
     <aside className="panel summary" aria-label="Overview">
+      {suggestions.length > 0 && (
+        <>
+          <h2>Your agents ask for</h2>
+          <ul className="tasks">
+            {suggestions.map(({ id, name, source, reason, project }) => (
+              <li key={id} data-tone="warn">
+                <Icon of={BulbIcon} size={18} />
+                <div>
+                  <h3>{name}</h3>
+                  <p>“{reason}”</p>
+                  <p className="soft">
+                    {plainSource(source)}, for {project ? folderName(project) : "all your projects"}
+                  </p>
+                  <button disabled={busy} aria-label={`Review ${name}`} onClick={() => review(id)}>
+                    Review
+                  </button>
+                  <button className="ghost" disabled={busy} aria-label={`Dismiss ${name}`} onClick={() => dismiss(id)}>
+                    Dismiss
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
       <h2>To do</h2>
       <ul className="tasks">
         {risky > 0 && (
