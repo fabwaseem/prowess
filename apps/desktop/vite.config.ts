@@ -6,6 +6,7 @@ export default defineConfig({
   clearScreen: false,
   server: { port: 5183, strictPort: true, watch: { ignored: ["**/src-tauri/**"] } },
   // The page may load only files of its own.
-  build: { assetsInlineLimit: 0 },
+  // It is read from the disk, not over a network, so one file of this size is fine.
+  build: { assetsInlineLimit: 0, chunkSizeWarningLimit: 700 },
   test: { environment: "jsdom" },
 });
