@@ -1,0 +1,183 @@
+use crate::plan::Problem;
+use prowess_core::FileSetError;
+use prowess_source::{SourceError, SpecError};
+use std::io;
+use std::path::{Path, PathBuf};
+use thiserror::Error;
+
+#[derive(Debug, Error)]
+pub enum EngineError {
+    #[error(transparent)]
+    Source(#[from] SourceError),
+    #[error(transparent)]
+    Spec(#[from] SpecError),
+    #[error("cannot use the skill `{name}`: {source}")]
+    Files { name: String, source: FileSetError },
+    #[error("could not {action} {}: {source}", path.display())]
+    Io {
+        action: &'static str,
+        path: PathBuf,
+        source: io::Error,
+    },
+    #[error("{} is not a valid lockfile: {reason}", path.display())]
+    Lockfile { path: PathBuf, reason: String },
+    #[error("another Prowess process is changing this {0}")]
+    Busy(&'static str),
+    #[error("the home folder is not a project")]
+    ProjectIsHome,
+    #[error("{} leads outside the project", .0.display())]
+    EscapesProject(PathBuf),
+    #[error("no skills found in {0}")]
+    NoSkills(String),
+    #[error("{source_id} has no skill called `{wanted}`")]
+    NoSuchSkill {
+        source_id: String,
+        wanted: String,
+        available: Vec<String>,
+    },
+    #[error("{source_id} has more than one `{name}`")]
+    Ambiguous {
+        source_id: String,
+        name: String,
+        paths: Vec<String>,
+    },
+    #[error("{source_id} contains {} skills; choose which to install", available.len())]
+    ChoiceNeeded {
+        source_id: String,
+        available: Vec<String>,
+    },
+    #[error("the skill at `{path}` cannot be used: {reason}")]
+    InvalidSkill { path: String, reason: String },
+    #[error("no supported agent was found on this computer")]
+    NoAgents,
+    #[error("`{0}` is not installed here")]
+    NotInstalled(String),
+    #[error("{}", describe(.0))]
+    Problems(Vec<Problem>),
+    #[error("blocked: critical security findings in {}", .0.join(", "))]
+    Blocked(Vec<String>),
+    #[error(
+        "the content of `{name}` does not match the lockfile (expected {expected}, got {actual})"
+    )]
+    ChecksumMismatch {
+        name: String,
+        expected: String,
+        actual: String,
+    },
+    #[error("something changed while you were deciding: {0}")]
+    Stale(String),
+    #[error("there is nothing to roll back")]
+    NoHistory,
+    #[error("change {0} is not in the history")]
+    NoSuchChange(u64),
+    #[error("cannot undo change {id}: `{name}` was changed again later")]
+    ChangedSince { id: u64, name: String },
+    #[error("the search catalogue {} failed: {source}", path.display())]
+    Catalog {
+        path: PathBuf,
+        source: rusqlite::Error,
+    },
+    #[error("the search catalogue {} was made by a newer Prowess", .0.display())]
+    CatalogTooNew(PathBuf),
+    #[error("{0} is not in your source list")]
+    NoSuchSource(String),
+    #[error("{0}, and undoing it also failed: {1}")]
+    RollbackFailed(Box<EngineError>, Box<EngineError>),
+    #[cfg(test)]
+    #[error("injected failure")]
+    Injected { crash: bool },
+}
+
+fn describe(problems: &[Problem]) -> String {
+    let lines: Vec<String> = problems.iter().map(ToString::to_string).collect();
+    lines.join("\n")
+}
+
+pub(crate) trait IoContext<T> {
+    fn at(self, action: &'static str, path: &Path) -> Result<T, EngineError>;
+}
+
+impl<T> IoContext<T> for io::Result<T> {
+    fn at(self, action: &'static str, path: &Path) -> Result<T, EngineError> {
+        self.map_err(|source| EngineError::Io {
+            action,
+            path: path.to_path_buf(),
+            source,
+        })
+    }
+}
+
+impl EngineError {
+    /// Stable identifier for `--json`.
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::Source(_) => "source",
+            Self::Spec(_) => "invalid-source",
+            Self::Files { .. } | Self::InvalidSkill { .. } => "invalid-skill",
+            Self::Io { .. } => "io",
+            Self::Lockfile { .. } => "lockfile",
+            Self::Busy(_) => "busy",
+            Self::ProjectIsHome | Self::EscapesProject(_) => "project",
+            Self::NoSkills(_) | Self::NoSuchSkill { .. } | Self::NoSuchSource(_) => "not-found",
+            Self::Ambiguous { .. } | Self::ChoiceNeeded { .. } => "choice-needed",
+            Self::NoAgents => "no-agents",
+            Self::NotInstalled(_) => "not-installed",
+            Self::Problems(_) => "conflict",
+            Self::Blocked(_) => "blocked",
+            Self::ChecksumMismatch { .. } => "checksum",
+            Self::Stale(_) => "stale",
+            Self::NoHistory | Self::NoSuchChange(_) | Self::ChangedSince { .. } => "history",
+            Self::Catalog { .. } | Self::CatalogTooNew(_) => "catalog",
+            Self::RollbackFailed(..) => "rollback-failed",
+            #[cfg(test)]
+            Self::Injected { .. } => "injected",
+        }
+    }
+
+    /// The next step, when there is a useful one.
+    pub fn hint(&self) -> Option<String> {
+        let list = |items: &[String]| {
+            let shown: Vec<_> = items.iter().take(20).map(String::as_str).collect();
+            let more = items.len().saturating_sub(shown.len());
+            let tail = if more > 0 {
+                format!(", and {more} more")
+            } else {
+                String::new()
+            };
+            format!("{}{tail}", shown.join(", "))
+        };
+        Some(match self {
+            Self::ProjectIsHome => "use --global, or run this inside a project".into(),
+            Self::NoSuchSkill { available, .. } => format!("available: {}", list(available)),
+            Self::Ambiguous { paths, .. } => format!("use one of these paths: {}", list(paths)),
+            Self::ChoiceNeeded {
+                source_id,
+                available,
+            } => format!(
+                "add a name, as in {}/{}, or use --all. Available: {}",
+                source_id.strip_prefix("github:").unwrap_or(source_id),
+                available.first().map_or("name", String::as_str),
+                list(available)
+            ),
+            Self::NoAgents => "name one with --agent; `prowess agents` lists them".into(),
+            Self::Problems(problems) if problems.iter().all(|p| p.kind.can_force()) => {
+                "use --force to replace; a backup is kept for `prowess rollback`".into()
+            }
+            Self::Blocked(_) => "read the findings; --allow-critical installs anyway".into(),
+            Self::ChecksumMismatch { .. } => {
+                "the source changed or was tampered with; compare it before trusting it".into()
+            }
+            Self::Stale(_) | Self::Busy(_) => "run the command again".into(),
+            Self::ChangedSince { .. } => "undo the later change first".into(),
+            Self::Catalog { path, .. } => {
+                format!(
+                    "{} only holds search data and is safe to delete",
+                    path.display()
+                )
+            }
+            Self::CatalogTooNew(_) => "update Prowess".into(),
+            Self::RollbackFailed(..) => "run `prowess doctor`".into(),
+            _ => return None,
+        })
+    }
+}

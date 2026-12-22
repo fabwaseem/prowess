@@ -1,0 +1,43 @@
+//! Where skills come from: parsing what the user typed, fetching it, and
+//! finding the skills inside. Decides nothing about installation.
+
+mod git;
+mod snapshot;
+mod spec;
+
+pub use git::{Git, RemoteRefs, Resolved};
+pub use snapshot::{Candidate, Snapshot};
+pub use spec::{Origin, Requested, SourceSpec, SpecError};
+
+use prowess_core::FileSetError;
+use std::path::PathBuf;
+use thiserror::Error;
+
+#[derive(Debug, Error)]
+pub enum SourceError {
+    #[error("`git` was not found; install it from https://git-scm.com and try again")]
+    GitMissing,
+    #[error("git could not {action}: {detail}")]
+    Git { action: String, detail: String },
+    #[error("git took longer than {0} seconds to {1}")]
+    Timeout(u64, String),
+    #[error("unexpected output from git while trying to {0}")]
+    GitOutput(String),
+    #[error("`{reference}` does not exist in {url}")]
+    NoSuchRef { url: String, reference: String },
+    #[error("no version tag in {url} matches `{range}`")]
+    NoMatchingVersion { url: String, range: String },
+    #[error("{0} has no commits")]
+    Empty(String),
+    #[error("{} is not a folder", .0.display())]
+    NotAFolder(PathBuf),
+    #[error("there is no skill at `{0}`")]
+    NoSkillAt(String),
+    #[error(transparent)]
+    Files(#[from] FileSetError),
+    #[error("could not access {}: {source}", path.display())]
+    Io {
+        path: PathBuf,
+        source: std::io::Error,
+    },
+}

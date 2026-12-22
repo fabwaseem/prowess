@@ -1,0 +1,350 @@
+//! Commands that change skills. All follow the same path: plan, show, ask,
+//! apply.
+
+use super::App;
+use crate::args::{ChangeArgs, InstallArgs};
+use crate::failure::{Failure, Outcome, exit};
+use crate::ui::{BOLD, CYAN, DIM, GREEN, RED, YELLOW, clean, count, paint, path, severity};
+use prowess_agents::{Agent, find};
+use prowess_audit::{Finding, Severity};
+use prowess_core::IssueLevel;
+use prowess_engine::{
+    Action, EngineError, Fetched, Plan, PlanItem, ScopeContext, Selection, UpdateState,
+};
+use prowess_source::SourceSpec;
+use serde_json::json;
+
+impl App<'_> {
+    pub fn install(&self, args: InstallArgs) -> Result<Outcome, Failure> {
+        let context = self.scope(args.change.scope.global)?;
+        let Some(source) = &args.source else {
+            if args.frozen && !context.lock_path.exists() {
+                return Err(Failure::new(
+                    "lockfile",
+                    "there is no prowess.lock to install from",
+                ));
+            }
+            self.ui.progress("Fetching the skills in the lockfile…");
+            let plan = self.engine.plan_restore(&context, args.change.force)?;
+            let approved = args.change.yes || args.frozen;
+            return self.carry_out(&context, plan, &args.change, approved, args.allow_critical);
+        };
+
+        let spec = SourceSpec::parse(source)?;
+        let mut names = args.skills;
+        names.extend(spec.skill.clone());
+        let agents = self.choose_agents(&args.agent)?;
+        self.ui.progress(format!("Fetching {}…", clean(source)));
+        let fetched = self.engine.fetch(&spec, &self.cwd)?;
+        let selection = match (args.all, names.is_empty()) {
+            (true, false) => return Err(Failure::usage("--all does not go with a skill name")),
+            (true, true) => Selection::All,
+            (false, false) => Selection::Named(names),
+            (false, true) => Selection::Only,
+        };
+        let chosen = match fetched.select(&selection) {
+            Err(EngineError::ChoiceNeeded { .. }) if self.ui.interactive() => {
+                fetched.select(&self.ask_which(&fetched)?)?
+            }
+            other => other?,
+        };
+        if args.all {
+            let left_out = fetched
+                .offered()
+                .iter()
+                .filter(|c| c.parsed.is_err())
+                .count();
+            if left_out > 0 {
+                let what = count(left_out, "broken skill");
+                self.ui
+                    .warn(format!("left out {what}; `prowess inspect` shows why"));
+            }
+        }
+        let plan =
+            self.engine
+                .plan_install(&context, &fetched, &chosen, &agents, args.change.force)?;
+        self.carry_out(
+            &context,
+            plan,
+            &args.change,
+            args.change.yes,
+            args.allow_critical,
+        )
+    }
+
+    fn choose_agents(&self, wanted: &[String]) -> Result<Vec<&'static Agent>, Failure> {
+        if wanted.is_empty() {
+            return Ok(self.engine.detected_agents());
+        }
+        wanted
+            .iter()
+            .map(|id| {
+                find(id).ok_or_else(|| {
+                    Failure::usage(format!("`{id}` is not a supported agent"))
+                        .hint("`prowess agents` lists them")
+                })
+            })
+            .collect()
+    }
+
+    fn ask_which(&self, fetched: &Fetched) -> Result<Selection, Failure> {
+        let names: Vec<&str> = fetched.offered().iter().filter_map(|c| c.name()).collect();
+        for (index, name) in names.iter().enumerate() {
+            self.ui.data(format!("{:>4}  {}", index + 1, clean(name)));
+        }
+        let answer = self.ui.ask("Which ones? Numbers or names, or `all`:")?;
+        if answer.eq_ignore_ascii_case("all") {
+            return Ok(Selection::All);
+        }
+        let words = answer.split([',', ' ']).filter(|word| !word.is_empty());
+        let chosen: Vec<String> = words
+            .map(|word| match word.parse::<usize>() {
+                Ok(number) => names
+                    .get(number.wrapping_sub(1))
+                    .map(ToString::to_string)
+                    .ok_or_else(|| Failure::usage(format!("there is no number {number}"))),
+                Err(_) => Ok(word.to_string()),
+            })
+            .collect::<Result<_, _>>()?;
+        if chosen.is_empty() {
+            return Err(Failure::new("declined", "nothing was chosen").exit(exit::APPROVAL));
+        }
+        Ok(Selection::Named(chosen))
+    }
+
+    pub fn remove(&self, names: &[String], args: &ChangeArgs) -> Result<Outcome, Failure> {
+        let context = self.scope(args.scope.global)?;
+        let plan = self.engine.plan_remove(&context, names, args.force)?;
+        self.carry_out(&context, plan, args, args.yes, false)
+    }
+
+    pub fn rollback(&self, id: Option<u64>, args: &ChangeArgs) -> Result<Outcome, Failure> {
+        let context = self.scope(args.scope.global)?;
+        let plan = self.engine.plan_rollback(&context, id, args.force)?;
+        self.carry_out(&context, plan, args, args.yes, false)
+    }
+
+    pub fn update(
+        &self,
+        names: &[String],
+        args: &ChangeArgs,
+        allow_critical: bool,
+    ) -> Result<Outcome, Failure> {
+        let context = self.scope(args.scope.global)?;
+        self.ui.progress("Checking sources…");
+        let checks = self.engine.check_updates(&context, names)?;
+        let mut failed = false;
+        for check in &checks {
+            match &check.state {
+                UpdateState::Failed { error } => {
+                    failed = true;
+                    self.ui.warn(format!(
+                        "could not check `{}`: {}",
+                        check.name,
+                        clean(error)
+                    ));
+                }
+                UpdateState::Pinned { newer: Some(newer) } => self.ui.say(format!(
+                    "`{}` stays at its fixed version; {newer} exists. Install {}@{newer} to move.",
+                    check.name,
+                    clean(&check.source)
+                )),
+                _ => {}
+            }
+        }
+        let plan = self.engine.plan_update(&context, &checks, args.force)?;
+        for problem in &plan.skipped {
+            self.ui
+                .warn(format!("skipped: {}", clean(&problem.to_string())));
+        }
+        if plan.skipped.iter().any(|problem| problem.kind.can_force()) {
+            self.ui.warn("--force updates these too, keeping a backup");
+        }
+        let skipped = !plan.skipped.is_empty();
+        let mut outcome = self.carry_out(&context, plan, args, args.yes, allow_critical)?;
+        outcome.data["checks"] = json!(checks);
+        if failed {
+            outcome.exit = exit::FAILED;
+        } else if skipped {
+            outcome.exit = exit::DRIFT;
+        }
+        Ok(outcome)
+    }
+
+    fn carry_out(
+        &self,
+        context: &ScopeContext,
+        plan: Plan,
+        args: &ChangeArgs,
+        approved: bool,
+        allow_critical: bool,
+    ) -> Result<Outcome, Failure> {
+        if plan.is_empty() {
+            self.ui.say("Nothing to do.");
+            return Outcome::ok(json!({ "plan": plan, "change": null, "applied": false }));
+        }
+        self.show(context, &plan);
+        let critical = plan.critical();
+        if args.dry_run {
+            self.ui.say("Dry run: nothing was changed.");
+            let exit = if critical.is_empty() || allow_critical {
+                0
+            } else {
+                exit::BLOCKED
+            };
+            return Outcome::with(
+                json!({ "plan": plan, "change": null, "applied": false }),
+                exit,
+            );
+        }
+        if !allow_critical && !critical.is_empty() {
+            return Err(EngineError::Blocked(critical).into());
+        }
+        self.ui.confirm("Go ahead?", approved)?;
+        let data = json!({ "plan": plan, "applied": true });
+        let id = plan.apply(context, allow_critical)?;
+        self.ui.say(format!(
+            "{} {}",
+            paint(GREEN, "Done."),
+            paint(
+                DIM,
+                format!("Undo with `prowess rollback{}`.", global_flag(context))
+            )
+        ));
+        let mut outcome = Outcome::ok(data)?;
+        outcome.data["change"] = json!(id);
+        Ok(outcome)
+    }
+
+    fn show(&self, context: &ScopeContext, plan: &Plan) {
+        for item in &plan.items {
+            if item.action == Action::Unchanged && !self.ui.verbose {
+                continue;
+            }
+            self.show_item(item);
+        }
+        self.ui
+            .say(paint(DIM, format!("in {}", path(&context.base))));
+    }
+
+    fn show_item(&self, item: &PlanItem) {
+        let (style, verb) = match item.action {
+            Action::Install => (GREEN, "install"),
+            Action::Update => (CYAN, "update"),
+            Action::Repair => (CYAN, "complete"),
+            Action::Unchanged => (DIM, "keep"),
+            Action::Remove => (RED, "remove"),
+            Action::Restore if item.after.is_none() => (RED, "remove"),
+            Action::Restore => (YELLOW, "restore"),
+        };
+        let mut line = format!("{} {}", paint(style, verb), paint(BOLD, &item.name));
+        let version = |entry: &Option<prowess_engine::LockEntry>| {
+            let entry = entry.as_ref()?;
+            let revision = entry.revision.as_deref().map(|r| r[..7].to_string());
+            entry.version.as_deref().map(clean).or(revision)
+        };
+        match (version(&item.before), version(&item.after)) {
+            (Some(old), Some(new)) if old != new => line += &format!(" {old} → {new}"),
+            (_, Some(new)) => line += &format!(" {new}"),
+            _ => {}
+        }
+        if let Some(entry) = item.after.as_ref().or(item.before.as_ref()) {
+            line += &paint(DIM, format!(" from {}", clean(&entry.source))).to_string();
+        }
+        self.ui.say(line);
+
+        if let (Action::Install | Action::Repair, Some(entry)) = (item.action, &item.after) {
+            self.ui.say(format!("    for {}", entry.agents.join(", ")));
+        }
+        for target in &item.targets {
+            let note = if target.writes {
+                ""
+            } else {
+                " (already there)"
+            };
+            self.ui
+                .say(format!("    {}/{}{note}", target.dir, item.name));
+        }
+        if item.action == Action::Update {
+            self.show_files(item);
+        }
+        for issue in item
+            .issues
+            .iter()
+            .filter(|i| self.ui.verbose || i.level == IssueLevel::Error)
+        {
+            self.ui.say(format!(
+                "    {} {}",
+                paint(YELLOW, "note:"),
+                clean(&issue.message)
+            ));
+        }
+        self.show_findings(item);
+    }
+
+    fn show_files(&self, item: &PlanItem) {
+        let files = &item.files;
+        let groups = [
+            (GREEN, '+', &files.added),
+            (YELLOW, '~', &files.changed),
+            (RED, '-', &files.removed),
+        ];
+        for (style, mark, paths) in groups {
+            let shown = if self.ui.verbose { paths.len() } else { 10 };
+            for file in paths.iter().take(shown) {
+                self.ui.say(format!(
+                    "    {}",
+                    paint(style, format!("{mark} {}", clean(file)))
+                ));
+            }
+            if paths.len() > shown {
+                self.ui
+                    .say(format!("    {mark} and {} more", paths.len() - shown));
+            }
+        }
+    }
+
+    fn show_findings(&self, item: &PlanItem) {
+        // In an update, what was accepted before is not news.
+        let news = match item.action {
+            Action::Update => &item.findings[..item.new_findings],
+            Action::Unchanged => &[],
+            _ => &item.findings[..],
+        };
+        let wanted = |f: &&Finding| self.ui.verbose || f.severity >= Severity::Medium;
+        for finding in news
+            .iter()
+            .filter(wanted)
+            .take(if self.ui.verbose { usize::MAX } else { 5 })
+        {
+            self.ui.say(format!("    {}", finding_line(finding)));
+        }
+        let hidden = news.len() - news.iter().filter(wanted).count().min(5);
+        if hidden > 0 && !self.ui.verbose {
+            self.ui.say(paint(
+                DIM,
+                format!("    {} more; --verbose shows all", count(hidden, "finding")),
+            ));
+        }
+    }
+}
+
+pub fn finding_line(finding: &Finding) -> String {
+    let line = finding
+        .line
+        .map(|line| format!(":{line}"))
+        .unwrap_or_default();
+    format!(
+        "{} {} {}",
+        severity(finding.severity),
+        finding.title,
+        paint(DIM, format!("{}{line}", clean(&finding.file)))
+    )
+}
+
+pub fn global_flag(context: &ScopeContext) -> &'static str {
+    match context.scope {
+        prowess_agents::Scope::User => " --global",
+        prowess_agents::Scope::Project => "",
+    }
+}

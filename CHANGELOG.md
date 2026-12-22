@@ -1,0 +1,13 @@
+# Changelog
+
+Format: [Keep a Changelog](https://keepachangelog.com). Versioning: [SemVer](https://semver.org).
+
+## [Unreleased]
+
+### Added
+- Command line with `install`, `remove`, `update`, `outdated`, `list`, `info`, `inspect`, `status`, `audit`, `validate`, `rollback`, `history`, `doctor`, `agents`, `search`, `source`, `clean` and `completions`.
+- Lockfile with commit and checksum, for projects and for the user account.
+- Changes that either happen completely or not at all, with crash recovery and rollback.
+- Security audit of instructions and code.
+- Nine agents; Claude Code 2.1.337 and OpenCode 2.3.2 checked against the real program on Windows 11.
+- Research, architecture and roadmap.

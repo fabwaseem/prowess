@@ -1,0 +1,434 @@
+//! Runs the real binary with a temporary home folder: exit codes, JSON,
+//! prompts and complete workflows against a local git repository.
+
+#![allow(clippy::unwrap_used, reason = "a panic is how a test fails")]
+
+use serde_json::Value;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output, Stdio};
+
+struct World {
+    dir: tempfile::TempDir,
+}
+
+struct Run {
+    code: i32,
+    out: String,
+    err: String,
+}
+
+const HEAD: &str = "description: Does a thing. Use when a thing is needed.\n---\n";
+
+impl World {
+    /// A repository with skills `a` and `b`, tagged v1.0.0.
+    fn new() -> Self {
+        let world = Self {
+            dir: tempfile::tempdir().unwrap(),
+        };
+        for dir in ["home/.claude", "project/.git", "repo"] {
+            fs::create_dir_all(world.path(dir)).unwrap();
+        }
+        world.git(&["init", "-q", "-b", "main"]);
+        world.skill("a", "one");
+        world.skill("b", "one");
+        world.commit("v1.0.0");
+        world
+    }
+
+    fn path(&self, rel: &str) -> PathBuf {
+        self.dir.path().join(rel)
+    }
+
+    fn write(&self, rel: &str, text: &str) {
+        let path = self.path(rel);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    }
+
+    fn skill(&self, name: &str, body: &str) {
+        self.write(
+            &format!("repo/skills/{name}/SKILL.md"),
+            &format!("---\nname: {name}\n{HEAD}{body}\n"),
+        );
+    }
+
+    fn git(&self, args: &[&str]) {
+        let out = Command::new("git")
+            .current_dir(self.path("repo"))
+            .args(["-c", "user.name=t", "-c", "user.email=t@t.invalid"])
+            .args([
+                "-c",
+                "commit.gpgsign=false",
+                "-c",
+                "tag.gpgsign=false",
+                "-c",
+                "core.autocrlf=false",
+            ])
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
+
+    fn commit(&self, tag: &str) {
+        self.git(&["add", "-A"]);
+        self.git(&["commit", "-qm", "c"]);
+        self.git(&["tag", tag]);
+    }
+
+    fn url(&self) -> String {
+        let path = self.path("repo").to_string_lossy().replace('\\', "/");
+        format!("file:///{}", path.trim_start_matches('/'))
+    }
+
+    fn command(&self, dir: &str, args: &[&str]) -> Command {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_prowess"));
+        command
+            .current_dir(self.path(dir))
+            .args(args)
+            .env("HOME", self.path("home"))
+            .env("USERPROFILE", self.path("home"))
+            .env("PROWESS_HOME", self.path("state"))
+            .env_remove("CLAUDE_CONFIG_DIR")
+            .stdin(Stdio::null());
+        command
+    }
+
+    fn run(&self, args: &[&str]) -> Run {
+        self.command("project", args).output().unwrap().into()
+    }
+
+    /// Runs with `--json` and returns `data`, or `error`.
+    fn json(&self, args: &[&str], code: i32) -> Value {
+        let run = self.run(&[args, &["--json"]].concat());
+        assert_eq!(run.code, code, "{args:?}\n{}{}", run.out, run.err);
+        let document: Value = serde_json::from_str(&run.out).unwrap();
+        assert_eq!(document["schema"], 1);
+        let part = if document["ok"] == true {
+            "data"
+        } else {
+            "error"
+        };
+        document[part].clone()
+    }
+
+    fn install(&self, extra: &[&str]) -> Run {
+        let url = self.url();
+        self.run(
+            &[
+                &["install", url.as_str(), "--yes", "--agent", "claude"],
+                extra,
+            ]
+            .concat(),
+        )
+    }
+}
+
+impl From<Output> for Run {
+    fn from(output: Output) -> Self {
+        Self {
+            code: output.status.code().unwrap(),
+            out: String::from_utf8(output.stdout).unwrap(),
+            err: String::from_utf8(output.stderr).unwrap(),
+        }
+    }
+}
+
+fn read(path: &Path) -> String {
+    fs::read_to_string(path).unwrap()
+}
+
+#[test]
+fn whole_life_of_a_skill() {
+    let world = World::new();
+    let installed = world.path("project/.claude/skills/a/SKILL.md");
+    let run = world.install(&["a"]);
+    assert_eq!(run.code, 0, "{}{}", run.out, run.err);
+    assert!(read(&installed).ends_with("one\n"));
+    assert!(!world.path("project/.claude/skills/b").exists());
+    assert_eq!(world.run(&["status"]).code, 0);
+    assert_eq!(world.run(&["outdated"]).code, 0);
+
+    world.skill("a", "two");
+    world.commit("v1.1.0");
+    let checks = world.json(&["outdated"], 5);
+    assert_eq!(checks["skills"][0]["state"], "available");
+    let data = world.json(&["update", "--yes"], 0);
+    assert_eq!(data["change"], 2);
+    assert!(read(&installed).ends_with("two\n"));
+
+    assert_eq!(world.run(&["rollback", "--yes"]).code, 0);
+    assert!(read(&installed).ends_with("one\n"));
+    assert_eq!(world.run(&["remove", "a", "--yes"]).code, 0);
+    assert!(!installed.exists());
+    let history = world.json(&["history"], 0);
+    assert_eq!(history["changes"].as_array().unwrap().len(), 4);
+}
+
+#[test]
+fn lockfile_restores_on_another_computer() {
+    let world = World::new();
+    assert_eq!(world.install(&["--all"]).code, 0);
+    let lock = read(&world.path("project/prowess.lock"));
+    world.skill("a", "newer");
+    world.commit("v2.0.0");
+
+    fs::remove_dir_all(world.path("project/.claude")).unwrap();
+    fs::remove_dir_all(world.path("state")).unwrap();
+    assert_eq!(world.run(&["status"]).code, 5);
+    assert_eq!(world.run(&["install"]).code, 3, "asks first");
+    assert_eq!(world.run(&["install", "--frozen"]).code, 0);
+    assert!(read(&world.path("project/.claude/skills/a/SKILL.md")).ends_with("one\n"));
+    assert_eq!(read(&world.path("project/prowess.lock")), lock);
+
+    let at = lock.find("sha256:").unwrap() + 7;
+    let mut bad = lock.clone();
+    bad.replace_range(
+        at..at + 4,
+        if &lock[at..at + 4] == "0000" {
+            "1111"
+        } else {
+            "0000"
+        },
+    );
+    fs::write(world.path("project/prowess.lock"), bad).unwrap();
+    assert_eq!(world.json(&["install", "--frozen"], 5)["code"], "checksum");
+}
+
+#[test]
+fn approval_is_required_and_dry_run_changes_nothing() {
+    let world = World::new();
+    let url = world.url();
+    let run = world.run(&["install", &url, "a", "--agent", "claude"]);
+    assert_eq!(run.code, 3);
+    assert!(run.err.contains("--yes"), "{}", run.err);
+    assert_eq!(
+        world.json(&["install", &url, "a", "--agent", "claude", "--dry-run"], 0)["applied"],
+        false
+    );
+    assert!(!world.path("project/.claude").exists());
+    assert!(!world.path("project/prowess.lock").exists());
+}
+
+#[test]
+fn failures_have_their_own_exit_codes() {
+    let world = World::new();
+    let url = world.url();
+    assert_eq!(
+        world.json(&["install", &url, "--yes"], 2)["code"],
+        "choice-needed"
+    );
+    assert_eq!(
+        world.json(&["install", &url, "nope", "--yes"], 1)["code"],
+        "not-found"
+    );
+    assert_eq!(
+        world.json(&["install", "not a source", "--yes"], 2)["code"],
+        "invalid-source"
+    );
+    assert_eq!(
+        world.json(&["install", &url, "a", "--agent", "nope", "--yes"], 2)["code"],
+        "usage"
+    );
+    assert_eq!(world.json(&["install", "--frozen"], 1)["code"], "lockfile");
+    assert_eq!(
+        world.json(&["remove", "a", "--yes"], 1)["code"],
+        "not-installed"
+    );
+    assert_eq!(world.json(&["frobnicate"], 2)["code"], "usage");
+    let missing = world.url() + "-missing";
+    assert_eq!(
+        world.json(&["install", &missing, "--yes"], 1)["code"],
+        "source"
+    );
+    fs::write(world.path("project/prowess.lock"), "version = 9").unwrap();
+    assert_eq!(world.json(&["list"], 1)["code"], "lockfile");
+}
+
+#[test]
+fn unreachable_source_is_a_failure_not_up_to_date() {
+    let world = World::new();
+    world.install(&["a"]);
+    fs::rename(world.path("repo"), world.path("gone")).unwrap();
+    assert_eq!(world.json(&["outdated"], 1)["skills"][0]["state"], "failed");
+    assert_eq!(world.run(&["update", "--yes"]).code, 1);
+}
+
+#[test]
+fn edits_are_kept_unless_forced() {
+    let world = World::new();
+    world.install(&["a"]);
+    let installed = world.path("project/.claude/skills/a/SKILL.md");
+    fs::write(&installed, format!("---\nname: a\n{HEAD}mine")).unwrap();
+    assert_eq!(world.json(&["status"], 5)["targets"][0]["state"], "edited");
+    world.skill("a", "two");
+    world.commit("v1.1.0");
+    let run = world.run(&["update", "--yes"]);
+    assert_eq!(run.code, 5, "{}{}", run.out, run.err);
+    assert!(read(&installed).ends_with("mine"));
+    assert_eq!(world.json(&["remove", "a", "--yes"], 1)["code"], "conflict");
+    assert_eq!(world.run(&["update", "--yes", "--force"]).code, 0);
+    assert!(read(&installed).ends_with("two\n"));
+    world.run(&["rollback", "--yes"]);
+    assert!(read(&installed).ends_with("mine"));
+}
+
+#[test]
+fn tags_stay_put_and_moved_tags_are_noticed() {
+    let world = World::new();
+    let pinned = world.url() + "#v1.0.0";
+    assert_eq!(
+        world
+            .run(&["install", &pinned, "a", "--yes", "--agent", "claude"])
+            .code,
+        0
+    );
+    world.skill("a", "two");
+    world.commit("v1.1.0");
+    let check = world.json(&["outdated"], 0);
+    assert_eq!(
+        (&check["skills"][0]["state"], &check["skills"][0]["newer"]),
+        (&"pinned".into(), &"1.1.0".into())
+    );
+    world.git(&["tag", "-f", "v1.0.0"]);
+    assert_eq!(
+        world.json(&["outdated"], 5)["skills"][0]["state"],
+        "tag-moved"
+    );
+    assert_eq!(world.run(&["update", "--yes"]).code, 5);
+    assert!(read(&world.path("project/.claude/skills/a/SKILL.md")).ends_with("one\n"));
+}
+
+#[test]
+fn dangerous_skills_are_blocked() {
+    let world = World::new();
+    world.write("repo/skills/a/run.py", "exec(base64.b64decode(p))");
+    world.commit("v3.0.0");
+    let run = world.install(&["a"]);
+    assert_eq!(run.code, 4, "{}{}", run.out, run.err);
+    assert!(!world.path("project/.claude").exists());
+    let url = world.url();
+    assert_eq!(world.run(&["audit", &url]).code, 4);
+    assert_eq!(world.install(&["a", "--allow-critical"]).code, 0);
+    assert_eq!(world.json(&["audit"], 4)["skills"][0]["name"], "a");
+}
+
+#[test]
+fn one_unreadable_skill_does_not_stop_the_audit() {
+    let world = World::new();
+    world.install(&["--all"]);
+    let too_big = vec![b'x'; 21_000_000];
+    fs::write(world.path("project/.claude/skills/a/big.txt"), too_big).unwrap();
+    let data = world.json(&["audit"], 1);
+    assert_eq!(data["skills"][0]["name"], "b");
+    assert_eq!(data["unread"][0]["name"], "a");
+}
+
+#[test]
+fn look_up_commands() {
+    let world = World::new();
+    world.install(&["a"]);
+    world.write(
+        "project/.claude/skills/own/SKILL.md",
+        &format!("---\nname: own\n{HEAD}"),
+    );
+    let list = world.json(&["list"], 0);
+    assert_eq!(list["scopes"][0]["installed"][0]["name"], "a");
+    assert_eq!(list["scopes"][0]["unmanaged"][0]["name"], "own");
+    assert_eq!(world.json(&["info", "a"], 0)["managed"]["path"], "skills/a");
+    assert_eq!(world.json(&["info", "own"], 0)["managed"], Value::Null);
+    let url = world.url();
+    assert_eq!(
+        world.json(&["inspect", &url], 0)["skills"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+    assert_eq!(
+        world.json(&["agents"], 0)["agents"]
+            .as_array()
+            .unwrap()
+            .len(),
+        9
+    );
+    assert_eq!(world.run(&["doctor"]).code, 0);
+    assert_eq!(world.run(&["validate", ".claude/skills/a"]).code, 0);
+    world.write("project/Bad/SKILL.md", "no frontmatter");
+    assert_eq!(world.run(&["validate", "Bad"]).code, 1);
+    for shell in ["bash", "zsh", "fish", "powershell"] {
+        assert!(
+            world.run(&["completions", shell]).out.contains("prowess"),
+            "{shell}"
+        );
+    }
+}
+
+#[test]
+fn search_works_after_adding_a_source() {
+    let world = World::new();
+    let url = world.url();
+    assert_eq!(world.json(&["source", "add", &url], 0)["skills"], 2);
+    assert_eq!(
+        world.json(&["search", "thing"], 0)["results"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+    world.skill("weather", "x");
+    world.commit("v1.2.0");
+    assert_eq!(world.run(&["source", "refresh"]).code, 0);
+    let hits = world.json(&["search", "weather"], 0);
+    assert_eq!(hits["results"][0]["path"], "skills/weather");
+    assert_eq!(world.run(&["source", "remove", &url]).code, 0);
+    assert_eq!(
+        world.json(&["source", "remove", &url], 1)["code"],
+        "not-found"
+    );
+    assert_eq!(world.run(&["source", "add", "./x"]).code, 2);
+    assert_eq!(world.run(&["clean", "--yes", "--backups"]).code, 0);
+    assert!(!world.path("state/cache").exists());
+}
+
+#[test]
+fn home_is_not_a_project_and_global_goes_to_the_user() {
+    let world = World::new();
+    let url = world.url();
+    let args = ["install", url.as_str(), "a", "--yes", "--agent", "claude"];
+    let run: Run = world.command("home", &args).output().unwrap().into();
+    assert_eq!(run.code, 1);
+    assert!(run.err.contains("--global"), "{}", run.err);
+    let run: Run = world
+        .command("home", &[&args[..], &["--global"]].concat())
+        .output()
+        .unwrap()
+        .into();
+    assert_eq!(run.code, 0, "{}", run.err);
+    assert!(world.path("home/.claude/skills/a/SKILL.md").exists());
+    assert!(world.path("state/prowess.lock").exists());
+    let run: Run = world.command("home", &["list"]).output().unwrap().into();
+    assert_eq!(run.code, 0);
+}
+
+#[test]
+fn hostile_text_is_escaped_and_output_is_plain_when_piped() {
+    let world = World::new();
+    let hostile = "---\nname: a\ndescription: \"x\\u001b[2Jy\\u202ez\"\n---\n";
+    world.write("repo/skills/a/SKILL.md", hostile);
+    world.commit("v9.0.0");
+    let url = world.url();
+    let run = world.run(&["inspect", &url]);
+    assert_eq!(run.code, 0, "{}", run.err);
+    assert!(
+        !run.out.contains('\u{1b}') && !run.out.contains('\u{202e}'),
+        "{:?}",
+        run.out
+    );
+    assert!(run.out.contains("\\u{1b}[2J"), "{:?}", run.out);
+}

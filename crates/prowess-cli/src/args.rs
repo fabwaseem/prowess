@@ -1,0 +1,255 @@
+use clap::builder::styling::{AnsiColor, Styles};
+use clap::{Args, Parser, Subcommand, ValueEnum};
+use clap_complete::Shell;
+use prowess_audit::Severity;
+use std::path::PathBuf;
+
+const STYLES: Styles = Styles::styled()
+    .header(AnsiColor::Green.on_default().bold())
+    .usage(AnsiColor::Green.on_default().bold())
+    .literal(AnsiColor::Cyan.on_default().bold())
+    .placeholder(AnsiColor::Cyan.on_default());
+
+/// Install, update and check skills for AI coding agents.
+#[derive(Debug, Parser)]
+#[command(name = "prowess", version, styles = STYLES, arg_required_else_help = true)]
+#[command(
+    after_help = "Exit codes: 0 ok, 1 failed, 2 wrong usage, 3 approval needed, \
+4 security finding, 5 something differs or is out of date"
+)]
+pub struct Cli {
+    #[command(flatten)]
+    pub global: GlobalArgs,
+    #[command(subcommand)]
+    pub command: Command,
+}
+
+#[derive(Debug, Args)]
+pub struct GlobalArgs {
+    /// Print one JSON document instead of text
+    #[arg(long, global = true)]
+    pub json: bool,
+    /// Print only results and errors
+    #[arg(short, long, global = true, conflicts_with = "verbose")]
+    pub quiet: bool,
+    /// Print more detail
+    #[arg(short, long, global = true)]
+    pub verbose: bool,
+}
+
+#[derive(Debug, Args)]
+pub struct ScopeArg {
+    /// Use your user account instead of the current project
+    #[arg(short, long)]
+    pub global: bool,
+}
+
+#[derive(Debug, Args)]
+pub struct ChangeArgs {
+    #[command(flatten)]
+    pub scope: ScopeArg,
+    /// Do not ask for confirmation
+    #[arg(short, long)]
+    pub yes: bool,
+    /// Show what would happen and stop
+    #[arg(long)]
+    pub dry_run: bool,
+    /// Replace edited or unmanaged copies, keeping a backup for rollback
+    #[arg(long)]
+    pub force: bool,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum Command {
+    /// Install skills from a source, or everything in the lockfile
+    #[command(
+        visible_alias = "i",
+        after_help = "Examples:
+  prowess install anthropics/skills/pdf
+  prowess install owner/repo@^1.2 --all --agent claude,codex
+  prowess install ./my-skill --global
+  prowess install                 restore what prowess.lock lists
+  prowess install --frozen        the same in CI, without questions"
+    )]
+    Install(InstallArgs),
+    /// Remove installed skills
+    #[command(visible_alias = "rm")]
+    Remove {
+        #[arg(required = true)]
+        names: Vec<String>,
+        #[command(flatten)]
+        change: ChangeArgs,
+    },
+    /// Update skills to the newest version their source allows
+    Update {
+        /// Only these skills
+        names: Vec<String>,
+        #[command(flatten)]
+        change: ChangeArgs,
+        /// Go ahead despite critical security findings
+        #[arg(long)]
+        allow_critical: bool,
+    },
+    /// Show which skills have updates
+    Outdated {
+        names: Vec<String>,
+        #[command(flatten)]
+        scope: ScopeArg,
+    },
+    /// List installed skills, including those from other tools
+    #[command(visible_alias = "ls")]
+    List {
+        #[command(flatten)]
+        scope: ScopeArg,
+    },
+    /// Show everything known about an installed skill
+    Info {
+        name: String,
+        #[command(flatten)]
+        scope: ScopeArg,
+    },
+    /// Look at a source without installing anything
+    Inspect {
+        /// A repository, a skill in one, or a folder
+        source: String,
+    },
+    /// Check that installed files match the lockfile
+    Status {
+        #[command(flatten)]
+        scope: ScopeArg,
+    },
+    /// Look for dangerous instructions and code in skills
+    Audit {
+        /// An installed skill, a source or a folder; everything installed if omitted
+        target: Option<String>,
+        /// Lowest severity that makes the command fail
+        #[arg(long, default_value = "high", value_name = "SEVERITY")]
+        fail_on: SeverityArg,
+        #[command(flatten)]
+        scope: ScopeArg,
+    },
+    /// Check skill folders against the Agent Skills specification
+    Validate {
+        #[arg(default_value = ".")]
+        paths: Vec<PathBuf>,
+    },
+    /// Undo a change
+    Rollback {
+        /// Number from `history`; the latest change if omitted
+        id: Option<u64>,
+        #[command(flatten)]
+        change: ChangeArgs,
+    },
+    /// List past changes
+    History {
+        #[command(flatten)]
+        scope: ScopeArg,
+    },
+    /// Find problems, including which copy of a skill each agent uses
+    Doctor,
+    /// List supported agents and which are on this computer
+    Agents,
+    /// Search the sources you added
+    Search {
+        #[arg(required = true)]
+        words: Vec<String>,
+        /// Most results to show
+        #[arg(long, default_value_t = 20)]
+        limit: usize,
+    },
+    /// Manage the sources that `search` covers
+    #[command(subcommand)]
+    Source(SourceCommand),
+    /// Delete downloaded repositories, and old backups if asked
+    Clean {
+        /// Also delete backups, so that only the latest change can be undone
+        #[arg(long)]
+        backups: bool,
+        /// Do not ask for confirmation
+        #[arg(short, long)]
+        yes: bool,
+    },
+    /// Print a completion script for your shell
+    Completions { shell: Shell },
+}
+
+#[derive(Debug, Args)]
+pub struct InstallArgs {
+    /// owner/repo, owner/repo/skill, a git URL, or a folder such as ./skill
+    pub source: Option<String>,
+    /// Skills to take from the source
+    #[arg(requires = "source")]
+    pub skills: Vec<String>,
+    /// Take every skill in the source
+    #[arg(long, requires = "source", conflicts_with = "skills")]
+    pub all: bool,
+    /// Agents to install for [default: those found on this computer]
+    #[arg(short, long, value_delimiter = ',', requires = "source")]
+    pub agent: Vec<String>,
+    /// Install exactly what the lockfile lists, without asking; fail if there is none
+    #[arg(long, conflicts_with_all = ["source", "dry_run"])]
+    pub frozen: bool,
+    /// Go ahead despite critical security findings
+    #[arg(long)]
+    pub allow_critical: bool,
+    #[command(flatten)]
+    pub change: ChangeArgs,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum SourceCommand {
+    /// Add a repository to the search catalogue
+    Add { source: String },
+    /// List added repositories
+    List,
+    /// Remove a repository from the catalogue; installed skills stay
+    Remove { source: String },
+    /// Fetch the latest skill lists
+    Refresh,
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+pub enum SeverityArg {
+    Info,
+    Low,
+    Medium,
+    High,
+    Critical,
+}
+
+impl From<SeverityArg> for Severity {
+    fn from(value: SeverityArg) -> Self {
+        match value {
+            SeverityArg::Info => Self::Info,
+            SeverityArg::Low => Self::Low,
+            SeverityArg::Medium => Self::Medium,
+            SeverityArg::High => Self::High,
+            SeverityArg::Critical => Self::Critical,
+        }
+    }
+}
+
+impl Command {
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::Install(_) => "install",
+            Self::Remove { .. } => "remove",
+            Self::Update { .. } => "update",
+            Self::Outdated { .. } => "outdated",
+            Self::List { .. } => "list",
+            Self::Info { .. } => "info",
+            Self::Inspect { .. } => "inspect",
+            Self::Status { .. } => "status",
+            Self::Audit { .. } => "audit",
+            Self::Validate { .. } => "validate",
+            Self::Rollback { .. } => "rollback",
+            Self::History { .. } => "history",
+            Self::Doctor => "doctor",
+            Self::Agents => "agents",
+            Self::Search { .. } => "search",
+            Self::Source(_) => "source",
+            Self::Clean { .. } => "clean",
+            Self::Completions { .. } => "completions",
+        }
+    }
+}

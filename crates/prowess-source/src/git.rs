@@ -1,0 +1,489 @@
+//! A narrow wrapper around the user's `git`.
+//!
+//! It never checks anything out: commits go into a bare cache repository and
+//! file contents are read from the object database.
+
+use crate::SourceError;
+use crate::spec::Requested;
+use prowess_core::Limits;
+use semver::Version;
+use std::collections::BTreeMap;
+use std::fs;
+use std::io::{ErrorKind, Read, Write};
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::thread;
+use std::time::{Duration, Instant};
+
+/// A backstop. Slow but moving downloads are fine; git itself gives up on
+/// stalled ones after 30 seconds, see `http.lowSpeedTime` below.
+const NETWORK_TIMEOUT: Duration = Duration::from_secs(900);
+const LOCAL_TIMEOUT: Duration = Duration::from_secs(60);
+
+#[derive(Debug, Clone)]
+pub struct Git {
+    cache: PathBuf,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct RemoteRefs {
+    url: String,
+    head: Option<String>,
+    head_branch: Option<String>,
+    branches: BTreeMap<String, String>,
+    tags: BTreeMap<String, String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Resolved {
+    pub revision: String,
+    /// Set when the commit was found through a version tag.
+    pub version: Option<Version>,
+    /// The tag or branch that led here.
+    pub reference: Option<String>,
+    /// A branch moves by design. A tag should not.
+    pub is_branch: bool,
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct TreeEntry {
+    pub mode: String,
+    pub oid: String,
+    pub size: u64,
+    pub path: String,
+}
+
+impl Git {
+    pub fn new(cache: PathBuf) -> Self {
+        Self { cache }
+    }
+
+    pub fn version(&self) -> Result<String, SourceError> {
+        let out = self.run(
+            self.command(None).arg("--version"),
+            "report its version",
+            None,
+            LOCAL_TIMEOUT,
+        )?;
+        Ok(String::from_utf8_lossy(&out).trim().to_string())
+    }
+
+    fn command(&self, repo: Option<&Path>) -> Command {
+        let mut command = Command::new("git");
+        // Set when running inside a git hook; they would redirect us.
+        for name in [
+            "GIT_DIR",
+            "GIT_WORK_TREE",
+            "GIT_INDEX_FILE",
+            "GIT_OBJECT_DIRECTORY",
+            "GIT_COMMON_DIR",
+        ] {
+            command.env_remove(name);
+        }
+        command.env("GIT_TERMINAL_PROMPT", "0").env("LC_ALL", "C");
+        if std::env::var_os("GIT_SSH_COMMAND").is_none() {
+            command.env(
+                "GIT_SSH_COMMAND",
+                "ssh -oBatchMode=yes -oConnectTimeout=30 -oServerAliveInterval=15",
+            );
+        }
+        for setting in [
+            "protocol.allow=never",
+            "protocol.https.allow=always",
+            "protocol.ssh.allow=always",
+            "protocol.file.allow=always",
+            "core.hooksPath=/dev/null",
+            "gc.auto=0",
+            "maintenance.auto=false",
+            "fetch.recurseSubmodules=false",
+            "http.lowSpeedLimit=1000",
+            "http.lowSpeedTime=30",
+        ] {
+            command.args(["-c", setting]);
+        }
+        if let Some(repo) = repo {
+            command.arg("--git-dir").arg(repo);
+        }
+        command
+    }
+
+    fn run(
+        &self,
+        command: &mut Command,
+        action: &str,
+        input: Option<Vec<u8>>,
+        timeout: Duration,
+    ) -> Result<Vec<u8>, SourceError> {
+        let git_error = |detail: String| SourceError::Git {
+            action: action.into(),
+            detail,
+        };
+        let mut child = command
+            .stdin(if input.is_some() {
+                Stdio::piped()
+            } else {
+                Stdio::null()
+            })
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .map_err(|error| match error.kind() {
+                ErrorKind::NotFound => SourceError::GitMissing,
+                _ => git_error(error.to_string()),
+            })?;
+
+        // All three pipes move at once, or a full buffer would deadlock.
+        let writer = child.stdin.take().zip(input).map(|(mut pipe, bytes)| {
+            // A broken pipe here means git failed; its exit status says why.
+            thread::spawn(move || drop(pipe.write_all(&bytes)))
+        });
+        let reader = |pipe: Option<Box<dyn Read + Send>>| {
+            thread::spawn(move || {
+                let mut bytes = Vec::new();
+                pipe.map_or(Ok(0), |mut pipe| pipe.read_to_end(&mut bytes))
+                    .map(|_| bytes)
+            })
+        };
+        let stdout = reader(child.stdout.take().map(|p| Box::new(p) as _));
+        let stderr = reader(child.stderr.take().map(|p| Box::new(p) as _));
+
+        let deadline = Instant::now() + timeout;
+        let mut pause = Duration::from_millis(1);
+        let status = loop {
+            match child
+                .try_wait()
+                .map_err(|error| git_error(error.to_string()))?
+            {
+                Some(status) => break status,
+                None if Instant::now() > deadline => {
+                    // Already exiting is fine; the timeout is what we report.
+                    drop(child.kill());
+                    drop(child.wait());
+                    return Err(SourceError::Timeout(timeout.as_secs(), action.into()));
+                }
+                None => {
+                    thread::sleep(pause);
+                    pause = (pause * 2).min(Duration::from_millis(25));
+                }
+            }
+        };
+        if let Some(writer) = writer {
+            writer
+                .join()
+                .map_err(|_| git_error("the input thread failed".into()))?;
+        }
+        let collect = |handle: thread::JoinHandle<std::io::Result<Vec<u8>>>| {
+            handle
+                .join()
+                .map_err(|_| git_error("the output thread failed".into()))?
+                .map_err(|error| git_error(error.to_string()))
+        };
+        let (stdout, stderr) = (collect(stdout)?, collect(stderr)?);
+        if status.success() {
+            return Ok(stdout);
+        }
+        Err(git_error(explain(&String::from_utf8_lossy(&stderr))))
+    }
+
+    pub fn remote_refs(&self, url: &str) -> Result<RemoteRefs, SourceError> {
+        let mut command = self.command(None);
+        command.args([
+            "ls-remote",
+            "--symref",
+            "--",
+            url,
+            "HEAD",
+            "refs/heads/*",
+            "refs/tags/*",
+        ]);
+        let out = self.run(&mut command, &format!("read {url}"), None, NETWORK_TIMEOUT)?;
+        let mut refs = RemoteRefs {
+            url: url.into(),
+            ..RemoteRefs::default()
+        };
+        for line in String::from_utf8_lossy(&out).lines() {
+            let Some((value, name)) = line.split_once('\t') else {
+                continue;
+            };
+            if let Some(target) = value.strip_prefix("ref: ") {
+                if name == "HEAD" {
+                    refs.head_branch = target.strip_prefix("refs/heads/").map(String::from);
+                }
+            } else if name == "HEAD" {
+                refs.head = Some(value.into());
+            } else if let Some(branch) = name.strip_prefix("refs/heads/") {
+                refs.branches.insert(branch.into(), value.into());
+            } else if let Some(tag) = name.strip_prefix("refs/tags/") {
+                // `x^{}` is the commit an annotated tag points to. It follows
+                // `x`, so it overwrites the tag object's own ID.
+                refs.tags
+                    .insert(tag.strip_suffix("^{}").unwrap_or(tag).into(), value.into());
+            }
+        }
+        Ok(refs)
+    }
+
+    fn repo_dir(&self, url: &str) -> PathBuf {
+        let mut files = prowess_core::FileSet::new();
+        // Reuses the one hash function in the workspace for a short, safe name.
+        drop(files.insert("url", url.as_bytes().to_vec(), false, &Limits::default()));
+        self.cache.join(&files.checksum()["sha256:".len()..][..32])
+    }
+
+    /// Makes `revision` available locally and returns the cache repository.
+    pub(crate) fn fetch(&self, url: &str, revision: &str) -> Result<PathBuf, SourceError> {
+        let repo = self.repo_dir(url);
+        let present = |repo: &Path| {
+            let mut command = self.command(Some(repo));
+            command.args(["cat-file", "-e", &format!("{revision}^{{tree}}")]);
+            self.run(&mut command, "look in the cache", None, LOCAL_TIMEOUT)
+                .is_ok()
+        };
+        if repo.join("HEAD").is_file() && present(&repo) {
+            return Ok(repo);
+        }
+        fs::create_dir_all(&repo).map_err(|source| SourceError::Io {
+            path: repo.clone(),
+            source,
+        })?;
+        let mut init = self.command(None);
+        init.args(["init", "--quiet", "--bare", "--template=", "--"])
+            .arg(&repo);
+        self.run(&mut init, "create a cache repository", None, LOCAL_TIMEOUT)?;
+        let mut fetch = self.command(Some(&repo));
+        fetch.args([
+            "fetch",
+            "--quiet",
+            "--depth=1",
+            "--no-tags",
+            "--no-write-fetch-head",
+            "--",
+            url,
+            revision,
+        ]);
+        self.run(
+            &mut fetch,
+            &format!("download {revision} from {url}"),
+            None,
+            NETWORK_TIMEOUT,
+        )?;
+        Ok(repo)
+    }
+
+    pub(crate) fn list_tree(
+        &self,
+        repo: &Path,
+        revision: &str,
+    ) -> Result<Vec<TreeEntry>, SourceError> {
+        let action = "list the files in a commit";
+        let mut command = self.command(Some(repo));
+        command.args(["ls-tree", "-r", "-t", "-z", "-l", "--full-tree", revision]);
+        let out = self.run(&mut command, action, None, LOCAL_TIMEOUT)?;
+        out.split(|b| *b == 0)
+            .filter(|record| !record.is_empty())
+            .map(|record| {
+                let parse = || {
+                    let text = std::str::from_utf8(record).ok()?;
+                    let (meta, path) = text.split_once('\t')?;
+                    let mut meta = meta.split_ascii_whitespace();
+                    let (mode, _, oid, size) =
+                        (meta.next()?, meta.next()?, meta.next()?, meta.next()?);
+                    Some(TreeEntry {
+                        mode: mode.into(),
+                        oid: oid.into(),
+                        size: size.parse().unwrap_or(0), // `-` for folders
+                        path: path.into(),
+                    })
+                };
+                parse().ok_or_else(|| SourceError::GitOutput(action.into()))
+            })
+            .collect()
+    }
+
+    /// Reads blobs in the order given.
+    pub(crate) fn read_blobs(
+        &self,
+        repo: &Path,
+        oids: &[&str],
+    ) -> Result<Vec<Vec<u8>>, SourceError> {
+        if oids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let action = "read files from a commit";
+        let mut command = self.command(Some(repo));
+        command.args(["cat-file", "--batch"]);
+        let input = oids
+            .iter()
+            .flat_map(|oid| [oid.as_bytes(), b"\n"])
+            .flatten()
+            .copied()
+            .collect();
+        let out = self.run(&mut command, action, Some(input), LOCAL_TIMEOUT)?;
+
+        let broken = || SourceError::GitOutput(action.into());
+        let mut rest = out.as_slice();
+        let mut blobs = Vec::with_capacity(oids.len());
+        for oid in oids {
+            let end = rest.iter().position(|b| *b == b'\n').ok_or_else(broken)?;
+            let header = std::str::from_utf8(&rest[..end]).map_err(|_| broken())?;
+            let size: usize = header
+                .strip_prefix(oid)
+                .and_then(|h| h.strip_prefix(" blob "))
+                .and_then(|size| size.parse().ok())
+                .ok_or_else(broken)?;
+            let start = end + 1;
+            blobs.push(rest.get(start..start + size).ok_or_else(broken)?.to_vec());
+            rest = rest.get(start + size + 1..).ok_or_else(broken)?;
+        }
+        Ok(blobs)
+    }
+}
+
+/// Turns git's most common failures into something a person can act on.
+fn explain(stderr: &str) -> String {
+    let lower = stderr.to_ascii_lowercase();
+    let hint =
+        if lower.contains("could not read username") || lower.contains("repository not found") {
+            "the repository does not exist, or it is private and git has no access to it"
+        } else if lower.contains("permission denied (publickey") {
+            "the server refused your SSH key"
+        } else if lower.contains("could not resolve host") {
+            "the server could not be found; check your connection"
+        } else {
+            let line = stderr
+                .lines()
+                .map(str::trim)
+                .find(|line| line.starts_with("fatal:") || line.starts_with("error:"))
+                .or_else(|| stderr.lines().next())
+                .unwrap_or("git gave no reason");
+            return line
+                .trim_start_matches("fatal: ")
+                .trim_start_matches("error: ")
+                .to_string();
+        };
+    hint.to_string()
+}
+
+pub(crate) fn tag_version(tag: &str) -> Option<Version> {
+    Version::parse(tag.strip_prefix('v').unwrap_or(tag)).ok()
+}
+
+impl RemoteRefs {
+    pub fn resolve(&self, requested: &Requested) -> Result<Resolved, SourceError> {
+        let missing = |reference: &str| SourceError::NoSuchRef {
+            url: self.url.clone(),
+            reference: reference.into(),
+        };
+        match requested {
+            Requested::Default => Ok(Resolved {
+                revision: self
+                    .head
+                    .clone()
+                    .ok_or_else(|| SourceError::Empty(self.url.clone()))?,
+                version: None,
+                reference: self.head_branch.clone(),
+                is_branch: true,
+            }),
+            Requested::Commit(revision) => Ok(Resolved {
+                revision: revision.clone(),
+                version: None,
+                reference: None,
+                is_branch: false,
+            }),
+            // A tag wins over a branch with the same name, as in git itself.
+            Requested::Ref(name) => match (self.tags.get(name), self.branches.get(name)) {
+                (Some(revision), _) => Ok(Resolved {
+                    revision: revision.clone(),
+                    version: tag_version(name),
+                    reference: Some(name.clone()),
+                    is_branch: false,
+                }),
+                (None, Some(revision)) => Ok(Resolved {
+                    revision: revision.clone(),
+                    version: None,
+                    reference: Some(name.clone()),
+                    is_branch: true,
+                }),
+                (None, None) => Err(missing(name)),
+            },
+            Requested::Range(range) => self
+                .tags
+                .iter()
+                .filter_map(|(tag, revision)| Some((tag_version(tag)?, tag, revision)))
+                .filter(|(version, ..)| range.matches(version))
+                .max_by(|a, b| a.0.cmp(&b.0).then_with(|| b.1.cmp(a.1)))
+                .map(|(version, tag, revision)| Resolved {
+                    revision: revision.clone(),
+                    version: Some(version),
+                    reference: Some(tag.clone()),
+                    is_branch: false,
+                })
+                .ok_or_else(|| SourceError::NoMatchingVersion {
+                    url: self.url.clone(),
+                    range: range.to_string(),
+                }),
+        }
+    }
+
+    /// The highest stable version tag, for telling users a pin is behind.
+    pub fn latest_version(&self) -> Option<Version> {
+        self.tags
+            .keys()
+            .filter_map(|tag| tag_version(tag))
+            .filter(|v| v.pre.is_empty())
+            .max()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn refs() -> RemoteRefs {
+        let map = |items: &[&str]| {
+            items
+                .iter()
+                .map(|n| (n.to_string(), format!("sha-{n}")))
+                .collect()
+        };
+        RemoteRefs {
+            url: "u".into(),
+            head: Some("sha-main".into()),
+            head_branch: Some("main".into()),
+            branches: map(&["main", "v1.0.0"]),
+            tags: map(&[
+                "v1.0.0",
+                "v1.2.0",
+                "1.10.0",
+                "v2.0.0-rc.1",
+                "v2.0.0",
+                "nightly",
+            ]),
+        }
+    }
+
+    #[test]
+    fn resolves_requests() {
+        for (text, revision, version, is_branch) in [
+            ("^1.0", "sha-1.10.0", Some("1.10.0"), false),
+            ("~1.2", "sha-v1.2.0", Some("1.2.0"), false),
+            (">=1", "sha-v2.0.0", Some("2.0.0"), false),
+            ("v1.0.0", "sha-v1.0.0", Some("1.0.0"), false),
+            ("nightly", "sha-nightly", None, false),
+            ("main", "sha-main", None, true),
+        ] {
+            let resolved = refs().resolve(&Requested::parse(text).unwrap()).unwrap();
+            assert_eq!(resolved.revision, revision, "{text}");
+            assert_eq!(
+                resolved.version.map(|v| v.to_string()).as_deref(),
+                version,
+                "{text}"
+            );
+            assert_eq!(resolved.is_branch, is_branch, "{text}");
+        }
+        assert!(refs().resolve(&Requested::parse("^3").unwrap()).is_err());
+        assert!(refs().resolve(&Requested::parse("gone").unwrap()).is_err());
+        assert!(RemoteRefs::default().resolve(&Requested::Default).is_err());
+        assert_eq!(refs().latest_version().unwrap().to_string(), "2.0.0");
+    }
+}

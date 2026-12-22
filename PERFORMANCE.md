@@ -1,0 +1,51 @@
+# Performance
+
+## Targets
+
+Set before measuring. "Reference machine" is whatever is recorded with the results, not a promise for other hardware.
+
+| Operation | Target |
+|---|---|
+| `prowess --version` | < 100 ms |
+| `list`, 1,000 skills | < 100 ms |
+| `validate`, typical skill | < 50 ms |
+| `search`, cached catalogue of 10,000 skills | < 50 ms |
+| `info` on one installed skill | < 20 ms engine time |
+| Background memory | None: there is no daemon |
+
+`list` reads the lockfile and directory names only. `status` hashes content and is allowed to cost more.
+
+## Results
+
+2026-12-22, version 0.1.0, release build. AMD Ryzen 7 9800X3D, 64 GB, SSD, Windows 11 x64.
+
+### Work alone (`cargo bench -p prowess-engine`)
+
+| Operation | Median | Target | |
+|---|---|---|---|
+| List 1,000 skills | 6.9 ms | | |
+| Status, 1,000 skills with 3,000 files | 151 ms | none | |
+| Audit one skill, rules already loaded | 0.06 ms | | |
+| Checksum one skill | 0.004 ms | | |
+| Search 10,000 skills, few matches | 0.17 ms | < 50 ms | met |
+| Search 10,000 skills, every row matches | 3.5 ms | < 50 ms | met |
+
+### Whole commands (`scripts/bench-cli.sh`)
+
+Median of 21 runs from Git Bash, where starting any program at all takes 50 ms. These figures include that.
+
+| Command | Median | Target | |
+|---|---|---|---|
+| `/usr/bin/true`, for comparison | 50 ms | | |
+| `--version` | 49 ms | < 100 ms | met |
+| `list`, 1,000 skills | 83 ms | < 100 ms | met |
+| `validate`, one skill | 63 ms | < 50 ms | missed as measured; about 13 ms without the start-up cost |
+| `info`, one of 1,000 skills | 113 ms | engine time only | not measured separately |
+| `status`, 1,000 skills | 165 ms | none | |
+| `install`, 1,000 skills at once | 7.2 s | none | One run |
+
+### Network
+
+The first contact with `anthropics/skills` (4 MB) took 45 s here. Plain `git fetch` of the same commit took 77 s, so the connection was the limit. Later commands reuse the download and take 3 to 4 s to ask GitHub for changes. Fetching only the skills that are needed is planned for Phase 2.
+
+Not measured: other hardware, Linux and macOS timings, memory use.

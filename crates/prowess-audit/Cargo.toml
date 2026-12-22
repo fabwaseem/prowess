@@ -1,0 +1,16 @@
+[package]
+name = "prowess-audit"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+publish.workspace = true
+description = "Static audit rules for agent skills"
+
+[lints]
+workspace = true
+
+[dependencies]
+prowess-core.workspace = true
+regex.workspace = true
+serde.workspace = true

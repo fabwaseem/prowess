@@ -1,0 +1,18 @@
+name: Agent support
+description: Add an agent, or correct where one looks for skills
+labels: [agent]
+body:
+  - type: input
+    id: agent
+    attributes:
+      label: Agent and version
+    validations: { required: true }
+  - type: input
+    id: source
+    attributes:
+      label: Vendor page that states the skill folders
+    validations: { required: true }
+  - type: textarea
+    id: checked
+    attributes:
+      label: Did you see the agent list a skill from that folder? How?

@@ -1,0 +1,117 @@
+mod change;
+mod check;
+mod look;
+mod sources;
+
+use crate::args::{Cli, Command};
+use crate::failure::{Failure, Outcome};
+use crate::ui::Ui;
+use clap::CommandFactory;
+use prowess_agents::Environment;
+use prowess_engine::{Engine, EngineError, ScopeContext, find_project_root};
+use std::path::PathBuf;
+
+/// What every command needs.
+pub struct App<'a> {
+    pub ui: &'a Ui,
+    pub engine: Engine,
+    pub cwd: PathBuf,
+}
+
+pub fn run(command: Command, ui: &Ui) -> Result<Outcome, Failure> {
+    if let Command::Completions { shell } = command {
+        clap_complete::generate(
+            shell,
+            &mut Cli::command(),
+            "prowess",
+            &mut std::io::stdout(),
+        );
+        return Outcome::ok(());
+    }
+    let app = App::new(ui)?;
+    match command {
+        Command::Install(args) => app.install(args),
+        Command::Remove { names, change } => app.remove(&names, &change),
+        Command::Update {
+            names,
+            change,
+            allow_critical,
+        } => app.update(&names, &change, allow_critical),
+        Command::Outdated { names, scope } => app.outdated(&names, scope.global),
+        Command::List { scope } => app.list(scope.global),
+        Command::Info { name, scope } => app.info(&name, scope.global),
+        Command::Inspect { source } => app.inspect(&source),
+        Command::Status { scope } => app.status(scope.global),
+        Command::Audit {
+            target,
+            fail_on,
+            scope,
+        } => app.audit(target.as_deref(), fail_on.into(), scope.global),
+        Command::Validate { paths } => app.validate(&paths),
+        Command::Rollback { id, change } => app.rollback(id, &change),
+        Command::History { scope } => app.history(scope.global),
+        Command::Doctor => app.doctor(),
+        Command::Agents => app.agents(),
+        Command::Search { words, limit } => app.search(&words, limit),
+        Command::Source(command) => app.source(command),
+        Command::Clean { backups, yes } => app.clean(backups, yes),
+        Command::Completions { .. } => unreachable!("handled above"),
+    }
+}
+
+impl<'a> App<'a> {
+    fn new(ui: &'a Ui) -> Result<Self, Failure> {
+        let variable = |name| std::env::var_os(name).filter(|value| !value.is_empty());
+        let home = std::env::home_dir()
+            .filter(|home| home.is_absolute())
+            .ok_or_else(|| Failure::new("io", "could not find your home folder"))?;
+        let cwd = std::env::current_dir().map_err(|error| {
+            Failure::new("io", format!("could not find the current folder: {error}"))
+        })?;
+        // A relative value would mean a different place for each folder.
+        let state =
+            variable("PROWESS_HOME").map_or_else(|| home.join(".prowess"), |path| cwd.join(path));
+        let env = Environment {
+            home,
+            claude_config_dir: variable("CLAUDE_CONFIG_DIR").map(PathBuf::from),
+            path: std::env::var_os("PATH")
+                .map(|path| std::env::split_paths(&path).collect())
+                .unwrap_or_default(),
+        };
+        Ok(Self {
+            ui,
+            engine: Engine::new(state, env),
+            cwd,
+        })
+    }
+
+    /// The project or user scope, with any interrupted change repaired.
+    fn scope(&self, global: bool) -> Result<ScopeContext, Failure> {
+        let context = if global {
+            self.engine.user()
+        } else {
+            let root = find_project_root(&self.cwd, &self.engine.environment().home);
+            self.engine.project(&root)?
+        };
+        if self.engine.recover(&context)? {
+            self.ui
+                .warn("the last change had been interrupted and was repaired");
+        }
+        Ok(context)
+    }
+
+    /// The user scope, and the project unless this is the home folder.
+    fn scopes(&self, global: bool) -> Result<Vec<ScopeContext>, Failure> {
+        let mut scopes = Vec::new();
+        if !global {
+            let root = find_project_root(&self.cwd, &self.engine.environment().home);
+            match self.engine.project(&root) {
+                Ok(project) => scopes.push(project),
+                Err(EngineError::ProjectIsHome) => {}
+                Err(error) => return Err(error.into()),
+            }
+        }
+        scopes.push(self.engine.user());
+        Ok(scopes)
+    }
+}

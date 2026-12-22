@@ -1,0 +1,59 @@
+# Security
+
+## Reporting a vulnerability
+
+Use GitHub's private vulnerability reporting on this repository. Please do not open a public issue. This becomes active once the repository is published; no other contact address exists yet.
+
+## What a skill can do
+
+A skill is text that an agent treats as instructions, plus files it may run. Installing one gives its author influence over a program that can already read your files and run commands. **Prowess controls what gets installed. It does not control what your agent does with it.**
+
+## Threat model
+
+| Threat | Defence | Remaining risk |
+|---|---|---|
+| Path traversal, absolute paths, Windows device names, case collisions | Every path validated before writing, on every OS | — |
+| Symlink escape | Links in a skill are followed only to a file inside the same skill; anything else is refused | — |
+| A cloned project whose `.claude/skills` links elsewhere | Project targets must resolve inside the project | A race by a local attacker with write access |
+| Code execution while fetching | No checkout, hooks, filters or submodules; only `https`, `ssh` and `file` | Bugs in `git` itself |
+| Option injection through a ref or URL | Refs and URLs starting with `-` rejected | — |
+| Upstream rewrites a tag or branch | Commit and checksum in the lockfile; moved tags reported | The first install trusts what it sees |
+| Tampering with installed files | `status` compares checksums | Someone who can edit the lockfile too |
+| Oversized content | Caps on file count, file size and total | The download itself has no size limit, only a time limit |
+| Hidden instructions (bidi, tag characters) | Critical finding, blocks install | — |
+| Malicious visible instructions | Findings with evidence | **Novel wording will be missed** |
+| Name confusion | No implicit registry; an install always names its source | A lookalike owner name |
+| Control codes in skill text or server messages | Escaped before printing | — |
+| Secrets in output | URLs with embedded credentials are refused; evidence that looks like a secret is masked | — |
+
+Not defended: a compromised machine, a malicious `git`, or an agent that is itself unsafe.
+
+## Static analysis
+
+`prowess audit` runs locally over every text file in a skill, prose included. It never executes anything and never sends anything.
+
+Each finding has a rule ID, severity, confidence, location, evidence, impact and a recommendation.
+
+| Severity | Meaning | On install |
+|---|---|---|
+| Critical | Almost no benign use | Blocks unless `--allow-critical` |
+| High | Dangerous if unintended | Shown first; `audit` exits 4 |
+| Medium | Worth reading | Shown |
+| Low, Info | Context | Counted |
+
+**Severity** is how bad it would be. **Confidence** is how likely the pattern means what we think. A skill that documents `curl … | sh` for a legitimate installer triggers the same rule as one that abuses it.
+
+### Limits
+
+- A clean report means *no known pattern matched*. It does not mean safe.
+- Rules match text. They do not follow data through a program or understand intent.
+- Published work found static patterns alone had very low precision for truly malicious skills. Treat findings as places to look.
+- Binary files are reported, not analysed.
+
+## Trust decisions that stay yours
+
+Prowess never marks a source as trusted, never awards a badge, and never treats stars or popularity as evidence of safety.
+
+## Later phases
+
+Configurable policy (4), digest-verified registries (5), signatures and provenance (7). If running scripts is ever added, it will need explicit permission each time, and the documentation will state what the isolation does not cover.
