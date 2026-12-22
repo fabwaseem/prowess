@@ -2,7 +2,7 @@
 
 A package manager for AI agent skills. It installs `SKILL.md` folders for Claude Code, Codex, OpenCode, Copilot, Gemini CLI and others, and can always tell you what is installed, where it came from, and which copy your agent will use.
 
-> **Early version, not released.** The command line works and is tested on Windows and Linux.
+> **Early version, not released.** The command line works and is tested on Windows, Linux and macOS.
 
 ```console
 $ prowess install anthropics/skills/internal-comms --agent claude,opencode
