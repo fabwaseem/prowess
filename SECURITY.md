@@ -2,7 +2,7 @@
 
 ## Reporting a vulnerability
 
-Use GitHub's private vulnerability reporting on this repository. Please do not open a public issue. This becomes active once the repository is published; no other contact address exists yet.
+Use GitHub's private vulnerability reporting on this repository. Please do not open a public issue.
 
 ## What a skill can do
 

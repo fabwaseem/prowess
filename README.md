@@ -78,4 +78,4 @@ Claude Code and OpenCode are checked against the real program. Codex, Copilot, G
 
 ## Licence
 
-[PolyForm Shield 1.0.0](LICENSE.md). You may read, use, change and share Prowess, at work too, but not to provide a product that competes with it. The source is public, but this is not an open-source licence.
+[MIT](LICENSE).

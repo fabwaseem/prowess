@@ -4,7 +4,7 @@
 
 Manage every AI agent skill from one place, and always be able to answer three questions: *what is installed, where did it come from, and which copy will my agent actually use?*
 
-Prowess is local-first, and its source is public. It needs no account, no daemon and no telemetry.
+Prowess is local-first and open source. It needs no account, no daemon and no telemetry.
 
 ## Who it is for
 
@@ -63,7 +63,6 @@ Reliability targets for Phase 1:
 |---|---|---|---|
 | APM already covers most needs | High | High | Compete on precedence, safety and audit depth; test that with users before Phase 5 |
 | An ordinary word as a name is hard to find in a search, and trademarks are unchecked | High | Medium | Call it "Prowess skills manager" in titles; check trademarks before release ([D-014](DECISIONS.md)) |
-| The licence is not open source, while the main competitors are | Certain | Medium | Say so plainly; expect fewer contributors ([D-013](DECISIONS.md)) |
 | Agents change directories without notice | High | Medium | Adapters are data, carry an evidence level, and are retested against real agents |
 | Users read a clean audit as "safe" | High | High | The tool never says "safe"; every report states its limits |
 | Lookalike and dependency-confusion attacks | Medium | High | No default registry; names resolve only to an explicit source |
@@ -85,4 +84,4 @@ Public roadmap, decision log, issue templates, and adapter contributions as the 
 
 ## Sustainability
 
-The source of the CLI, engine and adapters stays public under PolyForm Shield. Possible paid services later: hosted private registries, organisation policy and audit history, and support. No feature moves from free to paid.
+The CLI, engine, adapters and registry protocol stay open source. Possible paid services later: hosted private registries, organisation policy and audit history, and support. No feature moves from free to paid.

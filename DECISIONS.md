@@ -16,7 +16,7 @@ Newest last. Changing one means adding an entry that replaces it.
 | D-010 | Default to the default branch, pinned to a commit | Many skill repositories have no useful tags | `update` follows a moving branch |
 | D-011 | No manifest in Phase 1; the lockfile records what was requested | A manifest is only worth it with dependencies | Phase 3 adds one |
 | D-012 | Block installs only on Critical | High false-positive rates teach people to click through | High findings rely on the reader |
-| D-013 | PolyForm Shield 1.0.0, replacing MIT OR Apache-2.0 before anything was published | Nobody may turn the code into a competing product, while users can still inspect it | Not open source: fewer contributors, and some package collections will not accept it |
+| D-013 | MIT | Simple, well known, and open to everyone | Anyone may copy the code, also into a competing or closed product |
 | D-014 | The name is Prowess; the working name was SkillForge | SkillForge is taken on crates.io and by an established GitHub project. Prowess was free on crates.io, npm and PyPI on 2026-12-22 | Trademarks and domains are unchecked, and nothing is reserved yet |
 | D-015 | No telemetry | Trust matters more than usage numbers | We rely on issues for feedback |
 | D-016 | Installs always name a source | Removes dependency confusion as a class | No `install react` shortcut |

@@ -46,7 +46,7 @@ jobs:
           cp target/release/prowess* "dist/$NAME/" 2>/dev/null || true
           rm -f "dist/$NAME"/*.d "dist/$NAME"/*.pdb
           test -f "dist/$NAME/prowess" || test -f "dist/$NAME/prowess.exe"
-          cp README.md LICENSE.md NOTICE THIRD-PARTY.txt "dist/$NAME/"
+          cp README.md LICENSE THIRD-PARTY.txt "dist/$NAME/"
           cd dist
           if [ "$RUNNER_OS" = Windows ]; then 7z a "$NAME.zip" "$NAME"; else tar czf "$NAME.tar.gz" "$NAME"; fi
           rm -r "$NAME"

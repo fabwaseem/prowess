@@ -28,6 +28,4 @@ All four must pass. CI runs the same commands.
 - Commits follow [Conventional Commits](https://www.conventionalcommits.org).
 - Decisions that are hard to reverse get an entry in DECISIONS.md.
 
-## Licence of contributions
-
-Prowess uses [PolyForm Shield](LICENSE.md). You keep the copyright in what you contribute. By contributing you allow the project's owner to use it and to license it to others under PolyForm Shield or any other terms.
+By contributing you agree to license your work under the [MIT licence](LICENSE).
