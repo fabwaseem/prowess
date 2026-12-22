@@ -9,7 +9,6 @@ use crate::args::{Cli, Command};
 use crate::failure::{Failure, Outcome};
 use crate::ui::Ui;
 use clap::CommandFactory;
-use prowess_agents::Environment;
 use prowess_engine::{Engine, EngineError, ScopeContext, find_project_root};
 use std::path::{Path, PathBuf};
 
@@ -96,28 +95,11 @@ pub fn run(command: Command, ui: &Ui) -> Result<Outcome, Failure> {
 
 impl<'a> App<'a> {
     fn new(ui: &'a Ui) -> Result<Self, Failure> {
-        let variable = |name| std::env::var_os(name).filter(|value| !value.is_empty());
-        let home = std::env::home_dir()
-            .filter(|home| home.is_absolute())
-            .ok_or_else(|| Failure::new("io", "could not find your home folder"))?;
         let cwd = std::env::current_dir().map_err(|error| {
             Failure::new("io", format!("could not find the current folder: {error}"))
         })?;
-        // A relative value would mean a different place for each folder.
-        let state =
-            variable("PROWESS_HOME").map_or_else(|| home.join(".prowess"), |path| cwd.join(path));
-        let env = Environment {
-            home,
-            claude_config_dir: variable("CLAUDE_CONFIG_DIR").map(PathBuf::from),
-            path: std::env::var_os("PATH")
-                .map(|path| std::env::split_paths(&path).collect())
-                .unwrap_or_default(),
-        };
-        let engine = Engine::new(state, env);
-        let engine = match variable("PROWESS_POLICY") {
-            Some(path) => engine.with_policy(cwd.join(path)),
-            None => engine,
-        };
+        let engine = Engine::from_environment(&cwd)
+            .ok_or_else(|| Failure::new("io", "could not find your home folder"))?;
         Ok(Self { ui, engine, cwd })
     }
 

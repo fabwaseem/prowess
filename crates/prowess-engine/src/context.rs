@@ -52,6 +52,28 @@ impl Engine {
         }
     }
 
+    /// Set up as the user's environment says. Relative paths in it start at
+    /// `cwd`. `None` if there is no home folder.
+    pub fn from_environment(cwd: &Path) -> Option<Self> {
+        let variable = |name| std::env::var_os(name).filter(|value| !value.is_empty());
+        let home = std::env::home_dir().filter(|home| home.is_absolute())?;
+        // A relative value would mean a different place for each folder.
+        let state =
+            variable("PROWESS_HOME").map_or_else(|| home.join(".prowess"), |path| cwd.join(path));
+        let env = Environment {
+            home,
+            claude_config_dir: variable("CLAUDE_CONFIG_DIR").map(PathBuf::from),
+            path: variable("PATH")
+                .map(|path| std::env::split_paths(&path).collect())
+                .unwrap_or_default(),
+        };
+        let engine = Self::new(state, env);
+        Some(match variable("PROWESS_POLICY") {
+            Some(path) => engine.with_policy(cwd.join(path)),
+            None => engine,
+        })
+    }
+
     /// Uses the organisation's policy at `path`, which then has to exist.
     pub fn with_policy(mut self, path: PathBuf) -> Self {
         self.policy = (path, true);

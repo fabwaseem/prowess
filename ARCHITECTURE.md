@@ -6,7 +6,7 @@
 flowchart TB
   subgraph clients [Clients]
     CLI[prowess-cli]
-    DESK[Desktop app · Phase 6]
+    DESK[Desktop app · early]
     MCP[MCP server · Phase 7]
   end
   ENG[prowess-engine<br/>plans, transactions, lockfile, history, doctor, catalogue]

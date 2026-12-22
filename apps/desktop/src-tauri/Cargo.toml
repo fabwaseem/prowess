@@ -1,0 +1,30 @@
+# A workspace of its own, so that the command line needs neither Tauri nor a
+# web view to build, and its lockfile stays small.
+[workspace]
+
+[package]
+name = "prowess-desktop"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[dependencies]
+prowess-agents = { path = "../../../crates/prowess-agents" }
+prowess-audit = { path = "../../../crates/prowess-audit" }
+prowess-engine = { path = "../../../crates/prowess-engine" }
+prowess-source = { path = "../../../crates/prowess-source" }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+ts-rs = "12.0.1"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dev-dependencies]
+tempfile = "3.27.0"

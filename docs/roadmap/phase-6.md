@@ -2,6 +2,12 @@
 
 **Complexity:** XL · **Depends on:** Phases 1–4, stable engine API
 
+**Done:** Installed, with who can see what; Discover; Health; History with undo; and the plan review in front of every change. It follows the system's light or dark setting. Clicked through on Windows with real skills. See [the app's README](../../apps/desktop/README.md).
+
+**Left:** project files and policies, settings, details of one skill, comparing file contents, cancelling a download, taking over skills from other tools, macOS, a run with 5,000 skills, a screen reader pass, and packages: before shipping any, the licences of the libraries in the app have to be checked as they are for the command line.
+
+This started before the engine has been stable for two releases, which was the plan. The window therefore gets its own types, so a change in the engine stops at `view.rs`.
+
 ## Objective
 
 The same engine for people who prefer a window.

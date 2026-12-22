@@ -1,0 +1,49 @@
+// Generated from src-tauri/src/view.rs. Do not edit.
+
+export type Condition = "fine" | "edited" | "missing" | "disabled" | "unmanaged";
+
+export type SkillRow = { name: string, source: string | null, version: string | null, condition: Condition, 
+/**
+ * Agents that read it, by id.
+ */
+visibleTo: Array<string>, neededBy: Array<string>, };
+
+export type AgentRow = { id: string, name: string, found: boolean, };
+
+export type Overview = { 
+/**
+ * The open project, or nothing for the user's own skills.
+ */
+project: string | null, agents: Array<AgentRow>, skills: Array<SkillRow>, history: Array<Change>, };
+
+export type Change = { id: number, command: string, time: number, };
+
+export type Health = { level: string, message: string, fix: string | null, };
+
+export type Offer = { name: string, description: string, source: string, 
+/**
+ * What to pick within the source.
+ */
+path: string, };
+
+export type Source = { source: string, skills: number, };
+
+export type Request = { "kind": "install", source: string, skills: Array<string>, agents: Array<string>, } | { "kind": "update", names: Array<string>, } | { "kind": "remove", names: Array<string>, } | { "kind": "enable", names: Array<string>, } | { "kind": "disable", names: Array<string>, } | { "kind": "undo" };
+
+export type PlanView = { id: number, items: Array<ItemView>, 
+/**
+ * Skills left alone, and why.
+ */
+skipped: Array<string>, 
+/**
+ * Rules that forbid it. Nothing can be done about these here.
+ */
+refused: Array<string>, 
+/**
+ * Skills with critical findings, which need a second confirmation.
+ */
+critical: Array<string>, };
+
+export type ItemView = { name: string, action: string, source: string | null, from: string | null, to: string | null, agents: Array<string>, folders: Array<string>, neededBy: Array<string>, added: Array<string>, changed: Array<string>, removed: Array<string>, findings: Array<FindingView>, };
+
+export type FindingView = { severity: string, title: string, place: string, evidence: string, advice: string, };
