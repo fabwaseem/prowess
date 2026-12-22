@@ -4,6 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com). Versioning: [SemVer](htt
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-23
+
+The first release.
+
 ### Added
 - Websites as sources, such as `web:vercel.com`.
 - `prowess.toml`, `init` and `install --prune`.

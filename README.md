@@ -2,7 +2,7 @@
 
 A package manager for AI agent skills. It installs `SKILL.md` folders for Claude Code, Codex, OpenCode, Copilot, Gemini CLI and others, and can always tell you what is installed, where it came from, and which copy your agent will use.
 
-> **Early version, not released.** The command line works and is tested on Windows, Linux and macOS.
+> **Early version.** The command line works and is tested on Windows, Linux and macOS.
 
 ```console
 $ prowess install anthropics/skills/internal-comms --agent claude,opencode
@@ -27,7 +27,9 @@ One folder, because both agents read `.claude/skills`.
 
 ## Install
 
-You need `git`, and [Rust](https://rustup.rs) 1.89 or newer to build it. There are no ready-made downloads yet.
+You need `git`. Published versions are on the [releases page](https://github.com/fabwaseem/prowess/releases), for Windows and Linux on x64, and Linux and macOS on ARM. Unpack one and put `prowess` in a folder on your `PATH`. The programs are not signed, so Windows and macOS may warn you; `SHA256SUMS` and `gh attestation verify <file> --repo fabwaseem/prowess` show that a download was built here.
+
+To build it yourself, use [Rust](https://rustup.rs) 1.89 or newer:
 
 ```sh
 cargo install --locked --path crates/prowess-cli
