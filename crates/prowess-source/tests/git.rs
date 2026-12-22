@@ -105,7 +105,7 @@ impl Repo {
         };
         let revision = self
             .git
-            .remote_refs(&self.url())?
+            .refs_for(&self.url(), std::iter::once(&requested))?
             .resolve(&requested)?
             .revision;
         let origin = Origin::Git {

@@ -20,6 +20,8 @@ use std::time::{Duration, Instant};
 const NETWORK_TIMEOUT: Duration = Duration::from_secs(900);
 /// A file in a cache repository: the commit and depth of the history it has.
 const HISTORY_MARK: &str = "prowess-history";
+/// The newest commit, until files are downloaded.
+const HEAD_REF: &str = "refs/prowess/head";
 const LOCAL_TIMEOUT: Duration = Duration::from_secs(60);
 
 #[derive(Debug, Clone)]
@@ -217,10 +219,16 @@ impl Git {
         self.prepare(&repo, url)?;
         let mut args = vec!["--filter=blob:none"];
         // Asking for one commit would cut off a history that is here already.
-        if !repo.join(HISTORY_MARK).exists() {
-            args.push("--depth=1");
+        // Pointing at that history tells the server what not to send again.
+        match fs::read_to_string(repo.join(HISTORY_MARK)) {
+            Ok(mark) => {
+                let known = mark.split(' ').next().unwrap_or_default();
+                self.local(&repo, &["update-ref", HEAD_REF, known])?;
+            }
+            Err(_) => args.push("--depth=1"),
         }
-        args.extend(["origin", "+HEAD:refs/prowess/head"]);
+        let refspec = format!("+HEAD:{HEAD_REF}");
+        args.extend(["origin", &refspec]);
         self.download(&repo, &args, None, &format!("read {url}"))
             .map_err(|error| match error {
                 SourceError::Git { detail, .. } if detail.contains("remote ref HEAD") => {
@@ -228,15 +236,19 @@ impl Git {
                 }
                 other => other,
             })?;
-        let mut parse = self.command(Some(&repo));
-        parse.args(["rev-parse", "--verify", "refs/prowess/head^{commit}"]);
-        let action = "read the newest commit";
-        let out = self.run(&mut parse, action, None, LOCAL_TIMEOUT)?;
+        let head = self.local(&repo, &["rev-parse", "--verify", HEAD_REF])?;
         Ok(RemoteRefs {
             url: url.into(),
-            head: Some(String::from_utf8_lossy(&out).trim().into()),
+            head: Some(head.trim().into()),
             ..RemoteRefs::default()
         })
+    }
+
+    fn local(&self, repo: &Path, args: &[&str]) -> Result<String, SourceError> {
+        let mut command = self.command(Some(repo));
+        command.args(args);
+        let out = self.run(&mut command, "use the cache", None, LOCAL_TIMEOUT)?;
+        Ok(String::from_utf8_lossy(&out).into_owned())
     }
 
     fn prepare(&self, repo: &Path, url: &str) -> Result<(), SourceError> {
@@ -381,6 +393,9 @@ impl Git {
             .filter(|oid| !sizes.contains_key(*oid))
             .collect();
         let list: String = missing.iter().flat_map(|oid| [*oid, "\n"]).collect();
+        // While any ref exists, git refuses to fetch files it does not have.
+        // Done here, so that a crash elsewhere cannot leave one in the way.
+        self.local(repo, &["update-ref", "-d", HEAD_REF])?;
         let action = "download files";
         let some = ["--filter=blob:none", "--stdin", "origin"];
         match self.download(repo, &some, Some(list.into_bytes()), action) {

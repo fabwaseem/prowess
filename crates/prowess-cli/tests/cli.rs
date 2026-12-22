@@ -30,6 +30,8 @@ impl World {
             fs::create_dir_all(world.path(dir)).unwrap();
         }
         world.git(&["init", "-q", "-b", "main"]);
+        // As hosting services do; without it, git sends everything at once.
+        world.git(&["config", "uploadpack.allowFilter", "true"]);
         world.skill("a", "one");
         world.skill("b", "one");
         world.commit("v1.0.0");
