@@ -2,7 +2,9 @@
 //! sides; `src/bindings.ts` is generated from them.
 
 use prowess_audit::Finding;
-use prowess_engine::{Check, HistoryRecord, Hit, Plan, PlanItem, SourceRow};
+use prowess_engine::{
+    Check, HistoryRecord, Hit, Plan, PlanItem, SourceRow, UpdateCheck, UpdateState,
+};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -36,6 +38,12 @@ pub struct AgentRow {
     pub id: String,
     pub name: String,
     pub found: bool,
+    /// Tried with the real program, not only read about.
+    pub tested: bool,
+    pub program: Option<String>,
+    pub settings: Option<String>,
+    /// Where it looks for skills here, its own folder first.
+    pub folders: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, TS)]
@@ -44,8 +52,52 @@ pub struct Overview {
     /// The open project, or nothing for the user's own skills.
     pub project: Option<String>,
     pub agents: Vec<AgentRow>,
+    /// Who gets a skill when nobody is named, by id.
+    pub default_agents: Vec<String>,
     pub skills: Vec<SkillRow>,
     pub history: Vec<Change>,
+}
+
+/// Everything about one skill.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct Details {
+    pub description: Option<String>,
+    pub license: Option<String>,
+    pub requires: Option<String>,
+    pub allowed_tools: Option<String>,
+    /// The branch, tag or range it follows.
+    pub follows: Option<String>,
+    pub commit: Option<String>,
+    pub folder: Option<String>,
+    pub files: Vec<FileRow>,
+    pub findings: Vec<FindingView>,
+}
+
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct FileRow {
+    pub path: String,
+    #[ts(type = "number")]
+    pub bytes: u64,
+}
+
+/// What a look at the source said about one skill.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct Update {
+    pub name: String,
+    /// Whether updating would bring it.
+    pub ready: bool,
+    pub message: String,
+}
+
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct Rules {
+    pub active: bool,
+    /// Installed skills that break them.
+    pub broken: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, TS)]
@@ -93,6 +145,10 @@ pub enum Request {
         agents: Vec<String>,
     },
     Update {
+        names: Vec<String>,
+    },
+    /// Take over skills that something else installed.
+    Adopt {
         names: Vec<String>,
     },
     Remove {
@@ -232,6 +288,38 @@ fn item_view(item: &PlanItem, plan: &Plan) -> ItemView {
     }
 }
 
+impl Update {
+    /// `None` if there is nothing to tell.
+    pub fn new(check: &UpdateCheck) -> Option<Self> {
+        let short = |commit: &String| commit.chars().take(7).collect::<String>();
+        let (ready, message) = match &check.state {
+            UpdateState::Current | UpdateState::Pinned { newer: None } => return None,
+            UpdateState::Available { revision, version } => {
+                let new = version.clone().or_else(|| revision.as_ref().map(short));
+                (
+                    true,
+                    new.map_or("Update ready".into(), |v| format!("{v} is ready")),
+                )
+            }
+            UpdateState::Pinned { newer: Some(new) } => (
+                false,
+                format!("{new} is out, but this one is fixed to its version"),
+            ),
+            UpdateState::TagMoved { tag, .. } => (
+                false,
+                format!("{tag} now points to other content, which should not happen"),
+            ),
+            UpdateState::GoneUpstream => (false, "No longer at its source".into()),
+            UpdateState::Failed { error } => (false, format!("Could not check: {error}")),
+        };
+        Some(Self {
+            name: check.name.clone(),
+            ready,
+            message,
+        })
+    }
+}
+
 impl From<&Check> for Health {
     fn from(check: &Check) -> Self {
         Self {
@@ -285,6 +373,10 @@ mod tests {
             SkillRow::decl(&config),
             AgentRow::decl(&config),
             Overview::decl(&config),
+            Details::decl(&config),
+            FileRow::decl(&config),
+            Update::decl(&config),
+            Rules::decl(&config),
             Change::decl(&config),
             Health::decl(&config),
             Offer::decl(&config),

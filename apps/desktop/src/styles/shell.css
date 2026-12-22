@@ -1,0 +1,63 @@
+.shell { height: 100vh; display: grid; grid-template-columns: 232px minmax(0, 1fr); }
+
+.sidebar { display: flex; flex-direction: column; gap: 18px; padding: 0 12px 16px; background: var(--deep); color: #e4edf5; color-scheme: dark; }
+.brand { display: flex; align-items: center; gap: 11px; height: 64px; padding-left: 8px; font-size: 19px; font-weight: 750; font-stretch: 122%; letter-spacing: -0.01em; cursor: default; }
+.brand > * { pointer-events: none; }
+.mark .on { fill: #54718d; }
+.mark .bright { fill: #ffc24a; }
+.scope { border: 1px solid var(--deep-line); border-radius: 12px; background: #101f2f; }
+.sidebar button { border: 0; background: none; color: inherit; }
+.scope .scope-main { width: 100%; padding: 10px 11px; gap: 11px; text-align: left; border-radius: 11px; }
+.scope-main span { flex: 1; min-width: 0; }
+.scope-main b { display: block; overflow: hidden; text-overflow: ellipsis; }
+.scope-main small { color: var(--deep-soft); font-weight: 400; }
+.scope .scope-close { width: 100%; min-height: 32px; border-top: 1px solid var(--deep-line); border-radius: 0 0 11px 11px; color: var(--deep-soft); font-size: 13px; }
+.sidebar button:hover:not(:disabled) { background: #16283b; }
+.sidebar :focus-visible { outline-color: #86c1f5; }
+nav { display: grid; gap: 3px; }
+nav button { justify-content: flex-start; gap: 12px; min-height: 40px; padding: 0 12px; color: var(--deep-soft); }
+nav button span:first-of-type { flex: 1; text-align: left; }
+nav button:hover:not(:disabled) { color: #fff; }
+.sidebar nav button[aria-current] { background: #1b3148; color: #fff; }
+nav button[aria-current] svg { color: #ffc24a; }
+.tally { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--deep-soft); }
+
+.stage { position: relative; display: grid; grid-template-rows: 46px minmax(0, 1fr); background: var(--page); }
+.titlebar { position: relative; display: flex; align-items: center; justify-content: space-between; padding-left: 28px; }
+.jump { min-height: 30px; padding: 0 8px 0 11px; border-color: transparent; background: none; color: var(--soft); font-weight: 450; font-size: 13px; }
+kbd { margin-left: 8px; padding: 1px 6px; border: 1px solid var(--line); border-radius: 5px; font: 500 11px/1.5 inherit; font-family: inherit; }
+.window-buttons { display: flex; align-self: stretch; }
+.window-buttons button { width: 46px; min-height: 0; height: 36px; padding: 0; border: 0; border-radius: 0; background: none; }
+.window-buttons button:hover { background: var(--wash); }
+.window-buttons .leave:hover { background: #c42b1c; color: #fff; }
+.progress { position: absolute; inset: auto 0 0; height: 2px; overflow: hidden; }
+.progress::after { content: ""; position: absolute; inset: 0; width: 30%; border-radius: 2px; background: var(--amber); animation: slide 1.1s ease-in-out infinite; }
+@keyframes slide { from { translate: -100%; } to { translate: 340%; } }
+
+.content { display: flex; min-height: 0; }
+main { flex: 1; min-width: 0; overflow: auto; }
+.page { max-width: 1240px; padding: 14px 28px 88px; }
+.page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; margin-bottom: 20px; }
+.page-head p { margin-top: 5px; }
+
+.toasts { position: absolute; inset: auto 24px 22px; display: flex; justify-content: center; pointer-events: none; z-index: 5; }
+.toast { display: flex; align-items: center; gap: 11px; max-width: 660px; padding: 10px 14px; border-radius: 12px; background: #0a1522; color: #f0f5fa; border: 1px solid #2a3e51; box-shadow: 0 10px 30px var(--shade); pointer-events: auto; animation: rise 180ms ease-out; white-space: pre-line; overflow-wrap: anywhere; user-select: text; }
+.toast svg { color: #6fd3a2; }
+.toast[data-bad] > svg { color: #ffa198; }
+.toast button { border: 0; background: none; }
+.toast button svg { color: inherit; }
+.toast button:hover:not(:disabled) { background: #1e2f40; }
+.toast > span:not(.spinner) { min-width: 0; }
+.spinner { width: 16px; height: 16px; border: 2px solid #48617a; border-top-color: #ffc24a; border-radius: 50%; animation: turn 700ms linear infinite; }
+.stage:has(.bulk) .toasts { bottom: 98px; }
+@keyframes turn { to { rotate: 1turn; } }
+@keyframes rise { from { opacity: 0; translate: 0 8px; } }
+
+@media (max-width: 900px) {
+  .shell { grid-template-columns: 64px minmax(0, 1fr); }
+  .brand, nav button, .scope .scope-main { justify-content: center; padding: 0; gap: 0; }
+  .brand { font-size: 0; }
+  nav button span, .scope-main span, .scope-main svg:last-child { display: none; }
+  .scope .scope-main { height: 42px; }
+  .scope .scope-close { font-size: 0; gap: 0; }
+}

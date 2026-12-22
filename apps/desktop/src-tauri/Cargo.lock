@@ -2452,6 +2452,7 @@ version = "0.1.0"
 dependencies = [
  "prowess-agents",
  "prowess-audit",
+ "prowess-core",
  "prowess-engine",
  "prowess-source",
  "serde",

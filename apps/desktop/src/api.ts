@@ -1,10 +1,15 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { Health, Offer, Overview, PlanView, Request, Source } from "./bindings";
+import type { Details, Health, Offer, Overview, PlanView, Request, Rules, Source, Update } from "./bindings";
 
 export const api = {
   chooseProject: () => invoke<boolean>("choose_project"),
   closeProject: () => invoke<void>("close_project"),
   overview: () => invoke<Overview>("overview"),
+  details: (name: string) => invoke<Details>("details", { name }),
+  readFile: (name: string, path: string) => invoke<string>("read_file", { name, path }),
+  updates: () => invoke<Update[]>("updates"),
+  rules: () => invoke<Rules>("rules"),
+  chooseAgents: (ids: string[]) => invoke<void>("choose_agents", { ids }),
   health: () => invoke<Health[]>("health"),
   sources: () => invoke<Source[]>("sources"),
   search: (text: string) => invoke<Offer[]>("search", { text }),
@@ -15,7 +20,13 @@ export const api = {
   discard: () => invoke<void>("discard"),
 };
 
-export const count = (n: number, thing: string) => `${n} ${thing}${n === 1 ? "" : "s"}`;
+/** Runs one thing at a time and shows what went wrong, if anything. */
+export type Run = (doing: string, work: () => Promise<string | void>) => Promise<void>;
+export type Ask = (wanted: Request) => void;
+
+export const count = (n: number, thing: string) => `${n.toLocaleString()} ${thing}${n === 1 ? "" : "s"}`;
 
 /** `github:owner/repo` as people write it. */
-export const plainSource = (source: string) => source.replace(/^github:/, "").replace(/^git:/, "");
+export const plainSource = (source: string) => source.replace(/^(github|git|web):/, "");
+
+export const folderName = (path: string) => path.split(/[\\/]/).filter(Boolean).pop() ?? path;

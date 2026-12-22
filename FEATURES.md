@@ -70,6 +70,6 @@ See [COMPATIBILITY.md](COMPATIBILITY.md).
 
 ## Later
 
-- [~] Desktop application: see, find, install, update, disable, remove and undo. Runs from source only; see [what is missing](docs/roadmap/phase-6.md) (Phase 6)
+- [~] Desktop application: see, inspect, find, install, update, disable, remove, take over and undo. Runs from source only; see [what is missing](docs/roadmap/phase-6.md) (Phase 6)
 - [ ] MCP server, signatures, organisations (Phase 7)
 - [ ] Creating and publishing skills: `create`, `publish` (Phase 5)

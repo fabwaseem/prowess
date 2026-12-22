@@ -2,9 +2,9 @@
 
 **Complexity:** XL · **Depends on:** Phases 1–4, stable engine API
 
-**Done:** Installed, with who can see what; Discover; Health; History with undo; and the plan review in front of every change. It follows the system's light or dark setting. Clicked through on Windows with real skills. See [the app's README](../../apps/desktop/README.md).
+**Done:** Installed, with who can use what; the details of a skill, its safety check and its files; Discover; Agents, with who gets new skills; Health, with the policy; History with undo; a jump box on Ctrl K; light and dark; taking over skills from other tools; and the plan review in front of every change. Clicked through on Windows with real skills, except taking over, which only has tests with a stand-in. A folder with 5,000 skills is on screen after about four seconds. See [the app's README](../../apps/desktop/README.md).
 
-**Left:** project files and policies, settings, details of one skill, comparing file contents, cancelling a download, taking over skills from other tools, macOS, a run with 5,000 skills, a screen reader pass, and packages: before shipping any, the licences of the libraries in the app have to be checked as they are for the command line.
+**Left:** editing project files and policies, comparing file contents, cancelling a download, macOS and Linux in use, a screen reader pass, and packages: before shipping any, the licences of the libraries, icons and fonts in the app have to be checked and included, as they are for the command line.
 
 This started before the engine has been stable for two releases, which was the plan. The window therefore gets its own types, so a change in the engine stops at `view.rs`.
 

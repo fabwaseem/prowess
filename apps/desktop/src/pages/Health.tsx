@@ -1,0 +1,101 @@
+import {
+  Alert02Icon,
+  CancelCircleIcon,
+  CheckmarkCircle02Icon,
+  InformationCircleIcon,
+  Refresh01Icon,
+  ShieldBanIcon,
+  ShieldCheckIcon,
+} from "@hugeicons/core-free-icons";
+import { useCallback, useEffect, useState } from "react";
+import { api, count, type Run } from "../api";
+import type { Health, Rules } from "../bindings";
+import { Icon } from "../parts/Icon";
+
+const LEVELS = {
+  error: { icon: CancelCircleIcon, title: "Broken" },
+  warning: { icon: Alert02Icon, title: "Worth a look" },
+  info: { icon: InformationCircleIcon, title: "Good to know" },
+  ok: { icon: CheckmarkCircle02Icon, title: "Fine" },
+};
+type Level = keyof typeof LEVELS;
+
+export function HealthPage({ run, busy }: { run: Run; busy: boolean }) {
+  const [found, setFound] = useState<{ checks: Health[]; rules: Rules }>();
+  const check = useCallback(
+    () =>
+      run("Checking", async () => {
+        const [checks, rules] = await Promise.all([api.health(), api.rules()]);
+        setFound({ checks, rules });
+      }),
+    [run],
+  );
+  useEffect(() => void check(), [check]);
+
+  const at = (level: Level) => found?.checks.filter((one) => one.level === level) ?? [];
+  const broken = found?.rules.broken ?? [];
+  const problems = at("error").length + at("warning").length + broken.length;
+  const worst = at("error").length + broken.length > 0 ? "error" : problems > 0 ? "warning" : "ok";
+  return (
+    <div className="page">
+      <div className="page-head">
+        <h1>Health</h1>
+        <button disabled={busy} onClick={() => void check()}>
+          <Icon of={Refresh01Icon} />
+          Check again
+        </button>
+      </div>
+      {found && (
+        <>
+          <div className="verdict" data-level={worst}>
+            <Icon of={LEVELS[worst].icon} size={34} />
+            <div>
+              <h2>{problems === 0 ? "Everything is in order" : `${count(problems, "thing")} to look at`}</h2>
+              <p>
+                {found.rules.active
+                  ? broken.length > 0
+                    ? "Some installed skills break your policy."
+                    : "Every installed skill follows your policy."
+                  : "No policy is set, so any source is allowed."}
+              </p>
+            </div>
+            <Icon of={found.rules.active && broken.length > 0 ? ShieldBanIcon : ShieldCheckIcon} size={34} />
+          </div>
+          {broken.length > 0 && (
+            <section className="checks" data-level="error">
+              <h2>Against your policy</h2>
+              <ul>
+                {broken.map((line) => (
+                  <li key={line}>
+                    <Icon of={ShieldBanIcon} size={20} />
+                    <p>{line}</p>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {(Object.keys(LEVELS) as Level[]).map((level) => {
+            const checks = at(level);
+            if (checks.length === 0) return null;
+            return (
+              <section className="checks" key={level} data-level={level}>
+                <h2>{LEVELS[level].title}</h2>
+                <ul>
+                  {checks.map((one, index) => (
+                    <li key={index}>
+                      <Icon of={LEVELS[level].icon} size={20} />
+                      <p>
+                        {one.message}
+                        {one.fix && <small>{one.fix}</small>}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            );
+          })}
+        </>
+      )}
+    </div>
+  );
+}

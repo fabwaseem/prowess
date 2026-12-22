@@ -1,0 +1,83 @@
+import { Folder01Icon } from "@hugeicons/core-free-icons";
+import { count } from "../api";
+import type { AgentRow, Overview } from "../bindings";
+import { AgentIcon, Icon } from "../parts/Icon";
+
+interface Props {
+  overview: Overview;
+  busy: boolean;
+  choose: (ids: string[]) => void;
+}
+
+export function Agents({ overview, busy, choose }: Props) {
+  const found = overview.agents.filter((agent) => agent.found);
+  const others = overview.agents.filter((agent) => !agent.found);
+  const { defaultAgents } = overview;
+
+  const list = (agents: AgentRow[]) => (
+    <ul className="agents">
+      {agents.map((agent) => {
+        const skills = overview.skills.filter((skill) => skill.visibleTo.includes(agent.id)).length;
+        const byDefault = defaultAgents.includes(agent.id);
+        return (
+          <li key={agent.id} data-found={agent.found || undefined}>
+            <span className="agent-badge">
+              <AgentIcon id={agent.id} size={26} />
+            </span>
+            <div className="agent-text">
+              <h3>{agent.name}</h3>
+              <small>{agent.tested ? "Tested with the real program" : "Support is based on its documentation"}</small>
+            </div>
+            <span className="agent-count">
+              <b>{skills.toLocaleString()}</b> {skills === 1 ? "skill" : "skills"}
+            </span>
+            <div className="agent-folders">
+              {agent.folders.map((folder) => (
+                <span key={folder}>
+                  <Icon of={Folder01Icon} size={14} />
+                  <code>{folder}</code>
+                </span>
+              ))}
+            </div>
+            <label className="switch">
+              <input
+                type="checkbox"
+                role="switch"
+                aria-label={`Install for ${agent.name} by default`}
+                disabled={busy || (byDefault && defaultAgents.length === 1)}
+                checked={byDefault}
+                onChange={() =>
+                  choose(byDefault ? defaultAgents.filter((id) => id !== agent.id) : [...defaultAgents, agent.id])
+                }
+              />
+              By default
+            </label>
+          </li>
+        );
+      })}
+    </ul>
+  );
+
+  return (
+    <div className="page">
+      <div className="page-head">
+        <div>
+          <h1>Agents</h1>
+          <p className="soft">
+            {count(found.length, "agent")} found on this computer. New skills go to the ones switched on.
+          </p>
+        </div>
+        <button disabled={busy} onClick={() => choose([])}>
+          Use all that are found
+        </button>
+      </div>
+      {list(found)}
+      {others.length > 0 && (
+        <>
+          <h2>Not found here</h2>
+          {list(others)}
+        </>
+      )}
+    </div>
+  );
+}

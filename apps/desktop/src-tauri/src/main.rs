@@ -10,7 +10,7 @@ use desk::Desk;
 use prowess_engine::Engine;
 use tauri::{AppHandle, State};
 use tauri_plugin_dialog::DialogExt;
-use view::{Health, Offer, Overview, PlanView, Request, Source};
+use view::{Details, Health, Offer, Overview, PlanView, Request, Rules, Source, Update};
 
 type Answer<T> = Result<T, String>;
 
@@ -34,6 +34,31 @@ fn close_project(desk: State<'_, Desk>) -> Answer<()> {
 #[tauri::command(async)]
 fn overview(desk: State<'_, Desk>) -> Answer<Overview> {
     desk.overview()
+}
+
+#[tauri::command(async)]
+fn details(desk: State<'_, Desk>, name: String) -> Answer<Details> {
+    desk.details(&name)
+}
+
+#[tauri::command(async)]
+fn read_file(desk: State<'_, Desk>, name: String, path: String) -> Answer<String> {
+    desk.read_file(&name, &path)
+}
+
+#[tauri::command(async)]
+fn updates(desk: State<'_, Desk>) -> Answer<Vec<Update>> {
+    desk.updates()
+}
+
+#[tauri::command(async)]
+fn rules(desk: State<'_, Desk>) -> Answer<Rules> {
+    desk.rules()
+}
+
+#[tauri::command(async)]
+fn choose_agents(desk: State<'_, Desk>, ids: Vec<String>) -> Answer<()> {
+    desk.choose_agents(&ids)
 }
 
 #[tauri::command(async)]
@@ -89,6 +114,11 @@ fn main() {
             choose_project,
             close_project,
             overview,
+            details,
+            read_file,
+            updates,
+            rules,
+            choose_agents,
             health,
             sources,
             search,

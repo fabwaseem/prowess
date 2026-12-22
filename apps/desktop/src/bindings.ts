@@ -8,13 +8,45 @@ export type SkillRow = { name: string, source: string | null, version: string | 
  */
 visibleTo: Array<string>, neededBy: Array<string>, };
 
-export type AgentRow = { id: string, name: string, found: boolean, };
+export type AgentRow = { id: string, name: string, found: boolean, 
+/**
+ * Tried with the real program, not only read about.
+ */
+tested: boolean, program: string | null, settings: string | null, 
+/**
+ * Where it looks for skills here, its own folder first.
+ */
+folders: Array<string>, };
 
 export type Overview = { 
 /**
  * The open project, or nothing for the user's own skills.
  */
-project: string | null, agents: Array<AgentRow>, skills: Array<SkillRow>, history: Array<Change>, };
+project: string | null, agents: Array<AgentRow>, 
+/**
+ * Who gets a skill when nobody is named, by id.
+ */
+defaultAgents: Array<string>, skills: Array<SkillRow>, history: Array<Change>, };
+
+export type Details = { description: string | null, license: string | null, requires: string | null, allowedTools: string | null, 
+/**
+ * The branch, tag or range it follows.
+ */
+follows: string | null, commit: string | null, folder: string | null, files: Array<FileRow>, findings: Array<FindingView>, };
+
+export type FileRow = { path: string, bytes: number, };
+
+export type Update = { name: string, 
+/**
+ * Whether updating would bring it.
+ */
+ready: boolean, message: string, };
+
+export type Rules = { active: boolean, 
+/**
+ * Installed skills that break them.
+ */
+broken: Array<string>, };
 
 export type Change = { id: number, command: string, time: number, };
 
@@ -28,7 +60,7 @@ path: string, };
 
 export type Source = { source: string, skills: number, };
 
-export type Request = { "kind": "install", source: string, skills: Array<string>, agents: Array<string>, } | { "kind": "update", names: Array<string>, } | { "kind": "remove", names: Array<string>, } | { "kind": "enable", names: Array<string>, } | { "kind": "disable", names: Array<string>, } | { "kind": "undo" };
+export type Request = { "kind": "install", source: string, skills: Array<string>, agents: Array<string>, } | { "kind": "update", names: Array<string>, } | { "kind": "adopt", names: Array<string>, } | { "kind": "remove", names: Array<string>, } | { "kind": "enable", names: Array<string>, } | { "kind": "disable", names: Array<string>, } | { "kind": "undo" };
 
 export type PlanView = { id: number, items: Array<ItemView>, 
 /**

@@ -15,6 +15,7 @@ unsafe_code = "forbid"
 [dependencies]
 prowess-agents = { path = "../../../crates/prowess-agents" }
 prowess-audit = { path = "../../../crates/prowess-audit" }
+prowess-core = { path = "../../../crates/prowess-core" }
 prowess-engine = { path = "../../../crates/prowess-engine" }
 prowess-source = { path = "../../../crates/prowess-source" }
 serde = { version = "1.0.230", features = ["derive"] }

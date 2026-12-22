@@ -10,7 +10,14 @@
   },
   "app": {
     "windows": [
-      { "title": "Prowess", "width": 1080, "height": 720, "minWidth": 560, "minHeight": 420 }
+      {
+        "title": "Prowess",
+        "width": 1240,
+        "height": 800,
+        "minWidth": 720,
+        "minHeight": 480,
+        "decorations": false
+      }
     ],
     "security": {
       "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'"
@@ -19,6 +26,12 @@
   "bundle": {
     "active": true,
     "targets": "all",
-    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"]
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ]
   }
 }
