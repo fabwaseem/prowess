@@ -195,7 +195,12 @@ impl Git {
         if status.success() {
             return Ok(stdout);
         }
-        Err(git_error(explain(&String::from_utf8_lossy(&stderr))))
+        let stderr = String::from_utf8_lossy(&stderr);
+        Err(git_error(if stderr.trim().is_empty() {
+            format!("git gave no reason ({status})")
+        } else {
+            explain(&stderr)
+        }))
     }
 
     /// What is needed to resolve every request in `wanted`.
@@ -251,7 +256,14 @@ impl Git {
         Ok(String::from_utf8_lossy(&out).into_owned())
     }
 
+    /// Sets a cache repository up, once. Others read it without taking the
+    /// lock, and on Windows they fail while its settings are being replaced.
     fn prepare(&self, repo: &Path, url: &str) -> Result<(), SourceError> {
+        // The last thing written below. The URL belongs to the folder's name.
+        let settings = fs::read_to_string(repo.join("config"));
+        if settings.is_ok_and(|text| text.contains("[remote \"origin\"]")) {
+            return Ok(());
+        }
         let mut init = self.command(None);
         init.args(["init", "--quiet", "--bare", "--template=", "--"])
             .arg(repo);

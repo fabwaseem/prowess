@@ -283,6 +283,16 @@ fn several_commits_of_one_repository_at_once() {
         commits.push(repo.commit(&[("SKILL.md", &text)]));
     }
     let origin = Origin::from_id(&format!("git:{}", repo.url()), Path::new("")).unwrap();
+    let open = |commit: &str| Snapshot::open(&repo.git, &origin, Some(commit)).unwrap();
+    open(&commits[0]);
+    // Rewriting the settings would get in the way of those who read them.
+    let settings = || {
+        let cache = fs::read_dir(repo.dir.path().join("cache")).unwrap();
+        let mut found = cache.map(|entry| entry.unwrap().path().join("config"));
+        let file = found.find(|path| path.is_file()).unwrap();
+        fs::metadata(file).unwrap().modified().unwrap()
+    };
+    let before = settings();
     std::thread::scope(|scope| {
         for (i, commit) in commits.iter().enumerate() {
             let (git, origin) = (&repo.git, &origin);
@@ -293,6 +303,7 @@ fn several_commits_of_one_repository_at_once() {
             });
         }
     });
+    assert_eq!(settings(), before);
 }
 
 #[test]
