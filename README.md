@@ -1,14 +1,99 @@
-<p align="center"><img src="apps/desktop/icon.svg" width="104" alt=""></p>
-<h1 align="center">Prowess</h1>
-<p align="center">See, install and check the skills of all your AI agents in one place.<br>For Windows, macOS and Linux. Open source, without an account.</p>
+<div align="center">
 
-![The Prowess app: every skill, the agents that can use it, and the files of one](docs/images/skills.png)
+<img src="apps/desktop/icon.svg" width="112" alt="Prowess logo">
 
-A package manager for AI agent skills. It installs `SKILL.md` folders for Claude Code, Codex, OpenCode, Copilot, Gemini CLI and others, and can always tell you what is installed, where it came from, and which copy your agent will use.
+# Prowess
 
-> **Early version.** The command line works and is tested on Windows, Linux and macOS. The desktop app is newer.
+**The package manager for AI agent skills.**
+
+Install, update, check and organise `SKILL.md` skills for Claude Code, OpenAI Codex, GitHub Copilot, Gemini CLI, OpenCode, Cline and more, from one desktop app or the command line.
+
+[![Release](https://img.shields.io/github/v/release/fabwaseem/prowess?color=c77700)](https://github.com/fabwaseem/prowess/releases)
+[![CI](https://github.com/fabwaseem/prowess/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/fabwaseem/prowess/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+![Windows, macOS and Linux](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-555)
+
+[Install](#install) · [Quick start](#quick-start) · [Supported agents](#supported-agents) · [Commands](#commands) · [FAQ](#faq) · [Docs](#documentation)
+
+</div>
+
+![The Prowess desktop app, listing AI agent skills and which agents can use each one](docs/images/skills.png)
+
+## What is Prowess?
+
+Agent skills are folders with a `SKILL.md` file that teach an AI coding agent how to do something. Every agent looks for them in different places, and nothing tells you which copy is used, where it came from, or whether it is safe.
+
+Prowess does. It installs skills from GitHub repositories, websites and local folders, puts them where your agents look, records the exact version, and can undo every change.
+
+> [!NOTE]
+> Prowess is young. The command line is released and tested on Windows, macOS and Linux. The desktop app, the MCP server, and the commands `suggestions`, `create` and `pack` are finished here and will be part of version 0.2.0. Until then, build from source to use them.
+
+## Features
+
+- **One place for all agents.** See every installed skill and which agents can use it. Where agents share a folder, one copy serves them all.
+- **Safety check before installing.** Prowess reads instructions as well as scripts, shows the file and line of anything suspicious, and blocks the few patterns that have no innocent use. It never runs code from a skill.
+- **Undo for everything.** Skills you edited are not overwritten unless you say so, and then a backup is kept. If a change is interrupted, the next command repairs it.
+- **Reproducible projects.** `prowess.toml` lists the skills a project needs. `prowess.lock` records the commit and checksum, so everyone on a team gets the same ones.
+- **Versions and dependencies.** Ask for a version range, update when you want to, and let skills require other skills.
+- **Conflict detection.** Claude Code prefers your personal copy of a skill, OpenCode the project's. `prowess doctor` tells you which one each agent uses.
+- **Policies for teams.** [Rules](docs/PROJECT-FILE.md#policies) limit sources, versions and risk, on your computer and in CI.
+- **MCP server.** Agents can search for skills and suggest them. Only you can install them.
+- **Private.** No account and no telemetry.
+
+## Install
+
+Prowess needs [`git`](https://git-scm.com/downloads).
+
+### Command line
+
+Download the file for your system from the [latest release](https://github.com/fabwaseem/prowess/releases/latest), unpack it, and put `prowess` in a folder on your `PATH`.
+
+| System | File |
+|---|---|
+| Windows (x64) | `prowess-…-x86_64-pc-windows-msvc.zip` |
+| macOS (Apple silicon) | `prowess-…-aarch64-apple-darwin.tar.gz` |
+| Linux (x64) | `prowess-…-x86_64-unknown-linux-gnu.tar.gz` |
+| Linux (ARM64) | `prowess-…-aarch64-unknown-linux-gnu.tar.gz` |
+
+Or build it with [Rust](https://rustup.rs) 1.89 or newer:
+
+```sh
+cargo install --locked --git https://github.com/fabwaseem/prowess prowess-cli
+```
+
+<details>
+<summary>Check that a download is genuine</summary>
+
+<br>
+
+Compare it with `SHA256SUMS` from the same release, or ask GitHub whether it was built in this repository:
+
+```sh
+gh attestation verify <file> --repo fabwaseem/prowess
+```
+
+The programs are not signed with a Microsoft or Apple certificate, so your system may warn you the first time.
+
+</details>
+
+### Desktop app
+
+From version 0.2.0 on, the [releases](https://github.com/fabwaseem/prowess/releases) will also have the desktop app, which tells you about new versions and installs them when you agree:
+
+| System | File | First start |
+|---|---|---|
+| Windows (x64) | `…-setup.exe` | Choose **More info**, then **Run anyway** |
+| macOS 14.5 or newer (Apple silicon) | `….dmg` | Open it once, then allow it in **System Settings → Privacy & Security** |
+| Ubuntu 22.04, Debian 13 or newer | `….deb` | |
+
+Until then, you can [run it from source](apps/desktop/README.md).
+
+## Quick start
+
+See what a repository offers, then install a skill for the agents you use:
 
 ```console
+$ prowess inspect anthropics/skills
 $ prowess install anthropics/skills/internal-comms --agent claude,opencode
 install internal-comms c82f95b from github:anthropics/skills
     for claude-code, opencode
@@ -18,94 +103,111 @@ Go ahead? [y/N] y
 Done. Undo with `prowess rollback`.
 ```
 
-One folder, because both agents read `.claude/skills`.
+Add `--global` to install for all your projects. Do you have skills already? `prowess list` shows them, and `prowess adopt` takes over those that `npx skills` or `gh skill` installed.
 
-## Why use it
+## Supported agents
 
-- **It does not lose your work.** Edited skills are never overwritten unless you say so, and then a backup is kept. Every change can be undone. A crash half way is repaired by the next command.
-- **It explains conflicts.** Claude Code prefers your personal copy of a skill, OpenCode prefers the project's. `prowess doctor` says which one each agent uses.
-- **It reads skills before you install them.** The audit covers instructions as well as code, shows file and line, and blocks the few patterns with no innocent use. It cannot prove a skill is safe.
-- **It gives everyone the same skills.** `prowess.toml` says what a project wants, `prowess.lock` records commit and checksum. Skills can require other skills.
-- **It can enforce rules.** A [policy](docs/PROJECT-FILE.md#policies) limits sources, versions and risk, for a project or a whole organisation.
-- **It is only a program.** No account, no background process, no telemetry. The app asks GitHub once a day for a new version, unless you turn that off. It never runs anything from a skill.
+| Agent | Support |
+|---|---|
+| [Claude Code](https://code.claude.com/docs) | Tested |
+| [OpenAI Codex](https://github.com/openai/codex) | Tested |
+| [GitHub Copilot](https://github.com/features/copilot/cli) | Tested |
+| [Gemini CLI](https://github.com/google-gemini/gemini-cli) | Tested |
+| [OpenCode](https://opencode.ai) | Tested |
+| [Cline](https://cline.bot) | Tested |
+| Windsurf, Roo Code | Follows their documentation |
+| Cursor | Folders reported by other tools, may be wrong |
 
-## Install
+*Tested* means that the real program listed a skill Prowess had installed. Versions, folders and methods are in [COMPATIBILITY.md](COMPATIBILITY.md).
 
-You need `git`.
+## Commands
 
-**The desktop app** will be on the [releases page](https://github.com/fabwaseem/prowess/releases) from version 0.2.0 on: `-setup.exe` for Windows, `.dmg` for macOS 14.5 or newer on Apple silicon, and `.deb` for Ubuntu 22.04 and Debian 13 or newer. It tells you when there is a new version, and installs it when you say so. The packages are not signed by Microsoft or Apple. On Windows, choose **More info**, then **Run anyway**. On macOS, open it once, then allow it under **Privacy & Security** in the settings. Until then, [run it from source](apps/desktop/README.md).
+| Command | What it does |
+|---|---|
+| `prowess inspect owner/repo` | Show what a source offers |
+| `prowess install owner/repo/skill` | Install a skill into this project, or with `--global` for your account |
+| `prowess install owner/repo@^1.2 --all` | Install everything in a source, within a version range |
+| `prowess install web:example.com --all` | Install from a website that publishes skills |
+| `prowess list`, `status` | Show what is installed, and what was edited or is missing |
+| `prowess outdated`, `update` | Look for new versions, then update |
+| `prowess disable`, `enable` | Hide a skill from agents for a while |
+| `prowess rollback` | Undo the last change |
+| `prowess audit`, `validate` | Look for danger, or check against the specification |
+| `prowess doctor` | Find out why something does not work |
+| `prowess tree`, `why` | Show which skills need which |
+| `prowess adopt` | Take over skills that another tool installed |
+| `prowess source add owner/repo`, `search words` | Search your sources offline |
+| `prowess recommend` | Find skills that fit this project |
+| `prowess suggestions` | Accept or dismiss what your agents asked for |
+| `prowess create`, `pack` | Write a skill, or prepare skills for a website |
 
-**The command line.** Published versions are on the [releases page](https://github.com/fabwaseem/prowess/releases), for Windows and Linux on x64, and Linux and macOS on ARM. Unpack one and put `prowess` in a folder on your `PATH`. The programs are not signed, so Windows and macOS may warn you; `SHA256SUMS` and `gh attestation verify <file> --repo fabwaseem/prowess` show that a download was built here.
+`prowess help <command>` explains each one.
 
-To build it yourself, use [Rust](https://rustup.rs) 1.89 or newer:
+### Share skills with your team
 
 ```sh
-cargo install --locked --path crates/prowess-cli
+prowess init       # write prowess.toml
+prowess install    # install what it lists, and write prowess.lock
 ```
 
-## Use
+Commit both files. The format is described in [Project file and policies](docs/PROJECT-FILE.md).
 
-| | |
-|---|---|
-| `prowess inspect owner/repo` | See what a source offers |
-| `prowess install owner/repo/skill` | Install into this project; `--global` for your account |
-| `prowess install owner/repo@^1.2 --all` | Everything in a source, within a version range |
-| `prowess install web:vercel.com --all` | From a website that publishes skills |
-| `prowess init`, then `prowess install` | List a project's skills in `prowess.toml`, and install them |
-| `prowess tree`, `why` | See which skills need which |
-| `prowess disable`, `enable` | Take a skill away from the agents for a while |
-| `prowess adopt` | Take over what `npx skills` or `gh skill` installed |
-| `prowess outdated`, `update` | Check, then update |
-| `prowess status` | Has anything been edited or gone missing? |
-| `prowess audit`, `validate` | Look for danger; check against the specification |
-| `prowess doctor` | Find out why something does not work |
-| `prowess rollback` | Undo the last change |
-| `prowess policy` | Check what is installed against the rules |
-| `prowess source add owner/repo`, then `search words` | Search offline |
-| `prowess recommend` | Search those sources for what this project uses |
-| `prowess suggestions` | Accept or dismiss what your agents asked for |
-| `prowess create name -d "what and when"` | Start a skill of your own |
-| `prowess pack skills --out site` | Prepare a folder of skills for a website |
+### Use it in CI
 
-`prowess help <command>` has the rest. For PowerShell completions:
-
-```powershell
-prowess completions powershell | Out-String | Invoke-Expression
+```sh
+prowess install --frozen              # exactly what the lockfile says, or fail
+prowess status                        # exit 5 if files differ from it
+prowess audit --sarif prowess.sarif   # exit 4 on high or critical findings
+prowess policy                        # exit 4 if a rule is broken
 ```
 
-### Let your agent ask for skills
+GitHub code scanning can read `prowess.sarif`. For exit codes and JSON output, see [API.md](API.md).
 
-![What agents ask for, next to all skills](docs/images/suggestions.png)
+### Let your agent suggest skills (MCP)
 
 ```sh
 claude mcp add prowess -- prowess mcp
 ```
 
-A connected agent can search the sources you added, look at a skill's safety check, and suggest it. It cannot install anything through this connection: a suggestion waits until you accept it with `prowess suggestions` or in the desktop app. Checked with Claude Code; other agents that speak MCP need `prowess mcp` as the command.
+A connected agent can search your sources, read a skill's safety check, and suggest it. The suggestion waits until you accept it in the app or with `prowess suggestions`. This was tested with Claude Code. Other agents that speak MCP need `prowess mcp` as the command.
 
-### In CI
+![Skills suggested by AI agents, waiting for approval in Prowess](docs/images/suggestions.png)
 
-```sh
-prowess install --frozen   # exactly the lockfile, or fail
-prowess status             # exit 5 if files differ from it
-prowess audit --sarif prowess.sarif   # exit 4 on high or critical findings
-prowess policy             # exit 4 if a rule is broken
-```
+## FAQ
 
-`prowess.sarif` can be given to GitHub code scanning. Exit codes and JSON output are described in [API.md](API.md).
+### Where do Claude Code, Codex and other agents look for skills?
 
-## Supported agents
+Claude Code reads `.claude/skills` in a project and `~/.claude/skills` for your account. Codex reads `.agents/skills` and `~/.agents/skills`. [COMPATIBILITY.md](COMPATIBILITY.md) lists the folders of every supported agent.
 
-Claude Code, OpenCode, Codex, Copilot, Gemini CLI and Cline are checked against the real programs. Windsurf and Roo Code follow their documentation. Cursor's folders come from other tools and may be wrong. Details: [COMPATIBILITY.md](COMPATIBILITY.md).
+### Can I use the same skill in several agents?
 
-## Alternatives
+Yes. `prowess install owner/repo/skill --agent claude,codex` puts it in as few folders as those agents need.
 
-[`npx skills`](https://github.com/vercel-labs/skills) supports many more agents. [APM](https://github.com/microsoft/apm) has manifests, dependencies and policy. [`gh skill`](https://cli.github.com/manual/gh_skill) is built into the GitHub CLI. The [comparison](docs/research/LANDSCAPE.md) says where each is stronger.
+### Is it safe to install agent skills from the internet?
 
-## Project
+Treat a skill like code from a stranger: it can tell your agent what to do. Prowess checks a skill before it is installed and shows what it found, but no check can prove that a skill is safe. Read what it does first. [SECURITY.md](SECURITY.md) explains what Prowess protects against and what it cannot.
 
-[Roadmap](ROADMAP.md) · [Project file and policies](docs/PROJECT-FILE.md) · [Features](FEATURES.md) · [Architecture](ARCHITECTURE.md) · [Security](SECURITY.md) · [Decisions](DECISIONS.md) · [Contributing](CONTRIBUTING.md)
+### How is it different from `npx skills`, `gh skill` or APM?
 
-## Licence
+[`npx skills`](https://github.com/vercel-labs/skills) supports many more agents, [`gh skill`](https://cli.github.com/manual/gh_skill) comes with the GitHub CLI, and [APM](https://github.com/microsoft/apm) also manages other things than skills. Our [comparison](docs/research/LANDSCAPE.md) says where each is stronger.
 
-[MIT](LICENSE).
+### Does Prowess send any data?
+
+No usage data. It contacts the sources you use. The desktop app also asks GitHub for new versions of itself, unless you turn that off.
+
+## Documentation
+
+- [Features](FEATURES.md) and [roadmap](ROADMAP.md)
+- [Project file and policies](docs/PROJECT-FILE.md)
+- [Compatibility](COMPATIBILITY.md)
+- [Exit codes and JSON output](API.md)
+- [Architecture](ARCHITECTURE.md) and [decisions](DECISIONS.md)
+- [Changelog](CHANGELOG.md)
+
+## Contributing
+
+Bug reports, ideas and pull requests are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md). Please report security problems as described in [SECURITY.md](SECURITY.md), not in a public issue.
+
+## License
+
+[MIT](LICENSE) © 2026 Waseem Anjum
