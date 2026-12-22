@@ -72,7 +72,7 @@ Given the agents you want and the directories each one reads, Prowess picks the 
 | OS | Status |
 |---|---|
 | Windows 11 x64 | Developed and tested here |
-| Linux x64 | All tests pass in a Debian 12 container; no agent was run there |
+| Linux x64 | All tests pass in a Debian 12 container with git 2.39; no agent was run there |
 | macOS arm64 | In the CI matrix; never run |
 | Windows ARM64, Linux ARM64, macOS x64 | Never built. The release workflow covers Linux ARM64 only |
 
