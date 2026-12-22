@@ -7,7 +7,7 @@ use crate::SourceError;
 use crate::spec::Requested;
 use prowess_core::Limits;
 use semver::Version;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fs;
 use std::io::{ErrorKind, Read, Write};
 use std::path::{Path, PathBuf};
@@ -49,7 +49,6 @@ pub struct Resolved {
 pub(crate) struct TreeEntry {
     pub mode: String,
     pub oid: String,
-    pub size: u64,
     pub path: String,
 }
 
@@ -80,7 +79,10 @@ impl Git {
         ] {
             command.env_remove(name);
         }
-        command.env("GIT_TERMINAL_PROMPT", "0").env("LC_ALL", "C");
+        command
+            .env("GIT_TERMINAL_PROMPT", "0")
+            .env("GIT_NO_LAZY_FETCH", "1")
+            .env("LC_ALL", "C");
         if std::env::var_os("GIT_SSH_COMMAND").is_none() {
             command.env(
                 "GIT_SSH_COMMAND",
@@ -230,44 +232,132 @@ impl Git {
         self.cache.join(&files.checksum()["sha256:".len()..][..32])
     }
 
-    /// Makes `revision` available locally and returns the cache repository.
+    /// Makes the file list of `revision` available locally and returns the
+    /// cache repository. Content follows in [`Git::ensure_blobs`], because a
+    /// skill is often a tiny part of its repository.
     pub(crate) fn fetch(&self, url: &str, revision: &str) -> Result<PathBuf, SourceError> {
         let repo = self.repo_dir(url);
-        let present = |repo: &Path| {
-            let mut command = self.command(Some(repo));
+        let present = || {
+            let mut command = self.command(Some(&repo));
             command.args(["cat-file", "-e", &format!("{revision}^{{tree}}")]);
-            self.run(&mut command, "look in the cache", None, LOCAL_TIMEOUT)
-                .is_ok()
+            repo.join("HEAD").is_file()
+                && self
+                    .run(&mut command, "look in the cache", None, LOCAL_TIMEOUT)
+                    .is_ok()
         };
-        if repo.join("HEAD").is_file() && present(&repo) {
+        if present() {
             return Ok(repo);
         }
-        fs::create_dir_all(&repo).map_err(|source| SourceError::Io {
-            path: repo.clone(),
-            source,
-        })?;
+        let _lock = self.lock(&repo)?;
+        if present() {
+            return Ok(repo); // Another process fetched it while we waited.
+        }
         let mut init = self.command(None);
         init.args(["init", "--quiet", "--bare", "--template=", "--"])
             .arg(&repo);
         self.run(&mut init, "create a cache repository", None, LOCAL_TIMEOUT)?;
-        let mut fetch = self.command(Some(&repo));
-        fetch.args([
-            "fetch",
-            "--quiet",
-            "--depth=1",
-            "--no-tags",
-            "--no-write-fetch-head",
-            "--",
-            url,
-            revision,
-        ]);
-        self.run(
-            &mut fetch,
-            &format!("download {revision} from {url}"),
+        let mut remote = self.command(Some(&repo));
+        remote.args(["config", "remote.origin.url", url]);
+        self.run(&mut remote, "set up the cache", None, LOCAL_TIMEOUT)?;
+        self.download(
+            &repo,
+            &["--filter=blob:none", "--depth=1", "origin", revision],
             None,
-            NETWORK_TIMEOUT,
+            &format!("download {revision} from {url}"),
         )?;
         Ok(repo)
+    }
+
+    /// One change to a cache repository at a time; git fails on its own locks.
+    fn lock(&self, repo: &Path) -> Result<fs::File, SourceError> {
+        let path = repo.with_extension("lock");
+        let open = || {
+            fs::create_dir_all(&self.cache)?;
+            let file = fs::File::options()
+                .create(true)
+                .truncate(false)
+                .write(true)
+                .open(&path)?;
+            file.lock()?;
+            Ok(file)
+        };
+        open().map_err(|source| SourceError::Io {
+            path: path.clone(),
+            source,
+        })
+    }
+
+    fn download(
+        &self,
+        repo: &Path,
+        args: &[&str],
+        input: Option<Vec<u8>>,
+        action: &str,
+    ) -> Result<(), SourceError> {
+        let mut command = self.command(Some(repo));
+        command
+            .args(["fetch", "--quiet", "--no-tags", "--no-write-fetch-head"])
+            .args(args);
+        self.run(&mut command, action, input, NETWORK_TIMEOUT)
+            .map(drop)
+    }
+
+    /// Downloads those of `oids` that are not here yet, all in one request,
+    /// and returns the size of each.
+    pub(crate) fn ensure_blobs(
+        &self,
+        repo: &Path,
+        revision: &str,
+        oids: &[&str],
+    ) -> Result<HashMap<String, u64>, SourceError> {
+        let mut sizes = self.blob_sizes(repo, oids)?;
+        if sizes.len() == oids.iter().collect::<HashSet<_>>().len() {
+            return Ok(sizes);
+        }
+        let _lock = self.lock(repo)?;
+        let missing: BTreeSet<&str> = oids
+            .iter()
+            .copied()
+            .filter(|oid| !sizes.contains_key(*oid))
+            .collect();
+        let list: String = missing.iter().flat_map(|oid| [*oid, "\n"]).collect();
+        let action = "download files";
+        let some = ["--filter=blob:none", "--stdin", "origin"];
+        if let Err(error) = self.download(repo, &some, Some(list.into_bytes()), action) {
+            // Some servers list files without content but refuse requests for
+            // single files. Take the whole commit from those.
+            let all = ["--refetch", "--no-filter", "--depth=1", "origin", revision];
+            self.download(repo, &all, None, action).map_err(|_| error)?;
+        }
+        sizes = self.blob_sizes(repo, oids)?;
+        match oids.iter().find(|oid| !sizes.contains_key(**oid)) {
+            Some(_) => Err(SourceError::GitOutput(action.into())),
+            None => Ok(sizes),
+        }
+    }
+
+    /// Sizes of the blobs that are present locally.
+    fn blob_sizes(&self, repo: &Path, oids: &[&str]) -> Result<HashMap<String, u64>, SourceError> {
+        if oids.is_empty() {
+            return Ok(HashMap::new());
+        }
+        let mut command = self.command(Some(repo));
+        command.args(["cat-file", "--batch-check"]);
+        let input = oids.iter().flat_map(|oid| [*oid, "\n"]).collect::<String>();
+        let out = self.run(
+            &mut command,
+            "look in the cache",
+            Some(input.into_bytes()),
+            LOCAL_TIMEOUT,
+        )?;
+        // `<oid> blob <size>` or `<oid> missing`.
+        Ok(String::from_utf8_lossy(&out)
+            .lines()
+            .filter_map(|line| {
+                let (oid, rest) = line.split_once(' ')?;
+                Some((oid.to_string(), rest.strip_prefix("blob ")?.parse().ok()?))
+            })
+            .collect())
     }
 
     pub(crate) fn list_tree(
@@ -277,7 +367,7 @@ impl Git {
     ) -> Result<Vec<TreeEntry>, SourceError> {
         let action = "list the files in a commit";
         let mut command = self.command(Some(repo));
-        command.args(["ls-tree", "-r", "-t", "-z", "-l", "--full-tree", revision]);
+        command.args(["ls-tree", "-r", "-t", "-z", "--full-tree", revision]);
         let out = self.run(&mut command, action, None, LOCAL_TIMEOUT)?;
         out.split(|b| *b == 0)
             .filter(|record| !record.is_empty())
@@ -286,12 +376,10 @@ impl Git {
                     let text = std::str::from_utf8(record).ok()?;
                     let (meta, path) = text.split_once('\t')?;
                     let mut meta = meta.split_ascii_whitespace();
-                    let (mode, _, oid, size) =
-                        (meta.next()?, meta.next()?, meta.next()?, meta.next()?);
+                    let (mode, _, oid) = (meta.next()?, meta.next()?, meta.next()?);
                     Some(TreeEntry {
                         mode: mode.into(),
                         oid: oid.into(),
-                        size: size.parse().unwrap_or(0), // `-` for folders
                         path: path.into(),
                     })
                 };

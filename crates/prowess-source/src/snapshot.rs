@@ -3,7 +3,7 @@
 use crate::git::{Git, TreeEntry};
 use crate::{Origin, SourceError};
 use prowess_core::{FileSet, FileSetError, Limits, SKILL_FILE, Skill, is_ignored_component};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -112,14 +112,14 @@ impl Snapshot {
                     .filter(|entry| entry.mode == "040000")
                     .map(|entry| (entry.path.as_str(), entry.oid.as_str()))
                     .collect();
-                let files: Vec<(&str, &TreeEntry)> = entries
+                let mut files: Vec<(&str, &TreeEntry)> = entries
                     .iter()
-                    .filter(|entry| {
-                        entry.mode.starts_with("100") && entry.size <= self.limits.max_file_bytes
-                    })
+                    .filter(|entry| entry.mode.starts_with("100"))
                     .filter_map(|entry| Some((skill_folder(&entry.path)?, entry)))
                     .filter(|(folder, _)| is_searched(folder))
                     .collect();
+                let sizes = self.download(git, repo, files.iter().map(|(_, entry)| *entry))?;
+                files.retain(|(_, entry)| sizes[&entry.oid] <= self.limits.max_file_bytes);
                 let oids: Vec<&str> = files.iter().map(|(_, entry)| entry.oid.as_str()).collect();
                 for ((folder, _), bytes) in files.iter().zip(git.read_blobs(repo, &oids)?) {
                     let identity = folders.get(folder).map(|oid| oid.to_string());
@@ -175,6 +175,16 @@ impl Snapshot {
             .collect())
     }
 
+    fn download<'a>(
+        &self,
+        git: &Git,
+        repo: &Path,
+        entries: impl Iterator<Item = &'a TreeEntry>,
+    ) -> Result<HashMap<String, u64>, SourceError> {
+        let oids: Vec<&str> = entries.map(|entry| entry.oid.as_str()).collect();
+        git.ensure_blobs(repo, self.revision.as_deref().unwrap_or_default(), &oids)
+    }
+
     /// Loads all files of the skill at `path`, applying every safety check.
     pub fn load(&self, path: &str) -> Result<FileSet, SourceError> {
         let (git, repo, entries) = match &self.place {
@@ -195,11 +205,14 @@ impl Snapshot {
         if !inside.contains_key(SKILL_FILE) {
             return Err(SourceError::NoSkillAt(path.into()));
         }
-        // Checked from the listing, before any content is read.
+        // Checked before any content is downloaded or read, as far as possible:
+        // a server does not say how large a file is before sending it.
         if inside.len() > self.limits.max_files {
             return Err(FileSetError::TooManyFiles(self.limits.max_files).into());
         }
-        if inside.values().map(|entry| entry.size).sum::<u64>() > self.limits.max_total_bytes {
+        let regular = inside.values().filter(|entry| entry.mode != "160000");
+        let sizes = self.download(git, repo, regular.copied())?;
+        if sizes.values().sum::<u64>() > self.limits.max_total_bytes {
             return Err(FileSetError::TooLarge(self.limits.max_total_bytes).into());
         }
 

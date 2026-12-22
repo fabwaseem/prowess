@@ -232,3 +232,65 @@ fn local_folders() {
         assert_eq!(snapshot.load(path).unwrap().len(), 1);
     }
 }
+
+#[test]
+fn downloads_only_what_is_needed() {
+    let repo = Repo::new(&[
+        ("skills/a/SKILL.md", "---\nname: a\ndescription: d\n---\n"),
+        ("skills/a/run.py", "print(1)"),
+        ("huge.bin", "not needed"),
+    ]);
+    // Off by default for plain repositories; hosting services turn it on.
+    repo.up(&["config", "uploadpack.allowFilter", "true"]);
+    let revision = repo.up(&["rev-parse", "HEAD"]);
+    let huge = repo.up(&["rev-parse", "HEAD:huge.bin"]);
+    let script = repo.up(&["rev-parse", "HEAD:skills/a/run.py"]);
+
+    let cache = repo.dir.path().join("cache");
+    let has = |oid: &str| {
+        let bare = fs::read_dir(&cache)
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .find(|path| path.is_dir())
+            .unwrap();
+        let out = Command::new("git")
+            .env("GIT_NO_LAZY_FETCH", "1")
+            .arg("--git-dir")
+            .arg(bare)
+            .args(["cat-file", "-e", oid])
+            .output()
+            .unwrap();
+        out.status.success()
+    };
+    let origin = Origin::from_id(&format!("git:{}", repo.url()), Path::new("")).unwrap();
+    let snapshot = Snapshot::open(&repo.git, &origin, Some(&revision)).unwrap();
+    assert!(!has(&script) && !has(&huge));
+    assert_eq!(snapshot.load("skills/a").unwrap().len(), 2);
+    assert!(has(&script) && !has(&huge));
+
+    // Everything needed is now here, so the source may disappear.
+    fs::rename(repo.dir.path().join("up"), repo.dir.path().join("gone")).unwrap();
+    let snapshot = Snapshot::open(&repo.git, &origin, Some(&revision)).unwrap();
+    assert_eq!(snapshot.load("skills/a").unwrap().len(), 2);
+}
+
+#[test]
+fn several_commits_of_one_repository_at_once() {
+    let repo = Repo::new(&[("SKILL.md", "---\nname: a\ndescription: d0\n---\n")]);
+    let mut commits = vec![repo.up(&["rev-parse", "HEAD"])];
+    for i in 1..6 {
+        let text = format!("---\nname: a\ndescription: d{i}\n---\n");
+        commits.push(repo.commit(&[("SKILL.md", &text)]));
+    }
+    let origin = Origin::from_id(&format!("git:{}", repo.url()), Path::new("")).unwrap();
+    std::thread::scope(|scope| {
+        for (i, commit) in commits.iter().enumerate() {
+            let (git, origin) = (&repo.git, &origin);
+            scope.spawn(move || {
+                let snapshot = Snapshot::open(git, origin, Some(commit)).unwrap();
+                let wanted = format!("d{i}");
+                assert_eq!(snapshot.candidates[0].description(), Some(wanted.as_str()));
+            });
+        }
+    });
+}
