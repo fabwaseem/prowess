@@ -416,7 +416,8 @@ mod tests {
     proptest! {
         #[test]
         fn checksum_does_not_depend_on_insertion_order(
-            files in proptest::collection::btree_map("[a-z]{1,6}", "[a-z\r\n]{0,12}", 0..8)
+            // The `f` avoids names such as `nul`, which are refused on purpose.
+            files in proptest::collection::btree_map("f[a-z]{0,5}", "[a-z\r\n]{0,12}", 0..8)
         ) {
             let forward: Vec<_> = files.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
             let backward: Vec<_> = forward.iter().rev().copied().collect();

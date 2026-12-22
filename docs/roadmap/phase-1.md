@@ -63,4 +63,4 @@ Acceptance criteria pass on Windows, Linux and macOS in CI, and no critical bug 
 | Tests never touch the real home folder | Met |
 | Passing on Windows, Linux and macOS in CI | **Open.** Passes on Windows, and on Linux in a container. The workflows have never run, and macOS is untested |
 
-Before the first release: put the licence notices of the bundled dependencies into the archives, and check trademarks for the name.
+Before the first release: check trademarks for the name.

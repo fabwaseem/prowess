@@ -5,6 +5,8 @@ Format: [Keep a Changelog](https://keepachangelog.com). Versioning: [SemVer](htt
 ## [Unreleased]
 
 ### Added
+- `adopt`, which takes over skills installed by `npx skills`.
+- Downloads limited to the skills that are needed, in one request per source.
 - Command line with `install`, `remove`, `update`, `outdated`, `list`, `info`, `inspect`, `status`, `audit`, `validate`, `rollback`, `history`, `doctor`, `agents`, `search`, `source`, `clean` and `completions`.
 - Lockfile with commit and checksum, for projects and for the user account.
 - Changes that either happen completely or not at all, with crash recovery and rollback.

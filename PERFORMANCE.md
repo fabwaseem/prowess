@@ -46,6 +46,13 @@ Median of 21 runs from Git Bash, where starting any program at all takes 50 ms. 
 
 ### Network
 
-The first contact with `anthropics/skills` (4 MB) took 45 s here. Plain `git fetch` of the same commit took 77 s, so the connection was the limit. Later commands reuse the download and take 3 to 4 s to ask GitHub for changes. Fetching only the skills that are needed is planned for Phase 2.
+First look at `anthropics/skills`, a 4 MB repository, over a slow connection. One run each.
+
+| | Time | Downloaded |
+|---|---|---|
+| Whole commit, the first design | 45 s | 4 MB |
+| File list and `SKILL.md` files only, now | 4.8 s | under 0.2 MB |
+
+`adopt --dry-run` for 55 skills from several repositories took 106 s with one download per skill, and 35 s with one per source. Later commands take 3 to 4 s to ask GitHub for changes.
 
 Not measured: other hardware, Linux and macOS timings, memory use.

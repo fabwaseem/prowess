@@ -40,6 +40,7 @@ cargo install --locked --path crates/prowess-cli
 | `prowess install owner/repo/skill` | Install into this project; `--global` for your account |
 | `prowess install owner/repo@^1.2 --all` | Everything in a source, within a version range |
 | `prowess install` | Restore what the lockfile lists |
+| `prowess adopt` | Take over what `npx skills` installed |
 | `prowess outdated`, `update` | Check, then update |
 | `prowess status` | Has anything been edited or gone missing? |
 | `prowess audit`, `validate` | Look for danger; check against the specification |

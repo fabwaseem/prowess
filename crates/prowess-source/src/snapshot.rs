@@ -185,6 +185,31 @@ impl Snapshot {
         git.ensure_blobs(repo, self.revision.as_deref().unwrap_or_default(), &oids)
     }
 
+    /// Downloads several skills in one request, so that loading them needs no
+    /// more network. Paths that do not exist are left for `load` to report.
+    pub fn prefetch<'a>(
+        &self,
+        paths: impl IntoIterator<Item = &'a str>,
+    ) -> Result<(), SourceError> {
+        let Place::Git { git, repo, entries } = &self.place else {
+            return Ok(());
+        };
+        let folders: Vec<&str> = paths.into_iter().collect();
+        let wanted = |path: &str| {
+            folders.iter().any(|folder| {
+                folder.is_empty()
+                    || path
+                        .strip_prefix(folder)
+                        .is_some_and(|rest| rest.starts_with('/'))
+            })
+        };
+        let files = entries
+            .iter()
+            .filter(|entry| entry.mode.starts_with('1') && entry.mode != "160000")
+            .filter(|entry| wanted(&entry.path));
+        self.download(git, repo, files).map(drop)
+    }
+
     /// Loads all files of the skill at `path`, applying every safety check.
     pub fn load(&self, path: &str) -> Result<FileSet, SourceError> {
         let (git, repo, entries) = match &self.place {

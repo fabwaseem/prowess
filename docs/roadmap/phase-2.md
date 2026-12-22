@@ -10,9 +10,8 @@ Turn *Documented* into *Tested* and make switching from other tools painless.
 
 - Every agent in the matrix tested or honestly downgraded
 - `agents configure`: default agents per project and user
-- `adopt`: take over skills installed by hand, by `skills` or by `gh`, matching them to their source by checksum
+- `adopt` for skills installed by `gh`. For `npx skills` it is done
 - Optional links instead of copies (`--link`)
-- Download only the skills that are needed instead of the whole commit
 - Enable and disable a skill without removing it
 - Monorepo support: skills in subdirectories, reported per agent
 - More agents, chosen by request
@@ -20,7 +19,7 @@ Turn *Documented* into *Tested* and make switching from other tools painless.
 ## Technical tasks
 
 - Verification harness that installs an agent in a container or VM and asks it what it loaded
-- Reader for `skills-lock.json` and `~/.agents/.skill-lock.json`
+- Recognise older versions of a skill in `adopt`, by searching the source's history
 - Junctions on Windows, symlinks elsewhere, with loop checks
 - Per-agent precedence inside one scope
 

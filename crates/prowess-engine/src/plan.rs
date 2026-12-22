@@ -40,13 +40,18 @@ pub enum ProblemKind {
     /// A tag now points at another commit.
     TagMoved,
     GoneUpstream,
+    /// Another tool installed it, but the files are not what its source has.
+    Differs,
+    /// Nothing says where it came from.
+    UnknownOrigin,
+    SourceFailed,
 }
 
 impl ProblemKind {
     pub fn can_force(self) -> bool {
         matches!(
             self,
-            Self::Edited | Self::Unmanaged | Self::OtherSource | Self::TagMoved
+            Self::Edited | Self::Unmanaged | Self::OtherSource | Self::TagMoved | Self::Differs
         )
     }
 }
@@ -77,6 +82,14 @@ impl fmt::Display for Problem {
             }
             ProblemKind::Unreadable => write!(f, "{place} cannot be read safely: {detail}"),
             ProblemKind::TagMoved => write!(f, "`{name}`: {detail}"),
+            ProblemKind::Differs => write!(
+                f,
+                "`{name}` is an older or edited version of what {detail} has"
+            ),
+            ProblemKind::UnknownOrigin => {
+                write!(f, "`{name}` has no known source: {detail}")
+            }
+            ProblemKind::SourceFailed => write!(f, "could not check `{name}`: {detail}"),
             ProblemKind::GoneUpstream => write!(f, "`{name}` is no longer in {detail}"),
         }
     }

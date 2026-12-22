@@ -310,11 +310,17 @@ impl Git {
         revision: &str,
         oids: &[&str],
     ) -> Result<HashMap<String, u64>, SourceError> {
+        let total = oids.iter().collect::<HashSet<_>>().len();
         let mut sizes = self.blob_sizes(repo, oids)?;
-        if sizes.len() == oids.iter().collect::<HashSet<_>>().len() {
+        if sizes.len() == total {
             return Ok(sizes);
         }
         let _lock = self.lock(repo)?;
+        // Someone else may have downloaded them while we waited.
+        sizes = self.blob_sizes(repo, oids)?;
+        if sizes.len() == total {
+            return Ok(sizes);
+        }
         let missing: BTreeSet<&str> = oids
             .iter()
             .copied()

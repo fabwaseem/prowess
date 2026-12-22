@@ -1,6 +1,7 @@
 //! Everything that changes state: plans, transactions, the lockfile, history,
 //! diagnostics and the search catalogue. It never prints and never prompts.
 
+mod adopt;
 mod catalog;
 mod context;
 mod doctor;

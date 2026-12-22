@@ -13,7 +13,9 @@
 - [x] Adopt a folder whose content is already identical
 - [~] Interactive choice when a source has several skills: built and tried by hand in a Linux terminal, no automated test
 - [ ] Links instead of copies (Phase 2)
-- [ ] Take over skills from other tools (Phase 2)
+- [x] `adopt` skills that `npx skills` installed, without changing them
+- [x] Download only the skills that are needed
+- [ ] Adopt skills installed by `gh skill` (Phase 2)
 
 ## Keeping (Phase 1)
 

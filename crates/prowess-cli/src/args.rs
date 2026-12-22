@@ -72,6 +72,16 @@ pub enum Command {
   prowess install --frozen        the same in CI, without questions"
     )]
     Install(InstallArgs),
+    /// Take over skills that `npx skills` installed, without changing them
+    Adopt {
+        /// Only these skills
+        names: Vec<String>,
+        #[command(flatten)]
+        change: ChangeArgs,
+        /// Go ahead despite critical security findings
+        #[arg(long)]
+        allow_critical: bool,
+    },
     /// Remove installed skills
     #[command(visible_alias = "rm")]
     Remove {
@@ -233,6 +243,7 @@ impl Command {
     pub fn name(&self) -> &'static str {
         match self {
             Self::Install(_) => "install",
+            Self::Adopt { .. } => "adopt",
             Self::Remove { .. } => "remove",
             Self::Update { .. } => "update",
             Self::Outdated { .. } => "outdated",

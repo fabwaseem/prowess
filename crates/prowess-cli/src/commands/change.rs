@@ -9,7 +9,8 @@ use prowess_agents::{Agent, find};
 use prowess_audit::{Finding, Severity};
 use prowess_core::IssueLevel;
 use prowess_engine::{
-    Action, EngineError, Fetched, Plan, PlanItem, ScopeContext, Selection, UpdateState,
+    Action, EngineError, Fetched, Plan, PlanItem, Problem, ProblemKind, ScopeContext, Selection,
+    UpdateState,
 };
 use prowess_source::SourceSpec;
 use serde_json::json;
@@ -112,6 +113,43 @@ impl App<'_> {
         Ok(Selection::Named(chosen))
     }
 
+    pub fn adopt(
+        &self,
+        names: &[String],
+        args: &ChangeArgs,
+        allow_critical: bool,
+    ) -> Result<Outcome, Failure> {
+        let context = self.scope(args.scope.global)?;
+        self.ui.progress("Comparing with the original sources…");
+        let plan = self.engine.plan_adopt(&context, names, args.force)?;
+        let exit = self.report_skipped(&plan, "replaces these with the newest version");
+        let mut outcome = self.carry_out(&context, plan, args, args.yes, allow_critical)?;
+        if outcome.data["applied"] == true {
+            self.ui
+                .say("From now on, update these with prowess, not with `npx skills`.");
+        }
+        outcome.exit = outcome.exit.max(exit);
+        Ok(outcome)
+    }
+
+    /// Lists what a plan leaves alone and returns the exit code for it.
+    fn report_skipped(&self, plan: &Plan, force_does: &str) -> u8 {
+        for problem in &plan.skipped {
+            self.ui
+                .warn(format!("skipped: {}", clean(&problem.to_string())));
+        }
+        if plan.skipped.iter().any(|problem| problem.kind.can_force()) {
+            self.ui
+                .warn(format!("--force {force_does}, keeping a backup"));
+        }
+        let failed = |problem: &Problem| problem.kind == ProblemKind::SourceFailed;
+        match plan.skipped.as_slice() {
+            [] => 0,
+            skipped if skipped.iter().any(failed) => exit::FAILED,
+            _ => exit::DRIFT,
+        }
+    }
+
     pub fn remove(&self, names: &[String], args: &ChangeArgs) -> Result<Outcome, Failure> {
         let context = self.scope(args.scope.global)?;
         let plan = self.engine.plan_remove(&context, names, args.force)?;
@@ -153,20 +191,13 @@ impl App<'_> {
             }
         }
         let plan = self.engine.plan_update(&context, &checks, args.force)?;
-        for problem in &plan.skipped {
-            self.ui
-                .warn(format!("skipped: {}", clean(&problem.to_string())));
-        }
-        if plan.skipped.iter().any(|problem| problem.kind.can_force()) {
-            self.ui.warn("--force updates these too, keeping a backup");
-        }
-        let skipped = !plan.skipped.is_empty();
+        let skipped = self.report_skipped(&plan, "updates these too");
         let mut outcome = self.carry_out(&context, plan, args, args.yes, allow_critical)?;
         outcome.data["checks"] = json!(checks);
         if failed {
             outcome.exit = exit::FAILED;
-        } else if skipped {
-            outcome.exit = exit::DRIFT;
+        } else if skipped != 0 {
+            outcome.exit = skipped;
         }
         Ok(outcome)
     }

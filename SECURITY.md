@@ -22,6 +22,7 @@ A skill is text that an agent treats as instructions, plus files it may run. Ins
 | Oversized content | Caps on file count, file size and total | The download itself has no size limit, only a time limit |
 | Hidden instructions (bidi, tag characters) | Critical finding, blocks install | — |
 | Malicious visible instructions | Findings with evidence | **Novel wording will be missed** |
+| Another tool's lockfile names a hostile path or source | Checked like any typed source; files must match it exactly | — |
 | Name confusion | No implicit registry; an install always names its source | A lookalike owner name |
 | Control codes in skill text or server messages | Escaped before printing | — |
 | Secrets in output | URLs with embedded credentials are refused; evidence that looks like a secret is masked | — |

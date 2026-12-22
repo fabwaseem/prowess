@@ -432,3 +432,60 @@ fn hostile_text_is_escaped_and_output_is_plain_when_piped() {
     );
     assert!(run.out.contains("\\u{1b}[2J"), "{:?}", run.out);
 }
+
+#[test]
+fn adopts_skills_from_another_tool_without_touching_them() {
+    let world = World::new();
+    let copy = |name: &str| {
+        let text = read(&world.path(&format!("repo/skills/{name}/SKILL.md")));
+        world.write(&format!("project/.agents/skills/{name}/SKILL.md"), &text);
+    };
+    copy("a");
+    copy("b");
+    world.write(
+        "project/.agents/skills/own/SKILL.md",
+        &format!("---\nname: own\n{HEAD}"),
+    );
+    let entry = |name: &str| {
+        serde_json::json!({ "source": "x", "sourceType": "git", "sourceUrl": world.url(),
+            "skillPath": format!("skills/{name}/SKILL.md"), "computedHash": "" })
+    };
+    let lock =
+        serde_json::json!({ "version": 2, "skills": { "a": entry("a"), "b": entry("b"), "c": 1 } });
+    world.write("project/skills-lock.json", &lock.to_string());
+    world.skill("b", "newer");
+    world.commit("v1.1.0");
+
+    // A source that cannot be reached is a failure, not a missing skill.
+    fs::rename(world.path("repo"), world.path("away")).unwrap();
+    let data = world.json(&["adopt", "a", "--yes"], 1);
+    assert_eq!(data["plan"]["skipped"][0]["kind"], "source-failed");
+    fs::rename(world.path("away"), world.path("repo")).unwrap();
+
+    let data = world.json(&["adopt", "--yes"], 5);
+    assert_eq!(data["plan"]["items"][0]["name"], "a");
+    assert_eq!(data["plan"]["skipped"][0]["kind"], "differs");
+    assert_eq!(world.run(&["status"]).code, 0);
+    assert_eq!(
+        world.json(&["adopt", "own", "--yes"], 5)["plan"]["skipped"][0]["kind"],
+        "unknown-origin"
+    );
+    assert_eq!(
+        world.json(&["adopt", "nope", "--yes"], 1)["code"],
+        "not-installed"
+    );
+    let b = world.path("project/.agents/skills/b/SKILL.md");
+    assert!(read(&b).ends_with("one\n"));
+    assert_eq!(world.run(&["adopt", "b", "--force", "--yes"]).code, 0);
+    assert!(read(&b).ends_with("newer\n"));
+
+    // Undoing both leaves every file as it was.
+    assert_eq!(world.run(&["rollback", "--yes"]).code, 0);
+    assert!(read(&b).ends_with("one\n"));
+    assert_eq!(world.run(&["rollback", "1", "--yes"]).code, 0);
+    assert!(world.path("project/.agents/skills/a/SKILL.md").exists());
+    assert_eq!(
+        world.json(&["list"], 0)["scopes"][0]["installed"],
+        serde_json::json!([])
+    );
+}

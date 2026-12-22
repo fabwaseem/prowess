@@ -222,6 +222,8 @@ impl Engine {
         }
         let names: Vec<&str> = chosen.iter().filter_map(|c| c.name()).collect();
         let mut planner = Planner::new(context, format!("install {}", names.join(" ")), force)?;
+        let paths = chosen.iter().map(|candidate| candidate.path.as_str());
+        fetched.snapshot.prefetch(paths)?;
         for candidate in chosen {
             let files = fetched.snapshot.load(&candidate.path)?;
             let skill = usable(&candidate.path, &files)?;
@@ -291,7 +293,12 @@ impl Engine {
                 Origin::from_id(&key.0, &context.base)
                     .map_err(|error| error.to_string())
                     .and_then(|origin| {
+                        let wanted = entries.iter().filter(|entry| source_key(entry) == *key);
                         Snapshot::open(&self.git, &origin, key.1.as_deref())
+                            .and_then(|snapshot| {
+                                snapshot.prefetch(wanted.map(|entry| entry.path.as_str()))?;
+                                Ok(snapshot)
+                            })
                             .map_err(|error| error.to_string())
                     })
             },
@@ -333,9 +340,17 @@ impl Engine {
             .into_iter()
             .collect();
 
+        let mut paths: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        for entry in &entries {
+            let list = paths.entry(entry.source.clone()).or_default();
+            list.push(entry.path.clone());
+        }
+
         Ok(parallel(entries, |entry: &LockEntry| {
             let remote = remotes[&entry.source].as_ref().map_err(Clone::clone);
-            remote.and_then(|(origin, refs)| self.check_one(entry, origin, refs.as_ref()))
+            remote.and_then(|(origin, refs)| {
+                self.check_one(entry, origin, refs.as_ref(), &paths[&entry.source])
+            })
         })
         .into_iter()
         .map(|(entry, result)| {
@@ -357,6 +372,7 @@ impl Engine {
         entry: &LockEntry,
         origin: &Origin,
         refs: Option<&RemoteRefs>,
+        paths: &[String],
     ) -> Result<(UpdateState, Option<Update>), String> {
         let requested = match &entry.requested {
             Some(text) => Requested::parse(text)?,
@@ -395,6 +411,11 @@ impl Engine {
         let fetched = self
             .open(origin.clone(), requested, resolved)
             .map_err(text)?;
+        // The first check of a source downloads what all of them need.
+        fetched
+            .snapshot
+            .prefetch(paths.iter().map(String::as_str))
+            .map_err(|error| error.to_string())?;
         let candidates = &fetched.snapshot.candidates;
         let same_name = || {
             let mut found = candidates
@@ -564,7 +585,7 @@ impl Engine {
     }
 }
 
-fn usable(path: &str, files: &FileSet) -> Result<Skill, EngineError> {
+pub(crate) fn usable(path: &str, files: &FileSet) -> Result<Skill, EngineError> {
     let invalid = |reason: String| EngineError::InvalidSkill {
         path: path.into(),
         reason,
@@ -583,7 +604,7 @@ fn usable(path: &str, files: &FileSet) -> Result<Skill, EngineError> {
     Ok(skill)
 }
 
-fn version_of(resolved: Option<&Resolved>, skill: &Skill) -> Option<String> {
+pub(crate) fn version_of(resolved: Option<&Resolved>, skill: &Skill) -> Option<String> {
     resolved
         .and_then(|resolved| resolved.version.as_ref())
         .map(ToString::to_string)
@@ -592,7 +613,7 @@ fn version_of(resolved: Option<&Resolved>, skill: &Skill) -> Option<String> {
 
 /// Local folders inside a project are stored relative to it, so the lockfile
 /// works on other computers.
-fn lock_source(origin: &Origin, context: &ScopeContext) -> String {
+pub(crate) fn lock_source(origin: &Origin, context: &ScopeContext) -> String {
     let Origin::Local(path) = origin else {
         return origin.id();
     };

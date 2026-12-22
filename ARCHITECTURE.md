@@ -58,7 +58,7 @@ sequenceDiagram
 
 ## Reading from git without a checkout
 
-A checkout can run filters, create symlinks and collide on case-insensitive disks. We never do one. The source crate fetches a single commit into a bare cache repository, lists it with `git ls-tree`, and reads blobs with `git cat-file --batch`. Paths are validated before anything reaches the disk.
+A checkout can run filters, create symlinks and collide on case-insensitive disks. We never do one. The source crate fetches the file list of a single commit into a bare cache repository, then only the `SKILL.md` files, then only the skills that are needed. Content is read with `git cat-file --batch`. Servers that cannot send part of a commit send all of it. Paths are validated before anything reaches the disk.
 
 We use the user's `git` executable, not `git2`: it already has their credentials, proxies and SSH setup. Only `https`, `ssh` and `file` transports are allowed, prompts are disabled, and submodules are never fetched.
 

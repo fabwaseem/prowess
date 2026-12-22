@@ -31,6 +31,11 @@ pub fn run(command: Command, ui: &Ui) -> Result<Outcome, Failure> {
     let app = App::new(ui)?;
     match command {
         Command::Install(args) => app.install(args),
+        Command::Adopt {
+            names,
+            change,
+            allow_critical,
+        } => app.adopt(&names, &change, allow_critical),
         Command::Remove { names, change } => app.remove(&names, &change),
         Command::Update {
             names,

@@ -29,7 +29,7 @@ Prowess is local-first, and its source is public. It needs no account, no daemon
 |---|---|---|---|---|
 | [0 Research and architecture](docs/roadmap/phase-0.md) | Decisions grounded in evidence | M | — | Done |
 | [1 Core engine and CLI](docs/roadmap/phase-1.md) | A safe, useful local package manager | L | 0 | Built; waiting for CI on macOS |
-| [2 Agent integrations](docs/roadmap/phase-2.md) | Every listed agent tested | L | 1 | Planned |
+| [2 Agent integrations](docs/roadmap/phase-2.md) | Every listed agent tested | L | 1 | Started: `adopt`, smaller downloads |
 | [3 Advanced package management](docs/roadmap/phase-3.md) | Manifest and dependency resolution | L | 1 | Planned |
 | [4 Security and quality](docs/roadmap/phase-4.md) | Policy, scoring, recommendations | L | 1 | Planned |
 | [5 Registry and discovery](docs/roadmap/phase-5.md) | Search beyond your own sources | XL | 3, 4 | Planned |
