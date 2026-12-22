@@ -540,7 +540,8 @@ impl<'a> Planner<'a> {
     /// For commands where leaving something out is acceptable if reported.
     pub fn finish(mut self) -> Plan {
         for item in &self.plan.items {
-            let writes = item.action != Action::Unchanged;
+            // Taking a skill away from the agents is always allowed.
+            let writes = !matches!(item.action, Action::Unchanged | Action::Disable);
             if let Some(entry) = item.after.as_ref().filter(|_| writes) {
                 let violations = self.policies.check(entry, &item.findings);
                 self.plan.violations.extend(violations);

@@ -205,14 +205,23 @@ impl App<'_> {
 
     /// One skill that cannot be read must not hide the findings in the rest.
     fn write_sarif(&self, file: &Path, results: &[Audited]) -> Result<(), Failure> {
-        // Absolute paths would mean nothing to whoever reads the report.
+        // Absolute paths would mean nothing to whoever reads the report, and
+        // would tell them the user's name.
         let root = find_project_root(&self.cwd, &self.engine.environment().home);
+        // Skills are listed by their real path, and this one may be a link.
+        let root = std::fs::canonicalize(&root).unwrap_or(root);
         let root = format!("{}/", path(&root).replace('\\', "/"));
         let folders: Vec<String> = results
             .iter()
             .map(|result| {
                 let place = result.place.replace('\\', "/");
-                place.strip_prefix(&root).unwrap_or(&place).to_string()
+                let inside = place.strip_prefix(&root);
+                let outside = if Path::new(&result.place).is_absolute() {
+                    &result.name
+                } else {
+                    &place
+                };
+                inside.unwrap_or(outside).to_string()
             })
             .collect();
         let findings = results.iter().zip(&folders).flat_map(|(result, folder)| {
