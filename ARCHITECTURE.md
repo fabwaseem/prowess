@@ -114,6 +114,7 @@ targets = [".agents/skills", ".claude/skills"]
 
 - Entries are sorted and carry no timestamps, so merges stay small.
 - `requested` is what the user asked for; `revision` is what they got. `update` moves the second within the first.
+- A disabled skill has its folders under `disabled` instead of `targets`, so that `enable` can put them back.
 - `version` is copied from the matching tag or from `metadata.version`. It is the author's claim and is never used for trust.
 - Unknown lockfile versions are refused, not guessed at.
 

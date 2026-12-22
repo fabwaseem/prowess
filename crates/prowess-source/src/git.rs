@@ -515,10 +515,18 @@ impl Git {
         if list.is_empty() {
             return Ok(());
         }
-        let mut command = self.command(Some(repo));
-        command.args(["hash-object", "-w", "--no-filters", "--stdin-paths"]);
         let action = "copy files into the cache";
-        self.run(&mut command, action, Some(list.into_bytes()), LOCAL_TIMEOUT)
+        let mut exact = self.command(Some(repo));
+        exact.args(["hash-object", "-w", "--no-filters", "--stdin-paths"]);
+        self.run(&mut exact, action, Some(list.clone().into()), LOCAL_TIMEOUT)?;
+        // Installers on Windows may have changed the line ends. No attributes
+        // are read, because those could name programs to run on each file.
+        let mut unix = self.command(Some(repo));
+        unix.env("GIT_ATTR_NOSYSTEM", "1")
+            .args(["-c", "core.attributesFile=/dev/null"])
+            .args(["-c", "core.autocrlf=input", "-c", "core.safecrlf=false"])
+            .args(["hash-object", "-w", "--stdin-paths"]);
+        self.run(&mut unix, action, Some(list.into()), LOCAL_TIMEOUT)
             .map(drop)
     }
 

@@ -53,6 +53,12 @@ First look at `anthropics/skills`, a 4 MB repository, over a slow connection. On
 | Whole commit, the first design | 45 s | 4 MB |
 | File list and `SKILL.md` files only, now | 4.8 s | under 0.2 MB |
 
-`adopt --dry-run` for 55 skills from several repositories took 106 s with one download per skill, and 35 s with one per source. Later commands take 3 to 4 s to ask GitHub for changes.
+`adopt --dry-run` for 55 skills from six repositories, including a search of the last 100 commits, took 79 s the first time and about 15 s after that. Three things made the difference:
+
+- Files that are already installed are not downloaded again, also when an installer changed their line ends. One skill has 1,631 files; without this the first run took 241 s.
+- The newest commit is fetched directly. Listing all branches of one repository first took more than a minute.
+- A skill over the size limits is refused before its files are downloaded.
+
+These figures come from one computer on a slow connection and vary from run to run.
 
 Not measured: other hardware, Linux and macOS timings, memory use.

@@ -321,6 +321,7 @@ fn local_copies_are_used_instead_of_downloading() {
     let repo = Repo::new(&[
         ("a/SKILL.md", "---\nname: a\ndescription: d\n---\n"),
         ("a/same.txt", "same\r\n"),
+        ("a/unix.txt", "unix\n"),
     ]);
     repo.up(&["config", "uploadpack.allowFilter", "true"]);
     let snapshot = repo.open("").unwrap();
@@ -328,8 +329,10 @@ fn local_copies_are_used_instead_of_downloading() {
         .unwrap()
         .join("mine é.txt");
     fs::write(&mine, "same\r\n").unwrap();
-    snapshot.seed(&[mine]).unwrap();
+    let windows = repo.dir.path().join("windows.txt");
+    fs::write(&windows, "unix\r\n").unwrap();
+    snapshot.seed(&[mine, windows]).unwrap();
 
     fs::rename(repo.dir.path().join("up"), repo.dir.path().join("gone")).unwrap();
-    assert_eq!(snapshot.load("a").unwrap().len(), 2);
+    assert_eq!(snapshot.load("a").unwrap().len(), 3);
 }
