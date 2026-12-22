@@ -19,32 +19,37 @@ Bold marks the directory the vendor treats as native. Every directory listed is 
 |---|---|---|---|---|---|
 | Claude Code | `claude-code` | **Tested** | **`.claude/skills`** | **`~/.claude/skills`** | **User wins** |
 | OpenCode | `opencode` | **Tested** | **`.opencode/skills`**, `.claude/skills`, `.agents/skills` | **`~/.config/opencode/skills`**, `~/.claude/skills`, `~/.agents/skills` | Project wins |
-| OpenAI Codex | `codex` | Documented | **`.agents/skills`** | **`~/.agents/skills`** | Both listed |
-| GitHub Copilot | `github-copilot` | Documented | **`.github/skills`**, `.claude/skills`, `.agents/skills` | **`~/.copilot/skills`**, `~/.agents/skills` | Not stated |
-| Gemini CLI | `gemini-cli` | Documented | **`.gemini/skills`**, `.agents/skills` | **`~/.gemini/skills`**, `~/.agents/skills` | Project wins |
+| OpenAI Codex | `codex` | **Tested** | **`.agents/skills`** | **`~/.agents/skills`** | Both listed |
+| GitHub Copilot | `github-copilot` | **Tested** | **`.github/skills`**, `.claude/skills`, `.agents/skills` | **`~/.copilot/skills`**, `~/.agents/skills` | Project wins |
+| Gemini CLI | `gemini-cli` | **Tested** | **`.gemini/skills`**, `.agents/skills` | **`~/.gemini/skills`**, `~/.agents/skills` | Project wins |
 | Windsurf (Devin Desktop) | `windsurf` | Documented | **`.devin/skills`**, `.windsurf/skills`, `.agents/skills` | **`~/.config/devin/skills`**, `~/.agents/skills` | Not stated |
-| Cline | `cline` | Documented | **`.cline/skills`**, `.clinerules/skills`, `.claude/skills` | **`~/.cline/skills`** | **User wins** |
+| Cline | `cline` | **Tested** | **`.cline/skills`**, `.clinerules/skills`, `.claude/skills`, `.agents/skills` | **`~/.cline/skills`**, `~/.agents/skills` | **User wins** |
 | Roo Code | `roo` | Documented | **`.roo/skills`**, `.agents/skills` | **`~/.roo/skills`**, `~/.agents/skills` | Project wins |
 | Cursor | `cursor` | Reported | `.agents/skills` | `~/.cursor/skills` | Not stated |
 | Continue | — | Unsupported | — | — | — |
 
 ### Real checks
 
-`scripts/verify-agents.sh` installs a skill into a temporary project and asks the agent which skills it has loaded.
+Two scripts ask the real programs which skills they see. `scripts/verify-agents.sh` checks a skill that Prowess installed. `scripts/probe-agents.sh` runs in a container and checks every folder in the matrix, for projects and for the user, and which copy wins.
 
 | Agent | Version | OS | Date | How |
 |---|---|---|---|---|
-| Claude Code | 2.1.337 | Windows 11 x64 | 2026-12-22 | `claude -p "/context"` listed it as a project skill |
-| OpenCode | 2.3.2 | Windows 11 x64 | 2026-12-22 | `GET /api/skill` returned its path |
+| Claude Code | 2.1.337 | Windows 11 x64 | 2026-12-22 | `claude -p "/context"`; copies compared with a temporary settings folder |
+| OpenCode | 2.3.2 | Windows 11 x64 | 2026-12-22 | `GET /api/skill`; copies compared with a temporary settings folder |
+| OpenAI Codex | 0.179.0 | Debian 12 x64 | 2026-12-22 | `codex debug prompt-input` |
+| GitHub Copilot CLI | 1.0.129 | Debian 12 x64 | 2026-12-22 | `copilot skill list` |
+| Gemini CLI | 0.74.1 | Debian 12 x64 | 2026-12-22 | `gemini skills list` |
+| Cline CLI | 3.0.77 | Debian 12 x64 | 2026-12-22 | `cline config --json` |
 
-These checks cover project installs. User folders and the last column of the matrix still rest on documentation.
+Not checked: the Copilot and Cline extensions for editors, which may differ from their command-line versions. Windsurf, Roo Code and Cursor have no command that lists skills without an account, as far as we know.
 
 Notes:
 - **Gemini CLI:** its docs say it was replaced by Antigravity CLI on 2026-06-18. The adapter stays for existing installs.
 - **Cursor:** its documentation URL now redirects to a different host, so paths come from `gh` and Vercel's tool, which disagree on the user directory. We follow `gh`.
 - **Continue:** other tools list `.continue/skills`, but the Continue docs we read describe rules, not skills. We do not offer it.
-- **Cline:** other tools place Cline skills in `.agents/skills`. Cline's docs do not list that directory.
-- **Codex:** follows symlinks and reads every parent up to the repository root.
+- **Cline:** reads `.agents/skills` too, which its documentation does not mention.
+- **Trust:** Gemini CLI and Cline ignore project skills until you trust the folder in the agent.
+- **Codex:** also reads `.codex/skills` in projects and the home folder, which its documentation does not mention. Prowess does not use it. Codex follows symlinks and reads every parent up to the repository root.
 
 ## Capability support
 
@@ -72,8 +77,8 @@ Given the agents you want and the directories each one reads, Prowess picks the 
 | OS | Status |
 |---|---|
 | Windows 11 x64 | Developed and tested here |
-| Linux x64 | All tests pass in a Debian 12 container with git 2.39; no agent was run there |
-| macOS arm64 | In the CI matrix; never run |
+| Linux x64 | All tests pass in a Debian 12 container with git 2.39; four agents checked, see above |
+| macOS arm64 | In the CI matrix; no machine has been assigned yet |
 | Windows ARM64, Linux ARM64, macOS x64 | Never built. The release workflow covers Linux ARM64 only |
 
 ## Sources

@@ -61,6 +61,6 @@ Acceptance criteria pass on Windows, Linux and macOS in CI, and no critical bug 
 | Unreachable remote never exits 0 | Met |
 | Both agents list an installed skill | Met on Windows |
 | Tests never touch the real home folder | Met |
-| Passing on Windows, Linux and macOS in CI | **Open.** Passes on Windows, and on Linux in a container. The workflows have never run, and macOS is untested |
+| Passing on Windows, Linux and macOS in CI | **Open.** Windows and Linux pass. GitHub has not assigned a macOS machine yet |
 
 Before the first release: check trademarks for the name.

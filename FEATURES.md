@@ -13,7 +13,7 @@
 - [x] Adopt a folder whose content is already identical
 - [~] Interactive choice when a source has several skills: built and tried by hand in a Linux terminal, no automated test
 - [ ] Links instead of copies (Phase 2)
-- [x] `adopt` skills that `npx skills` installed, without changing them
+- [x] `adopt` skills that `npx skills` installed, without changing them, also older versions
 - [x] Download only the skills that are needed
 - [ ] Adopt skills installed by `gh skill` (Phase 2)
 
@@ -21,6 +21,7 @@
 
 - [x] `list`, `info`, `remove`, including skills from other tools in the lists
 - [x] `outdated` and `update`, with changed files and *new* findings shown
+- [x] `disable` and `enable` a skill without forgetting it
 - [x] Notice moved tags, skills gone from their source, and unreachable sources
 - [x] Lockfile with commit and checksum; `install --frozen` for CI
 - [x] `status`: compare every installed file with the lockfile
@@ -46,8 +47,9 @@
 ## Agents
 
 - [x] Nine agents in the table, detected by program or settings folder
-- [x] Claude Code and OpenCode checked against the real program, by script
-- [ ] The other seven checked the same way (Phase 2)
+- [x] Claude Code, OpenCode, Codex, Copilot, Gemini and Cline checked against the real programs
+- [x] Default agents: `agents --set-default`
+- [ ] Windsurf, Roo Code and Cursor checked the same way (Phase 2)
 
 See [COMPATIBILITY.md](COMPATIBILITY.md).
 

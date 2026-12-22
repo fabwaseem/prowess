@@ -8,18 +8,16 @@ Turn *Documented* into *Tested* and make switching from other tools painless.
 
 ## Features
 
-- Every agent in the matrix tested or honestly downgraded
-- `agents configure`: default agents per project and user
+- Windsurf, Roo Code and Cursor tested or honestly downgraded. Six agents are done
+- Default agents per project. For the user it is done: `agents --set-default`
 - `adopt` for skills installed by `gh`. For `npx skills` it is done
 - Optional links instead of copies (`--link`)
-- Enable and disable a skill without removing it
 - Monorepo support: skills in subdirectories, reported per agent
 - More agents, chosen by request
 
 ## Technical tasks
 
 - Verification harness that installs an agent in a container or VM and asks it what it loaded
-- Recognise older versions of a skill in `adopt`, by searching the source's history
 - Junctions on Windows, symlinks elsewhere, with loop checks
 - Per-agent precedence inside one scope
 
