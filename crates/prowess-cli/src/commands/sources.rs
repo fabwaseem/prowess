@@ -9,7 +9,8 @@ use prowess_engine::{find_project_root, technologies};
 use prowess_source::{Origin, SourceSpec};
 use serde_json::json;
 
-const NO_SOURCES: &str = "No sources yet. Add one: `prowess source add owner/repo`.";
+const NO_SOURCES: &str =
+    "No sources yet. Add one: `prowess source add owner/repo` or `web:example.com`.";
 
 impl App<'_> {
     fn catalog(&self) -> Result<Catalog, Failure> {
@@ -163,18 +164,16 @@ impl App<'_> {
     }
 }
 
-/// Only whole remote repositories make sense in the catalogue.
+/// Only whole repositories and websites make sense in the catalogue.
 fn catalog_id(source: &str) -> Result<String, Failure> {
     let spec = SourceSpec::parse(source)?;
     if spec.skill.is_some() || !spec.requested.to_string().is_empty() {
         return Err(Failure::usage(
-            "add a whole repository, without a skill or version",
+            "add a whole repository or website, without a skill or version",
         ));
     }
     match spec.origin {
-        Origin::Web(_) | Origin::Local(_) => {
-            Err(Failure::usage("only git repositories can be added"))
-        }
+        Origin::Local(_) => Err(Failure::usage("a folder cannot be added")),
         origin => Ok(origin.id()),
     }
 }

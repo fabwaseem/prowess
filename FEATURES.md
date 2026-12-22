@@ -46,9 +46,8 @@
 
 ## Finding (Phase 1)
 
-- [x] `search` over sources you add, without a network
+- [x] `search` over repositories and websites you add, without a network
 - [x] Websites that publish an Agent Skills index, version 0.2.0: `web:example.com`. Tried by hand with Cloudflare and Vercel, on Windows and Linux (Phase 5)
-- [ ] Websites in `search` (Phase 5)
 - [x] `recommend` from the project's own files, each with its evidence (Phase 4)
 - [ ] Registries, categories, trending (Phase 5)
 

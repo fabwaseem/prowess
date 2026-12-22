@@ -4,7 +4,9 @@
 
 **Done:** the client for the discovery draft (`web:example.com`), checked with Cloudflare and Vercel. A site keeps only its newest version, so `install --frozen` fails once the site has changed; `update` accepts the new one.
 
-**Left:** websites in `search`, and everything that needs a server someone runs and moderates.
+Websites can also be added to `search`.
+
+**Left:** everything that needs a server someone runs and moderates.
 
 ## Objective
 

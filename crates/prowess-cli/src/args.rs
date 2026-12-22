@@ -281,11 +281,11 @@ pub struct InstallArgs {
 
 #[derive(Debug, Subcommand)]
 pub enum SourceCommand {
-    /// Add a repository to the search catalogue
+    /// Add a repository, or a website such as web:example.com, to the search catalogue
     Add { source: String },
-    /// List added repositories
+    /// List added sources
     List,
-    /// Remove a repository from the catalogue; installed skills stay
+    /// Remove a source from the catalogue; installed skills stay
     Remove { source: String },
     /// Fetch the latest skill lists
     Refresh,

@@ -4,6 +4,9 @@ Format: [Keep a Changelog](https://keepachangelog.com). Versioning: [SemVer](htt
 
 ## [Unreleased]
 
+### Added
+- `source add` takes websites, so `search` and `recommend` cover them.
+
 ## [0.1.0] - 2026-12-23
 
 The first release.
