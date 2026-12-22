@@ -154,6 +154,14 @@ Commit both files. The format is described in [Project file and policies](docs/P
 
 ### Use it in CI
 
+On GitHub, one step checks that the skills match `prowess.lock`, follow your policy and show no serious danger signs:
+
+```yaml
+- uses: fabwaseem/prowess@main
+```
+
+The options are in [action.yml](action.yml). Anywhere else, use the commands:
+
 ```sh
 prowess install --frozen              # exactly what the lockfile says, or fail
 prowess status                        # exit 5 if files differ from it

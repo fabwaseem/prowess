@@ -1,0 +1,85 @@
+name: Set up Prowess
+description: Install the Prowess command line and check the AI agent skills of a repository.
+branding:
+  icon: package
+  color: yellow
+
+inputs:
+  version:
+    description: A version such as 0.1.0, or "latest".
+    default: latest
+  check:
+    description: >
+      Whether to check the repository's skills: that they match prowess.lock,
+      follow the policy, and show no serious danger signs. Set to "false" to
+      only install the command.
+    default: "true"
+  fail-on:
+    description: The lowest severity of a finding that fails the check (low, medium, high or critical).
+    default: high
+  sarif:
+    description: Also write the findings to this file, for GitHub code scanning.
+    default: ""
+
+outputs:
+  version:
+    description: The version that was installed.
+    value: ${{ steps.install.outputs.version }}
+
+runs:
+  using: composite
+  steps:
+    - id: install
+      shell: bash
+      # Inputs are only ever read as variables, never written into the script.
+      env:
+        WANTED: ${{ inputs.version }}
+        GH_TOKEN: ${{ github.token }}
+        REPO: fabwaseem/prowess
+      run: |
+        set -euo pipefail
+        case "$RUNNER_OS-$RUNNER_ARCH" in
+          Linux-X64) target=x86_64-unknown-linux-gnu.tar.gz ;;
+          Linux-ARM64) target=aarch64-unknown-linux-gnu.tar.gz ;;
+          macOS-ARM64) target=aarch64-apple-darwin.tar.gz ;;
+          Windows-X64) target=x86_64-pc-windows-msvc.zip ;;
+          *) echo "::error::Prowess has no build for $RUNNER_OS on $RUNNER_ARCH"; exit 1 ;;
+        esac
+        if [ "$WANTED" = latest ]; then
+          tag=$(gh release view --repo "$REPO" --json tagName --jq .tagName)
+        else
+          tag="v${WANTED#v}"
+        fi
+        [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "::error::$tag is not a version"; exit 1; }
+        folder=$(mktemp -d)
+        cd "$folder"
+        file="prowess-$tag-$target"
+        gh release download "$tag" --repo "$REPO" --pattern "$file" --pattern SHA256SUMS
+        # The line for this file has to exist and has to be right.
+        grep -E "[ *]$file\$" SHA256SUMS > expected
+        if command -v sha256sum >/dev/null; then sha256sum --check --strict expected; else shasum -a 256 --check expected; fi
+        case "$file" in
+          *.zip) unzip -q "$file" ;;
+          *) tar -xzf "$file" ;;
+        esac
+        program=$(find . -type f \( -name prowess -o -name prowess.exe \) | head -n 1)
+        [ -n "$program" ] || { echo "::error::$file does not contain prowess"; exit 1; }
+        bin=$(cd "$(dirname "$program")" && pwd)
+        if [ "$RUNNER_OS" = Windows ]; then bin=$(cygpath -w "$bin"); fi
+        echo "$bin" >> "$GITHUB_PATH"
+        echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+
+    - if: ${{ inputs.check == 'true' }}
+      shell: bash
+      env:
+        FAIL_ON: ${{ inputs.fail-on }}
+        SARIF: ${{ inputs.sarif }}
+      run: |
+        failed=0
+        # All three run, so that one failure does not hide another.
+        prowess status || failed=1
+        prowess policy || failed=1
+        options=(--fail-on "$FAIL_ON")
+        if [ -n "$SARIF" ]; then options+=(--sarif "$SARIF"); fi
+        prowess audit "${options[@]}" || failed=1
+        exit "$failed"
