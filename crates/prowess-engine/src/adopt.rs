@@ -155,13 +155,26 @@ impl Engine {
 
     /// The version each source offers now.
     fn fetch_heads(&self, context: &ScopeContext, folders: &Folders, claims: &Claims) -> Sources {
+        let claims_of = claims;
         let wanted: BTreeMap<Request, Vec<&Claim>> =
             group(folders, claims, |claim| Some(claim.request(None)));
         parallel(wanted.into_iter().collect(), |(_, claims)| {
             let fetched = self.fetch(&claims[0].spec, &context.base);
             let fetched = fetched.map_err(|error| error.to_string())?;
-            let paths = claims.iter().map(|claim| claim.path.as_str());
-            let ready = fetched.snapshot.prefetch(paths);
+            let source = claims[0].spec.origin.id();
+            let local = folders.iter().filter(|(name, _)| {
+                matches!(claims_of.get(*name), Some(Ok(claim)) if claim.spec.origin.id() == source)
+            });
+            let mut files = Vec::new();
+            for place in local.flat_map(|(_, found)| found) {
+                if let Folder::Files(set) = read_folder(&place.path) {
+                    files.extend(set.iter().map(|(name, _)| place.path.join(name)));
+                }
+            }
+            let ready = fetched.snapshot.seed(&files).and_then(|()| {
+                let paths = claims.iter().map(|claim| claim.path.as_str());
+                fetched.snapshot.prefetch(paths)
+            });
             ready.map_err(|error| error.to_string())?;
             Ok(fetched)
         })
@@ -195,7 +208,9 @@ impl Engine {
                 .load(&claim.path)
                 .map(|files| files.checksum())
                 .ok();
-            if sums.iter().any(|sum| *sum != current) {
+            // A folder that cannot be read, often because it is too large,
+            // could not be adopted at any version.
+            if sums.iter().all(Option::is_some) && sums.iter().any(|sum| *sum != current) {
                 let item = (name.clone(), claim.path.clone(), tree.clone());
                 open.entry(request).or_default().push(item);
             }

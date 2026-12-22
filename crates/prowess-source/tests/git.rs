@@ -315,3 +315,21 @@ fn a_skill_with_too_many_files_is_refused_before_it_is_downloaded() {
         Err(SourceError::Files(FileSetError::TooManyFiles(_)))
     ));
 }
+
+#[test]
+fn local_copies_are_used_instead_of_downloading() {
+    let repo = Repo::new(&[
+        ("a/SKILL.md", "---\nname: a\ndescription: d\n---\n"),
+        ("a/same.txt", "same\r\n"),
+    ]);
+    repo.up(&["config", "uploadpack.allowFilter", "true"]);
+    let snapshot = repo.open("").unwrap();
+    let mine = fs::canonicalize(repo.dir.path())
+        .unwrap()
+        .join("mine é.txt");
+    fs::write(&mine, "same\r\n").unwrap();
+    snapshot.seed(&[mine]).unwrap();
+
+    fs::rename(repo.dir.path().join("up"), repo.dir.path().join("gone")).unwrap();
+    assert_eq!(snapshot.load("a").unwrap().len(), 2);
+}

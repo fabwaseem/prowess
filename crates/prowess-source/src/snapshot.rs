@@ -195,6 +195,14 @@ impl Snapshot {
         git.ensure_blobs(repo, self.revision.as_deref().unwrap_or_default(), &oids)
     }
 
+    /// Offers local copies of files, so that identical ones are not downloaded.
+    pub fn seed(&self, files: &[PathBuf]) -> Result<(), SourceError> {
+        match &self.place {
+            Place::Git { git, repo, .. } => git.seed(repo, files),
+            Place::Local(_) => Ok(()),
+        }
+    }
+
     /// Downloads several skills in one request, so that loading them needs no
     /// more network. Paths that do not exist or hold
     /// too many files are left for `load` to report.

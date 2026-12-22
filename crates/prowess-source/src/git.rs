@@ -333,11 +333,15 @@ impl Git {
         let list: String = missing.iter().flat_map(|oid| [*oid, "\n"]).collect();
         let action = "download files";
         let some = ["--filter=blob:none", "--stdin", "origin"];
-        if let Err(error) = self.download(repo, &some, Some(list.into_bytes()), action) {
+        match self.download(repo, &some, Some(list.into_bytes()), action) {
             // Some servers list files without content but refuse requests for
-            // single files. Take the whole commit from those.
-            let all = ["--refetch", "--no-filter", "--depth=1", "origin", revision];
-            self.download(repo, &all, None, action).map_err(|_| error)?;
+            // single files. Take the whole commit from those, but not after a
+            // network failure, which more downloading would only make worse.
+            Err(SourceError::Git { detail, .. }) if refuses_objects(&detail) => {
+                let all = ["--refetch", "--no-filter", "--depth=1", "origin", revision];
+                self.download(repo, &all, None, action)?;
+            }
+            result => result?,
         }
         sizes = self.blob_sizes(repo, oids)?;
         match oids.iter().find(|oid| !sizes.contains_key(**oid)) {
@@ -346,9 +350,9 @@ impl Git {
         }
     }
 
-    /// Finds the newest commits, among the last `depth` up to `head`, in which a folder had
-    /// exactly the wanted content. `wanted` holds paths and git tree IDs. The
-    /// files of the versions found are downloaded too.
+    /// Finds the newest commits, among the last `depth` up to `head`, in which
+    /// a folder had exactly the wanted content. `wanted` holds paths and git
+    /// tree IDs. The files of the versions found are downloaded too.
     pub fn find_versions(
         &self,
         url: &str,
@@ -429,6 +433,27 @@ impl Git {
             }
         }
         Ok(found)
+    }
+
+    /// Copies files into the cache, so that identical ones are not downloaded.
+    /// Git finds content by its hash, so other files are never mistaken for it.
+    pub(crate) fn seed(&self, repo: &Path, files: &[PathBuf]) -> Result<(), SourceError> {
+        let mut list = String::new();
+        for file in files {
+            // Git does not accept the long form of Windows paths. A name with
+            // a line break cannot be passed at all, and is downloaded instead.
+            if let Some(path) = file.to_str().filter(|path| !path.contains(['\n', '\r'])) {
+                list.extend([path.strip_prefix(r"\\?\").unwrap_or(path), "\n"]);
+            }
+        }
+        if list.is_empty() {
+            return Ok(());
+        }
+        let mut command = self.command(Some(repo));
+        command.args(["hash-object", "-w", "--no-filters", "--stdin-paths"]);
+        let action = "copy files into the cache";
+        self.run(&mut command, action, Some(list.into_bytes()), LOCAL_TIMEOUT)
+            .map(drop)
     }
 
     /// Sizes of the blobs that are present locally.
@@ -522,6 +547,12 @@ impl Git {
         }
         Ok(blobs)
     }
+}
+
+fn refuses_objects(detail: &str) -> bool {
+    ["unadvertised object", "not our ref"]
+        .iter()
+        .any(|text| detail.contains(text))
 }
 
 /// Turns git's most common failures into something a person can act on.
