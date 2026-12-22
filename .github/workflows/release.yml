@@ -34,6 +34,10 @@ jobs:
       # No build cache here: a release should not depend on earlier runs.
       - run: cargo test --workspace --locked
       - run: cargo build --release --locked -p prowess-cli
+      - name: List the licences of the libraries inside
+        run: |
+          cargo install --locked --version 0.9.3 --features cli cargo-about
+          cargo about generate --locked --fail -m crates/prowess-cli/Cargo.toml -o THIRD-PARTY.txt about.hbs
       - name: Pack
         env:
           NAME: prowess-${{ github.ref_name }}-${{ matrix.target }}
@@ -42,7 +46,7 @@ jobs:
           cp target/release/prowess* "dist/$NAME/" 2>/dev/null || true
           rm -f "dist/$NAME"/*.d "dist/$NAME"/*.pdb
           test -f "dist/$NAME/prowess" || test -f "dist/$NAME/prowess.exe"
-          cp README.md LICENSE.md NOTICE "dist/$NAME/"
+          cp README.md LICENSE.md NOTICE THIRD-PARTY.txt "dist/$NAME/"
           cd dist
           if [ "$RUNNER_OS" = Windows ]; then 7z a "$NAME.zip" "$NAME"; else tar czf "$NAME.tar.gz" "$NAME"; fi
           rm -r "$NAME"

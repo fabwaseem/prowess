@@ -1,0 +1,16 @@
+Prowess contains the following third-party software.
+It also contains the Rust standard library (MIT OR Apache-2.0, https://github.com/rust-lang/rust)
+and SQLite, which is in the public domain (https://sqlite.org/copyright.html).
+
+{{#each licenses}}
+================================================================================
+{{{name}}}
+
+Used by:
+{{#each used_by}}
+  {{crate.name}} {{crate.version}}  {{crate.repository}}
+{{/each}}
+
+{{{text}}}
+
+{{/each}}
