@@ -7,7 +7,7 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 cargo build --quiet --release --manifest-path "$root/Cargo.toml" -p prowess-cli
 bin=$root/target/release/prowess
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+trap 'cd / && rm -rf "$work"' EXIT
 export PROWESS_HOME=$work/state
 
 mkdir -p "$work/project/.git"
