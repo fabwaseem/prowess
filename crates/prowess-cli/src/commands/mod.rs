@@ -5,6 +5,7 @@ mod look;
 mod mcp;
 mod policy;
 mod project;
+mod servers;
 mod sources;
 mod suggestions;
 
@@ -48,7 +49,12 @@ pub fn run(command: Command, ui: &Ui) -> Result<Outcome, Failure> {
             change,
             allow_critical,
         } => app.enable(&names, &change, allow_critical),
-        Command::Remove { names, change } => app.remove(&names, &change),
+        Command::Remove {
+            names,
+            all_copies,
+            with_servers,
+            change,
+        } => app.remove(&names, all_copies, with_servers, &change),
         Command::Update {
             names,
             change,
@@ -82,13 +88,14 @@ pub fn run(command: Command, ui: &Ui) -> Result<Outcome, Failure> {
         Command::Validate { paths } => app.validate(&paths),
         Command::Rollback { id, change } => app.rollback(id, &change),
         Command::History { scope } => app.history(scope.global),
-        Command::Doctor => app.doctor(),
+        Command::Doctor { fix, yes } => app.doctor(fix, yes),
         Command::Agents {
             set_default,
             clear_default,
             project,
         } => app.agents(&set_default, clear_default, project),
         Command::Search { words, limit } => app.search(&words, limit),
+        Command::Popular { words, limit } => app.popular(&words, limit),
         Command::Recommend { limit } => app.recommend(limit),
         Command::Source(command) => app.source(command),
         Command::Clean { backups, yes } => app.clean(backups, yes),
@@ -99,6 +106,7 @@ pub fn run(command: Command, ui: &Ui) -> Result<Outcome, Failure> {
         } => app.create(&name, &description, &parent),
         Command::Pack { folder, out } => app.pack(&folder, &out),
         Command::Mcp => app.mcp(),
+        Command::Server(command) => app.server(command),
         Command::Suggestions { command } => app.suggestions(command),
         Command::Completions { .. } => unreachable!("handled above"),
     }

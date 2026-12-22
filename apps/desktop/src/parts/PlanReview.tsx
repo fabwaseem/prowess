@@ -1,5 +1,4 @@
 import { Alert02Icon, ShieldBanIcon } from "@hugeicons/core-free-icons";
-import type { IconSvgElement } from "@hugeicons/react";
 import { useState } from "react";
 import { count, plainSource } from "../api";
 import type { AgentRow, ItemView, PlanView } from "../bindings";
@@ -7,7 +6,9 @@ import { Compare } from "./Compare";
 import { Dialog } from "./Dialog";
 import { Findings } from "./Findings";
 import { Glyph } from "./Glyph";
-import { AgentIcon, Icon } from "./Icon";
+import { AgentIcon } from "./Icon";
+import { Notice } from "./Notice";
+import { suggested, Together } from "./Together";
 
 const VERBS: Record<string, string> = {
   install: "Install",
@@ -23,12 +24,13 @@ const VERBS: Record<string, string> = {
 interface Props {
   plan: PlanView;
   agents: AgentRow[];
-  apply: (allowCritical: boolean) => void;
+  apply: (allowCritical: boolean, also: string[]) => void;
   cancel: () => void;
 }
 
 export function PlanReview({ plan, agents, apply, cancel }: Props) {
   const [accepted, setAccepted] = useState(false);
+  const [also, setAlso] = useState<ReadonlySet<string>>(() => suggested(plan.related));
   const actions = new Set(plan.items.map((item) => item.action));
   const verb = actions.size === 1 ? (VERBS[[...actions][0]!] ?? "Change") : "Change";
   const allowed = plan.items.length > 0 && plan.refused.length === 0;
@@ -44,6 +46,7 @@ export function PlanReview({ plan, agents, apply, cancel }: Props) {
             {plan.items.map((item) => (
               <Item key={item.name} plan={plan.id} item={item} agents={agents} />
             ))}
+            {allowed && <Together of={plan.related} what="server" agents={agents} chosen={also} choose={removes ? setAlso : undefined} />}
           </div>
           {allowed && plan.critical.length > 0 && (
             <label className="consent">
@@ -58,7 +61,7 @@ export function PlanReview({ plan, agents, apply, cancel }: Props) {
               <button
                 className={removes ? "primary danger" : "primary"}
                 disabled={plan.critical.length > 0 && !accepted}
-                onClick={() => apply(accepted)}
+                onClick={() => apply(accepted, removes ? [...also] : [])}
               >
                 {verb} {count(plan.items.length, "skill")}
               </button>
@@ -67,23 +70,6 @@ export function PlanReview({ plan, agents, apply, cancel }: Props) {
         </>
       )}
     </Dialog>
-  );
-}
-
-function Notice({ icon, title, lines, bad }: { icon: IconSvgElement; title: string; lines: string[]; bad?: boolean }) {
-  if (lines.length === 0) return null;
-  return (
-    <section className="notice" data-bad={bad || undefined}>
-      <Icon of={icon} size={20} />
-      <div>
-        <h3>{title}</h3>
-        <ul>
-          {lines.map((line) => (
-            <li key={line}>{line}</li>
-          ))}
-        </ul>
-      </div>
-    </section>
   );
 }
 

@@ -6,6 +6,7 @@
 //! show who wrote it: whoever controls the website controls both.
 
 use crate::SourceError;
+use crate::http::{Http, is_loopback};
 use flate2::read::GzDecoder;
 use prowess_core::{
     FileSet, FileSetError, Limits, SKILL_FILE, Skill, is_ignored_component, is_valid_name,
@@ -14,15 +15,12 @@ use prowess_core::{
 use serde::Deserialize;
 use std::io::{Cursor, Read};
 use std::time::Duration;
-use ureq::Agent;
-use ureq::tls::{RootCerts, TlsConfig};
 
 const INDEX: &str = "/.well-known/agent-skills/index.json";
 pub(crate) const SCHEMA: &str = "https://schemas.agentskills.io/discovery/0.2.0/schema.json";
 const MAX_INDEX_BYTES: u64 = 5 * 1024 * 1024;
 const MAX_SKILLS: usize = 5_000;
 const TIMEOUT: Duration = Duration::from_secs(120);
-const MAX_REDIRECTS: u32 = 5;
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub(crate) struct Entry {
@@ -47,16 +45,10 @@ struct Index {
 /// One website's index, as it was when opened.
 #[derive(Debug)]
 pub(crate) struct Site {
-    agent: Agent,
+    http: Http,
     /// Such as `https://example.com`.
     base: String,
     pub entries: Vec<Entry>,
-}
-
-/// Only names that cannot leave this computer may do without encryption.
-pub(crate) fn is_loopback(host: &str) -> bool {
-    let name = host.split(':').next().unwrap_or(host);
-    name == "localhost" || name == "127.0.0.1"
 }
 
 pub(crate) fn check_host(host: &str) -> Result<(), String> {
@@ -82,17 +74,8 @@ impl Site {
     pub fn open(host: &str) -> Result<Self, SourceError> {
         let local = is_loopback(host);
         let scheme = if local { "http" } else { "https" };
-        let tls = TlsConfig::builder().root_certs(RootCerts::PlatformVerifier);
-        let agent = Agent::config_builder()
-            .https_only(!local)
-            .timeout_global(Some(TIMEOUT))
-            .max_redirects(MAX_REDIRECTS)
-            .user_agent(concat!("prowess/", env!("CARGO_PKG_VERSION")))
-            .tls_config(tls.build())
-            .build()
-            .into();
         let mut site = Self {
-            agent,
+            http: Http::new(local, TIMEOUT),
             base: format!("{scheme}://{host}"),
             entries: Vec::new(),
         };
@@ -109,11 +92,9 @@ impl Site {
     }
 
     fn get(&self, url: &str, limit: u64) -> Result<Vec<u8>, SourceError> {
-        let result = self.agent.get(url).call().and_then(|mut response| {
-            let body = response.body_mut().with_config().limit(limit);
-            body.read_to_vec()
-        });
-        result.map_err(|error| self.error(format!("could not get {url}: {error}")))
+        self.http
+            .get(url, limit)
+            .map_err(|detail| self.error(detail))
     }
 
     /// Downloads one skill, checks it against the index, and unpacks it.

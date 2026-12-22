@@ -1,6 +1,7 @@
 use crate::plan::Problem;
 use crate::policy::Violation;
 use prowess_core::FileSetError;
+use prowess_servers::ServerError;
 use prowess_source::{SourceError, SpecError};
 use std::io;
 use std::path::{Path, PathBuf};
@@ -120,6 +121,22 @@ pub enum EngineError {
     NoSuchSuggestion(String),
     #[error("`{0}` is already installed from there")]
     AlreadyInstalled(String),
+    #[error(transparent)]
+    Server(#[from] ServerError),
+    #[error("{}: {source}", path.display())]
+    ServerFile { path: PathBuf, source: ServerError },
+    #[error("no agent has an MCP server called `{0}` here")]
+    NoSuchServer(String),
+    #[error("`{0}` is not a name for a server; use up to 64 letters, digits, `-`, `_` and `.`")]
+    BadServerName(String),
+    #[error("the skills were removed, but the server {0} was not: {1}")]
+    ServerLeft(String, Box<EngineError>),
+    #[error("could not get the list of popular skills: {0}")]
+    Popular(String),
+    #[error("none of these agents can take it:\n  {}", .0.join("\n  "))]
+    NoTakers(Vec<String>),
+    #[error("{} is being changed by another program", .0.display())]
+    FileBusy(PathBuf),
     #[error("{0}, and undoing it also failed: {1}")]
     RollbackFailed(Box<EngineError>, Box<EngineError>),
     #[cfg(test)]
@@ -184,6 +201,15 @@ impl EngineError {
             Self::TooManySuggestions(_) => "too-many",
             Self::NoSuchSuggestion(_) => "not-found",
             Self::AlreadyInstalled(_) => "installed",
+            Self::Server(ServerError::NotFound(_)) | Self::NoSuchServer(_) => "not-found",
+            Self::Server(ServerError::Missing(_) | ServerError::NotAChoice { .. })
+            | Self::BadServerName(_) => "usage",
+            Self::Server(ServerError::Registry(_)) => "registry",
+            Self::Server(_) | Self::ServerFile { .. } => "server-file",
+            Self::Popular(_) => "popular",
+            Self::ServerLeft(..) => "server-left",
+            Self::NoTakers(_) => "conflict",
+            Self::FileBusy(_) => "busy",
             Self::RollbackFailed(..) => "rollback-failed",
             #[cfg(test)]
             Self::Injected { .. } => "injected",
@@ -228,7 +254,8 @@ impl EngineError {
             Self::ChecksumMismatch { .. } => {
                 "the source changed or was tampered with; compare it before trusting it".into()
             }
-            Self::Stale(_) | Self::Busy(_) => "run the command again".into(),
+            Self::Stale(_) | Self::Busy(_) | Self::FileBusy(_) => "run the command again".into(),
+            Self::NoTakers(_) => "name other agents, or use --force to replace".into(),
             Self::ChangedSince { .. } => "undo the later change first".into(),
             Self::Catalog { path, .. } => {
                 format!(

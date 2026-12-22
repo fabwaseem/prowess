@@ -1,5 +1,6 @@
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { Code } from "./Code";
 
 const HEADER = /^---\r?\n[\s\S]*?\r?\n---\r?\n/;
 
@@ -14,6 +15,11 @@ export function Markdown({ text }: { text: string }) {
             <span className="link" title={href}>
               {children}
             </span>
+          ),
+          code: ({ children, className }) => (
+            <code>
+              <Code text={String(children ?? "")} language={/language-([\w+#-]+)/.exec(className ?? "")?.[1]?.toLowerCase()} />
+            </code>
           ),
           img: ({ alt }) => <em>{alt || "picture"}</em>,
         }}

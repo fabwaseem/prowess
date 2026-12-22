@@ -151,12 +151,23 @@ impl Desk {
         })
     }
 
-    pub fn health(&self) -> Answer<Vec<Health>> {
+    fn all_contexts(&self) -> Answer<Vec<ScopeContext>> {
         let mut contexts = vec![self.engine.user()];
         if self.state().project.is_some() {
             contexts.push(self.context()?);
         }
-        let checks = self.engine.doctor(&contexts);
+        Ok(contexts)
+    }
+
+    /// Only a link that leads nowhere, in a folder for skills.
+    pub fn delete_link(&self, path: &Path) -> Answer<()> {
+        let contexts = self.all_contexts()?;
+        let _changing = self.no_changes();
+        self.engine.delete_dead_link(&contexts, path).map_err(say)
+    }
+
+    pub fn health(&self) -> Answer<Vec<Health>> {
+        let checks = self.engine.doctor(&self.all_contexts()?);
         Ok(checks.iter().map(Health::from).collect())
     }
 }

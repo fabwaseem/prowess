@@ -7,6 +7,8 @@ mod desk;
 mod look;
 mod own;
 mod project;
+mod related;
+mod servers;
 #[cfg(test)]
 mod tests;
 mod update;
@@ -14,13 +16,15 @@ mod view;
 
 use desk::Desk;
 use prowess_engine::Engine;
+use servers::{ServerDraft, ServerOffer, ServerPlanView, ServerRequest, Servers};
+use std::path::PathBuf;
 use tauri::path::BaseDirectory;
 use tauri::{AppHandle, Manager, State, Theme, WebviewWindow};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
 use view::{
-    Details, DiffLine, Health, Offer, Overview, PlanView, ProjectView, Request, Rules, Scanned,
-    Source, Update,
+    Adopted, Details, DiffLine, Health, Offer, Overview, PlanView, Popular, ProjectView, Relation,
+    Request, Rules, Scanned, Source, Update,
 };
 
 type Answer<T> = Result<T, String>;
@@ -164,6 +168,11 @@ fn health(desk: State<'_, Desk>) -> Answer<Vec<Health>> {
 }
 
 #[tauri::command(async)]
+fn delete_link(desk: State<'_, Desk>, path: PathBuf) -> Answer<()> {
+    desk.delete_link(&path)
+}
+
+#[tauri::command(async)]
 fn sources(desk: State<'_, Desk>) -> Answer<Vec<Source>> {
     desk.sources()
 }
@@ -230,13 +239,63 @@ fn plan(desk: State<'_, Desk>, request: Request) -> Answer<PlanView> {
 }
 
 #[tauri::command(async)]
-fn apply(desk: State<'_, Desk>, id: u32, allow_critical: bool) -> Answer<()> {
-    desk.apply(id, allow_critical)
+fn apply(desk: State<'_, Desk>, id: u32, allow_critical: bool, also: Vec<String>) -> Answer<()> {
+    desk.apply(id, allow_critical, &also)
+}
+
+#[tauri::command(async)]
+fn relations(desk: State<'_, Desk>) -> Answer<Vec<Relation>> {
+    desk.relations()
+}
+
+#[tauri::command(async)]
+fn popular(desk: State<'_, Desk>) -> Answer<Popular> {
+    desk.popular()
+}
+
+#[tauri::command(async)]
+fn adopt_exact(desk: State<'_, Desk>) -> Answer<Adopted> {
+    desk.adopt_exact()
 }
 
 #[tauri::command(async)]
 fn discard(desk: State<'_, Desk>) {
     desk.discard();
+}
+
+#[tauri::command(async)]
+fn servers(desk: State<'_, Desk>) -> Answer<Servers> {
+    desk.servers()
+}
+
+#[tauri::command(async)]
+fn search_servers(desk: State<'_, Desk>, words: &str) -> Answer<Vec<ServerOffer>> {
+    desk.search_servers(words)
+}
+
+#[tauri::command(async)]
+fn understand_server(text: &str) -> Answer<Vec<ServerDraft>> {
+    servers::drafts(text)
+}
+
+#[tauri::command(async)]
+fn plan_server(desk: State<'_, Desk>, request: ServerRequest) -> Answer<ServerPlanView> {
+    desk.plan_server(request)
+}
+
+#[tauri::command(async)]
+fn apply_server(
+    desk: State<'_, Desk>,
+    id: u32,
+    allow_critical: bool,
+    also: Vec<String>,
+) -> Answer<()> {
+    desk.apply_server(id, allow_critical, &also)
+}
+
+#[tauri::command(async)]
+fn undo_server(desk: State<'_, Desk>) -> Answer<String> {
+    desk.undo_server()
 }
 
 fn main() {
@@ -274,6 +333,7 @@ fn main() {
             rules,
             choose_agents,
             health,
+            delete_link,
             sources,
             search,
             look_at,
@@ -284,7 +344,16 @@ fn main() {
             forget_source,
             plan,
             apply,
-            discard
+            discard,
+            relations,
+            popular,
+            adopt_exact,
+            servers,
+            search_servers,
+            understand_server,
+            plan_server,
+            apply_server,
+            undo_server
         ])
         .run(tauri::generate_context!());
     if let Err(error) = result {

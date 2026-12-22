@@ -9,11 +9,35 @@ use std::time::Duration;
 
 /// Replaces `path` in one step: readers see the old or the new content.
 pub(crate) fn write_atomic(path: &Path, content: &[u8]) -> Result<(), EngineError> {
+    write_as(path, content, None)
+}
+
+/// What a new file with passwords gets. On Windows it is as private as the
+/// folder it is in.
+pub(crate) fn private() -> Option<fs::Permissions> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        Some(fs::Permissions::from_mode(0o600))
+    }
+    #[cfg(not(unix))]
+    None
+}
+
+/// Like [`write_atomic`]. The file gets `permissions` before its content.
+pub(crate) fn write_as(
+    path: &Path,
+    content: &[u8],
+    permissions: Option<fs::Permissions>,
+) -> Result<(), EngineError> {
     let mut name = path.file_name().unwrap_or_default().to_os_string();
     name.push(format!(".{}.tmp", std::process::id()));
     let temp = path.with_file_name(name);
     let written = (|| {
         let mut file = fs::File::create(&temp)?;
+        if let Some(permissions) = permissions {
+            fs::set_permissions(&temp, permissions)?;
+        }
         file.write_all(content)?;
         file.sync_all()
     })();

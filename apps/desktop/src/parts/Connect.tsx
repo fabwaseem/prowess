@@ -1,5 +1,6 @@
 import { Copy01Icon } from "@hugeicons/core-free-icons";
 import type { Run } from "../api";
+import { Code } from "./Code";
 import { Icon } from "./Icon";
 
 const COMMAND = "claude mcp add prowess -- prowess mcp";
@@ -31,7 +32,9 @@ export function Connect({ run }: { run: Run }) {
               <b>{name}</b>
               <small className="soft">{how}</small>
             </div>
-            <code>{text}</code>
+            <code>
+              <Code text={text} language={text.startsWith("{") ? "json" : "bash"} />
+            </code>
             <button className="square" aria-label={`Copy for ${name}`} title="Copy" onClick={() => copy(text)}>
               <Icon of={Copy01Icon} size={16} />
             </button>

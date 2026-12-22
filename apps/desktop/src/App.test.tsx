@@ -13,8 +13,8 @@ const overview: Overview = {
   agents: [agent("claude-code", "Claude Code", true), agent("codex", "Codex", true), agent("cursor", "Cursor", false)],
   defaultAgents: ["claude-code"],
   skills: [
-    { name: "pdf", source: "github:o/r", version: "1.2.0", condition: "fine", visibleTo: ["claude-code"], neededBy: [] },
-    { name: "mine", source: null, version: null, condition: "unmanaged", visibleTo: [], neededBy: [] },
+    { name: "pdf", source: "github:o/r", version: "1.2.0", condition: "fine", visibleTo: ["claude-code"], doubled: false, neededBy: [] },
+    { name: "mine", source: null, version: null, condition: "unmanaged", visibleTo: [], doubled: false, neededBy: [] },
   ],
   history: [{ id: 1, command: "install o/r", time: 1_700_000_000 }],
   suggestions: [],
@@ -27,7 +27,7 @@ const plan: PlanView = {
       folders: [".claude/skills"], neededBy: [], added: [], changed: [], removed: [], findings: [],
     },
   ],
-  skipped: [], refused: [], critical: [],
+  skipped: [], refused: [], critical: [], related: [],
 };
 
 const details: Details = {
@@ -51,7 +51,7 @@ beforeEach(() => {
     this.dispatchEvent(new Event("close"));
   };
   calls = [];
-  answers = { overview, plan, details, sources: [], health: [], rules: { active: false, broken: [] }, updates: [], scan: [scanned], recent: [], project: null, dress_window: false, app_info: { version: "0.1.0", updates: false } };
+  answers = { overview, plan, details, sources: [], health: [], rules: { active: false, broken: [] }, updates: [], scan: [scanned], recent: [], project: null, dress_window: false, relations: [], adopt_exact: { taken: [], left: [] }, popular: { made: "2026-12-23", skills: [] }, app_info: { version: "0.1.0", updates: false } };
   localStorage.clear();
   mockWindows("main");
   mockIPC((command, args) => {
@@ -91,7 +91,7 @@ test("changes nothing until the plan is confirmed", async () => {
 
   await user.click(screen.getByRole("button", { name: "Remove" }));
   await user.click(await screen.findByRole("button", { name: "Remove 1 skill" }));
-  expect(asked("apply")).toEqual([{ id: 7, allowCritical: false }]);
+  expect(asked("apply")).toEqual([{ id: 7, allowCritical: false, also: [] }]);
   expect(await screen.findByText(/^Done/)).toBeTruthy();
 });
 
@@ -155,9 +155,7 @@ test("goes to a skill from the keyboard", async () => {
   await screen.findByRole("button", { name: "pdf" });
   await user.keyboard("{Control>}k{/Control}");
   await user.type(await screen.findByRole("combobox", { name: "Skill, page or command" }), "mi{Enter}");
-  const panel = await screen.findByRole("complementary", { name: "About mine" });
-  await user.click(within(panel).getByRole("button", { name: /take over/ }));
-  expect(asked("plan")).toEqual([{ request: { kind: "adopt", names: ["mine"] } }]);
+  expect(await screen.findByRole("complementary", { name: "About mine" })).toBeTruthy();
 });
 
 test("draws only the rows in view", async () => {
@@ -179,17 +177,222 @@ test("gives a skill to one more agent by its ring", async () => {
   expect(asked("plan")).toEqual([{ request: { kind: "extend", name: "pdf", agents: ["codex"] } }]);
 });
 
-test("takes over what is chosen, and removes only what is managed", async () => {
+test("removes what is chosen, whoever installed it", async () => {
   const user = userEvent.setup();
   render(<App />);
   await user.click(await screen.findByLabelText("Choose all that are shown"));
-  await user.click(screen.getByRole("button", { name: /^Take over/ }));
-  await user.click(await screen.findByRole("button", { name: "Cancel" }));
   await user.click(screen.getByRole("button", { name: "Remove" }));
-  expect(asked("plan")).toEqual([
-    { request: { kind: "adopt", names: ["mine"] } },
-    { request: { kind: "remove", names: ["pdf"] } },
+  expect(asked("plan")).toEqual([{ request: { kind: "remove", names: ["pdf", "mine"] } }]);
+});
+
+test("takes over skills of other tools by itself, once, and says why not", async () => {
+  const user = userEvent.setup();
+  answers.adopt_exact = { taken: ["pdf"], left: [["mine", "`mine` has no known source"]] };
+  render(<App />);
+  expect(await screen.findByText(/^Prowess now looks after 1 skill from other tools/)).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "mine" }));
+  const panel = await screen.findByRole("complementary", { name: "About mine" });
+  expect(within(panel).getByText(/mine has no known source/)).toBeTruthy();
+  expect(within(panel).queryByRole("button", { name: /take over/i })).toBeNull();
+  await user.keyboard("{F5}");
+  expect(asked("adopt_exact").length).toBe(1);
+  expect(asked("plan")).toEqual([]);
+});
+
+test("does not take over anything when that is turned off", async () => {
+  const user = userEvent.setup();
+  localStorage.setItem("take-over", "off");
+  render(<App />);
+  await screen.findByRole("button", { name: "mine" });
+  expect(asked("adopt_exact")).toEqual([]);
+  await user.keyboard("{Control>},{/Control}");
+  await user.click(await screen.findByRole("switch", { name: "Look after them by itself" }));
+  await vi.waitFor(() => expect(asked("adopt_exact").length).toBe(1));
+});
+
+test("undoing the take-over keeps it from happening again", async () => {
+  const user = userEvent.setup();
+  answers.overview = { ...overview, history: [{ id: 2, command: "adopt", time: 1_700_000_000 }] };
+  answers.plan = { ...plan, items: [{ ...plan.items[0]!, action: "restore" }] };
+  render(<App />);
+  const sidebar = await screen.findByRole("navigation", { name: "Sidebar" });
+  await user.click(within(sidebar).getByRole("button", { name: /^History/ }));
+  await user.click(await screen.findByRole("button", { name: /^Undo/ }));
+  await user.click(await screen.findByRole("button", { name: /^Restore/ }));
+  await vi.waitFor(() => expect(localStorage.getItem("take-over")).toBe("off"));
+});
+
+const popularSkill = (name: string, installs: number, more = {}) => ({
+  name, description: `About ${name}.`, source: "github:o/r", path: `skills/${name}`, installs, official: false, danger: null, ...more,
+});
+
+test("Discover lists the most installed skills first, and sorts, filters and searches", async () => {
+  const user = userEvent.setup();
+  answers.popular = {
+    made: "2026-12-23",
+    skills: [
+      popularSkill("css-tricks", 900_000, { danger: "high" }),
+      popularSkill("sql-helper", 5_000_000, { official: true }),
+      popularSkill("pdf", 100),
+    ],
+  };
+  answers.search = [{ name: "own-css", description: "Mine.", source: "github:me/x", path: "own-css" }];
+  render(<App />);
+  await user.click(await screen.findByRole("button", { name: /^Discover/ }));
+  const names = () => screen.queryAllByRole("button", { name: /^Look at/ }).map((one) => one.textContent);
+  await vi.waitFor(() => expect(names()).toEqual(["sql-helper", "css-tricks", "pdf"]));
+  expect(screen.getByText("5M")).toBeTruthy();
+  await user.selectOptions(screen.getByRole("combobox", { name: /Sort by/ }), "name");
+  expect(names()).toEqual(["css-tricks", "pdf", "sql-helper"]);
+
+  await user.click(screen.getByRole("checkbox", { name: "Not installed" }));
+  expect(names()).toEqual(["css-tricks", "sql-helper"]);
+  await user.click(screen.getByRole("checkbox", { name: "No serious danger signs" }));
+  expect(names()).toEqual(["sql-helper"]);
+  await user.click(screen.getByRole("checkbox", { name: "No serious danger signs" }));
+  await user.click(screen.getByRole("button", { name: /^Design/ }));
+  expect(names()).toEqual(["css-tricks"]);
+  await user.type(screen.getByRole("searchbox", { name: "Search skills" }), "css");
+  await vi.waitFor(() => expect(names()).toEqual(["css-tricks", "own-css"]));
+  answers.search = [];
+  await user.type(screen.getByRole("searchbox", { name: "Search skills" }), "zzz");
+  await user.click(await screen.findByRole("button", { name: "Show all" }));
+  expect(names()).toEqual(["css-tricks", "pdf", "sql-helper"]);
+});
+
+test("Discover says when the list cannot be loaded, and opens a repository", async () => {
+  const user = userEvent.setup();
+  answers.popular = new Error("could not get the list");
+  answers.look_at = [popularSkill("docx", 1)];
+  render(<App />);
+  await user.click(await screen.findByRole("button", { name: /^Discover/ }));
+  expect(await screen.findByText("could not get the list")).toBeTruthy();
+  answers.popular = { made: "2026-12-23", skills: [popularSkill("found", 1)] };
+  await user.click(screen.getByRole("button", { name: "Try again" }));
+  expect(await screen.findByRole("button", { name: "Look at found" })).toBeTruthy();
+  await user.type(screen.getByRole("searchbox", { name: "Search skills" }), "me/things");
+  await user.click(await screen.findByRole("button", { name: "See every skill in me/things" }));
+  expect(await screen.findByRole("button", { name: "Look at docx" })).toBeTruthy();
+  expect(asked("look_at")).toEqual([{ source: "me/things" }]);
+});
+
+test("a server that belongs to a skill is removed with it, unless one says no", async () => {
+  const user = userEvent.setup();
+  answers.relations = [{ skill: "pdf", server: "pdf-mcp", why: "same-name", missing: false }];
+  const companion = { name: "pdf-mcp", why: "It has the same name as pdf", chosen: true, agents: ["codex"] };
+  answers.plan = { ...plan, related: [companion, { ...companion, name: "shared", chosen: false }] };
+  render(<App />);
+  await user.click(await screen.findByRole("button", { name: "pdf" }));
+  const panel = await screen.findByRole("complementary", { name: "About pdf" });
+  expect(within(panel).getByRole("button", { name: "Show pdf-mcp" })).toBeTruthy();
+  await user.click(within(panel).getByRole("button", { name: "Remove" }));
+  expect((await screen.findByRole<HTMLInputElement>("checkbox", { name: "Also remove shared" })).checked).toBe(false);
+  await user.click(screen.getByRole("button", { name: "Remove 1 skill" }));
+  expect(asked("apply")).toEqual([{ id: 7, allowCritical: false, also: ["pdf-mcp"] }]);
+
+  await user.click(within(panel).getByRole("button", { name: "Remove" }));
+  await user.click(await screen.findByRole("checkbox", { name: "Also remove pdf-mcp" }));
+  await user.click(screen.getByRole("button", { name: "Remove 1 skill" }));
+  expect(asked("apply")[1]).toEqual({ id: 7, allowCritical: false, also: [] });
+});
+
+test("code is in colour, and still only text", async () => {
+  const user = userEvent.setup();
+  answers.read_file = "---\nname: pdf\n---\n```js\nconst a = '<b>x</b>';\n```";
+  render(<App />);
+  await user.click(await screen.findByRole("button", { name: "pdf" }));
+  await vi.waitFor(() => expect(document.querySelector(".prose .hljs-keyword")?.textContent).toBe("const"));
+  expect(document.querySelector(".prose .hljs-string")?.textContent).toBe("'<b>x</b>'");
+  expect(document.querySelector(".prose pre b")).toBeNull();
+});
+
+const servers = {
+  servers: [
+    {
+      name: "tracker", differs: false,
+      copies: [
+        {
+          agent: "codex", what: "npx -y tracker", local: true, understood: true, values: [["KEY", "$KEY"]],
+          enabled: true, path: "C:/x/config.toml", private: false, findings: [],
+        },
+      ],
+    },
+  ],
+  agents: [{ id: "claude-code", canSwitch: false }, { id: "codex", canSwitch: true }],
+  unreadable: [], last: null,
+};
+const serverPlan = {
+  id: 3, name: "tracker", what: null, local: true, values: [], skipped: [], notes: [], unset: [], findings: [],
+  critical: false, related: [], steps: [{ kind: "remove", agents: ["codex"], path: "C:/x/config.toml" }],
+};
+const openServers = async (user: ReturnType<typeof userEvent.setup>) => {
+  render(<App />);
+  await user.click(await screen.findByRole("button", { name: /^MCP servers/ }));
+};
+
+test("a server is given to another agent, switched off, and removed with its skill", async () => {
+  const user = userEvent.setup();
+  answers = { ...answers, servers, plan_server: { ...serverPlan, related: [{ name: "pdf", why: "It has the same name", chosen: true, agents: [] }] } };
+  answers.relations = [{ skill: "pdf", server: "tracker", why: "calls", missing: false }];
+  await openServers(user);
+  await user.click(await screen.findByRole("button", { name: "tracker" }));
+  const panel = await screen.findByRole("complementary", { name: "About tracker" });
+  await user.click(within(panel).getByRole("button", { name: "Give it to Claude Code" }));
+  await user.click(await screen.findByRole("button", { name: "Cancel" }));
+  await user.click(within(panel).getByRole("switch", { name: "tracker in Codex" }));
+  await user.click(await screen.findByRole("button", { name: "Cancel" }));
+  await user.click(within(panel).getByRole("button", { name: "Remove" }));
+  await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Remove" }));
+  expect(asked("plan_server")).toEqual([
+    { request: { kind: "share", name: "tracker", from: "codex", agents: ["claude-code"] } },
+    { request: { kind: "disable", name: "tracker", agents: ["codex"] } },
+    { request: { kind: "remove", name: "tracker", agents: ["codex"] } },
   ]);
+  expect(asked("apply_server")).toEqual([{ id: 3, allowCritical: false, also: ["pdf"] }]);
+  expect(await screen.findByText(/^Done/)).toBeTruthy();
+});
+
+test("a server from the registry asks for its keys, and a critical one for a second yes", async () => {
+  const user = userEvent.setup();
+  const field = { key: "KEY", description: "Your key", required: false, secret: true, default: null, example: null, choices: [], variable: "KEY" };
+  answers = {
+    ...answers,
+    servers: { ...servers, servers: [] },
+    search_servers: [{ name: "io.x/tracker", shortName: "tracker", description: "Issues.", version: "1", deprecated: false, address: null, ways: [{ what: "npx -y tracker", local: true, fields: [field] }] }],
+    plan_server: { ...serverPlan, what: "npx -y tracker", critical: true, findings: [{ severity: "critical", title: "Bad", place: "", evidence: "", advice: "No." }], steps: [{ kind: "add", agents: ["claude-code"], path: "C:/x" }] },
+  };
+  await openServers(user);
+  await user.click(await screen.findByRole("button", { name: "Add a server" }));
+  await user.type(screen.getByRole("searchbox"), "tracker{Enter}");
+  await user.click(await screen.findByRole("button", { name: "Add io.x/tracker" }));
+  await user.type(await screen.findByLabelText(/KEY/), "s3cret");
+  await user.click(screen.getByRole("button", { name: /^(Continue|Review|Next)/ }));
+  expect(asked("plan_server")).toEqual([
+    { request: { kind: "offer", offer: "io.x/tracker", way: 0, answers: { KEY: "s3cret" }, name: "tracker", agents: ["claude-code"] } },
+  ]);
+  const add = await screen.findByRole<HTMLButtonElement>("button", { name: "Add" });
+  expect(add.disabled).toBe(true);
+  await user.click(screen.getByRole("checkbox", { name: /critical finding/ }));
+  await user.click(add);
+  expect(asked("apply_server")).toEqual([{ id: 3, allowCritical: true, also: [] }]);
+});
+
+test("a skill leads to the search for a server that is missing", async () => {
+  const user = userEvent.setup();
+  answers = { ...answers, servers, search_servers: [], relations: [{ skill: "pdf", server: "absent", why: "calls", missing: true }] };
+  render(<App />);
+  await user.click(await screen.findByRole("button", { name: "pdf" }));
+  await user.click(await screen.findByRole("button", { name: "Find absent" }));
+  await vi.waitFor(() => expect(asked("search_servers")).toEqual([{ words: "absent" }]));
+});
+
+test("a dead link is deleted by a button", async () => {
+  const user = userEvent.setup();
+  answers.health = [{ level: "warning", message: "x is a link to nothing", fix: null, deadLink: "C:/x" }];
+  render(<App />);
+  await user.click(await screen.findByRole("button", { name: /^Health/ }));
+  await user.click(await screen.findByRole("button", { name: "Delete the link" }));
+  expect(asked("delete_link")).toEqual([{ path: "C:/x" }]);
 });
 
 test("a skill can be read before it is installed", async () => {
@@ -198,6 +401,7 @@ test("a skill can be read before it is installed", async () => {
   answers = { ...answers, sources: [{ source: "github:o/r", skills: 1 }], look_at: [offer], inspect: details, read_inspected: "# How to" };
   render(<App />);
   await user.click(await screen.findByRole("button", { name: /^Discover/ }));
+  await user.click(await screen.findByRole("button", { name: "Sources" }));
   await user.click(await screen.findByRole("button", { name: /^o\/r.*1 skill/ }));
   await user.click(await screen.findByRole("button", { name: "Look at docx" }));
   expect(await screen.findByRole("heading", { name: "How to" })).toBeTruthy();
@@ -255,8 +459,6 @@ test("the list works from the keyboard, and Delete only asks", async () => {
   const user = userEvent.setup();
   render(<App />);
   await user.click(await screen.findByRole("button", { name: "mine" }));
-  await user.keyboard("{Delete}");
-  expect(asked("plan")).toEqual([]);
   await user.keyboard("{ArrowDown}");
   expect(await screen.findByRole("complementary", { name: "About pdf" })).toBeTruthy();
   await user.keyboard("{Delete}");

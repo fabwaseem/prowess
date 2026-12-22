@@ -1,4 +1,5 @@
 use crate::desk::{Answer, Desk};
+use crate::servers::ServerRequest;
 use crate::view::{Condition, PlanView, Request};
 use prowess_agents::Environment;
 use prowess_engine::Engine;
@@ -81,16 +82,16 @@ fn nothing_happens_before_the_plan_is_applied() {
     let plan = world.install("a").unwrap();
     assert_eq!(plan.items[0].action, "install");
     assert!(world.names().is_empty());
-    world.desk.apply(plan.id, false).unwrap();
+    world.desk.apply(plan.id, false, &[]).unwrap();
     assert_eq!(world.names(), [("a".into(), Condition::Fine)]);
-    assert!(world.desk.apply(plan.id, false).is_err(), "only once");
+    assert!(world.desk.apply(plan.id, false, &[]).is_err(), "only once");
 
     let names = vec!["a".to_string()];
     let plan = world.desk.plan(Request::Disable { names }).unwrap();
-    world.desk.apply(plan.id, false).unwrap();
+    world.desk.apply(plan.id, false, &[]).unwrap();
     assert_eq!(world.names(), [("a".into(), Condition::Disabled)]);
     let plan = world.desk.plan(Request::Undo).unwrap();
-    world.desk.apply(plan.id, false).unwrap();
+    world.desk.apply(plan.id, false, &[]).unwrap();
     assert_eq!(world.names(), [("a".into(), Condition::Fine)]);
 }
 
@@ -99,20 +100,20 @@ fn an_old_plan_cannot_be_applied() {
     let world = World::new();
     let old = world.install("a").unwrap();
     let new = world.install("bad").unwrap();
-    assert!(world.desk.apply(old.id, true).is_err());
+    assert!(world.desk.apply(old.id, true, &[]).is_err());
     assert_eq!(new.critical, ["bad"]);
-    assert!(world.desk.apply(new.id, false).is_err());
+    assert!(world.desk.apply(new.id, false, &[]).is_err());
     assert!(world.names().is_empty());
     let new = world.install("a").unwrap();
     world.desk.open(None).unwrap();
-    assert!(world.desk.apply(new.id, false).is_err());
+    assert!(world.desk.apply(new.id, false, &[]).is_err());
 }
 
 #[test]
 fn details_show_what_is_hidden_and_stay_inside_the_skill() {
     let world = World::new();
     let plan = world.install("bad").unwrap();
-    world.desk.apply(plan.id, true).unwrap();
+    world.desk.apply(plan.id, true, &[]).unwrap();
     let details = world.desk.details("bad").unwrap();
     assert_eq!(details.description.as_deref(), Some("Does it."));
     assert_eq!(details.files[0].path, "SKILL.md");
@@ -126,7 +127,7 @@ fn details_show_what_is_hidden_and_stay_inside_the_skill() {
 
     let names = vec!["bad".to_string()];
     let plan = world.desk.plan(Request::Disable { names }).unwrap();
-    world.desk.apply(plan.id, true).unwrap();
+    world.desk.apply(plan.id, true, &[]).unwrap();
     let details = world.desk.details("bad").unwrap();
     assert!(details.files.is_empty() && details.commit.is_some());
 }
@@ -135,7 +136,7 @@ fn details_show_what_is_hidden_and_stay_inside_the_skill() {
 fn updates_policy_and_default_agents() {
     let world = World::new();
     let plan = world.install("a").unwrap();
-    world.desk.apply(plan.id, false).unwrap();
+    world.desk.apply(plan.id, false, &[]).unwrap();
     assert!(world.desk.updates().unwrap().is_empty());
     let repo = world.dir.path().join("repo");
     std::fs::write(
@@ -189,7 +190,7 @@ fn a_skill_can_be_inspected_and_scanned() {
     assert!(world.names().is_empty(), "looking installs nothing");
 
     let plan = world.install("a").unwrap();
-    world.desk.apply(plan.id, false).unwrap();
+    world.desk.apply(plan.id, false, &[]).unwrap();
     let scanned = world.desk.scan().unwrap();
     assert_eq!(scanned.len(), 1);
     assert_eq!(scanned[0].description.as_deref(), Some("Does it."));
@@ -201,7 +202,7 @@ fn a_skill_can_be_inspected_and_scanned() {
 fn an_update_shows_what_changes() {
     let world = World::new();
     let plan = world.install("a").unwrap();
-    world.desk.apply(plan.id, false).unwrap();
+    world.desk.apply(plan.id, false, &[]).unwrap();
     let repo = world.dir.path().join("repo");
     let text = "---\nname: a\ndescription: Does it.\n---\ntwo\n";
     std::fs::write(repo.join("a/SKILL.md"), text).unwrap();
@@ -221,12 +222,12 @@ fn an_update_shows_what_changes() {
 fn a_skill_can_go_to_more_agents() {
     let world = World::new();
     let plan = world.install("a").unwrap();
-    world.desk.apply(plan.id, false).unwrap();
+    world.desk.apply(plan.id, false, &[]).unwrap();
     let plan = world.desk.plan(Request::Extend {
         name: "a".into(),
         agents: vec!["codex".into()],
     });
-    world.desk.apply(plan.unwrap().id, false).unwrap();
+    world.desk.apply(plan.unwrap().id, false, &[]).unwrap();
     let skill = world.desk.overview().unwrap().skills.remove(0);
     for agent in ["claude-code", "codex"] {
         assert!(skill.visible_to.iter().any(|id| id == agent), "{agent}");
@@ -237,7 +238,7 @@ fn a_skill_can_go_to_more_agents() {
 fn a_project_has_a_file_and_is_remembered() {
     let world = World::new();
     let plan = world.install("a").unwrap();
-    world.desk.apply(plan.id, false).unwrap();
+    world.desk.apply(plan.id, false, &[]).unwrap();
     assert!(!world.desk.project().unwrap().unwrap().exists);
     world.desk.start_project_file().unwrap();
     assert!(world.desk.start_project_file().is_err(), "never replaced");
@@ -247,11 +248,11 @@ fn a_project_has_a_file_and_is_remembered() {
     let names = vec!["a".to_string()];
     let file = std::fs::read(&project.file).unwrap();
     let plan = world.desk.plan(Request::Remove { names }).unwrap();
-    world.desk.apply(plan.id, false).unwrap();
+    world.desk.apply(plan.id, false, &[]).unwrap();
     std::fs::write(&project.file, file).unwrap();
     assert!(!world.desk.project().unwrap().unwrap().wanted[0].in_step);
     let plan = world.desk.plan(Request::Sync { prune: false }).unwrap();
-    world.desk.apply(plan.id, false).unwrap();
+    world.desk.apply(plan.id, false, &[]).unwrap();
     assert_eq!(world.names(), [("a".into(), Condition::Fine)]);
 
     world.desk.open(None).unwrap();
@@ -306,7 +307,7 @@ fn a_suggestion_opens_its_project_and_is_answered_by_installing() {
         skills: vec![offer.path],
         agents: Vec::new(),
     });
-    world.desk.apply(plan.unwrap().id, false).unwrap();
+    world.desk.apply(plan.unwrap().id, false, &[]).unwrap();
     world.desk.dismiss(&other).unwrap();
     assert!(world.desk.overview().unwrap().suggestions.is_empty());
     assert!(world.desk.review(&id).is_err());
@@ -339,9 +340,182 @@ fn only_folders_that_were_chosen_can_be_sources() {
     let offer = &offers[0];
     assert_eq!(offer.source, id("notes"));
     let plan = install(offer.source.clone(), &offer.name).unwrap();
-    world.desk.apply(plan.id, false).unwrap();
+    world.desk.apply(plan.id, false, &[]).unwrap();
     let skills = world.desk.overview().unwrap().skills;
     assert_eq!(skills[0].name, "notes");
     assert!(world.desk.create(&parent, "notes", "again").is_err());
     assert!(crate::own::check_name("../x").is_err());
+}
+
+#[test]
+fn a_server_goes_from_pasted_text_to_two_agents_and_back() {
+    let world = World::new();
+    let desk = &world.desk;
+    desk.open(None).unwrap();
+    let text = r#"{"mcpServers": {"notes": {"command": "npx", "args": ["-y", "notes@1.0.0"], "env": {"NOTES_KEY": "a-real-secret-key"}}}}"#;
+    let drafts = crate::servers::drafts(text).unwrap();
+    assert_eq!(
+        (&*drafts[0].name, &*drafts[0].what),
+        ("notes", "npx -y notes@1.0.0")
+    );
+    let paste = |agents: &[&str]| ServerRequest::Pasted {
+        text: text.into(),
+        index: 0,
+        name: "notes".into(),
+        agents: agents.iter().map(ToString::to_string).collect(),
+    };
+    let plan = desk.plan_server(paste(&["claude-code"])).unwrap();
+    assert!(desk.servers().unwrap().servers.is_empty(), "only a plan");
+    desk.apply_server(plan.id, false, &[]).unwrap();
+    assert!(desk.apply_server(plan.id, false, &[]).is_err(), "only once");
+
+    let share = ServerRequest::Share {
+        name: "notes".into(),
+        from: "claude-code".into(),
+        agents: vec!["cursor".into()],
+    };
+    let plan = desk.plan_server(share).unwrap();
+    desk.apply_server(plan.id, false, &[]).unwrap();
+    let servers = desk.servers().unwrap();
+    assert_eq!(servers.servers[0].copies.len(), 2);
+    assert!(!servers.servers[0].differs);
+    // The page never gets a key, neither from a file nor back from itself.
+    for text in [
+        serde_json::to_string(&servers),
+        serde_json::to_string(&plan),
+        serde_json::to_string(&drafts),
+    ] {
+        assert!(!text.unwrap().contains("a-real-secret-key"));
+    }
+    assert_eq!(servers.last.as_deref(), Some("add notes"));
+    desk.undo_server().unwrap();
+    assert_eq!(desk.servers().unwrap().servers[0].copies.len(), 1);
+
+    let plan = desk.plan_server(paste(&["codex"])).unwrap();
+    desk.open(Some(world.dir.path().join("project"))).unwrap();
+    assert!(
+        desk.apply_server(plan.id, false, &[]).is_err(),
+        "another place now"
+    );
+}
+
+#[test]
+fn a_skill_that_is_there_twice_is_one_row() {
+    let world = World::new();
+    let plan = world.install("a").unwrap();
+    world.desk.apply(plan.id, false, &[]).unwrap();
+    // Another tool has put the same skill where Codex looks.
+    let other = world.dir.path().join("project/.agents/skills/a");
+    std::fs::create_dir_all(&other).unwrap();
+    std::fs::copy(
+        world.dir.path().join("repo/a/SKILL.md"),
+        other.join("SKILL.md"),
+    )
+    .unwrap();
+    assert_eq!(world.names(), [("a".into(), Condition::Fine)]);
+    let skill = world.desk.overview().unwrap().skills.remove(0);
+    assert!(skill.doubled);
+
+    let names = vec!["a".to_string()];
+    let plan = world.desk.plan(Request::Remove { names }).unwrap();
+    world.desk.apply(plan.id, false, &[]).unwrap();
+    assert!(world.names().is_empty(), "both copies go, as the plan says");
+    let plan = world.desk.plan(Request::Undo).unwrap();
+    world.desk.apply(plan.id, false, &[]).unwrap();
+    assert!(other.join("SKILL.md").is_file());
+}
+
+#[test]
+fn takes_over_what_is_exactly_what_its_source_has() {
+    let world = World::new();
+    let at = |rel: &str| world.dir.path().join(rel);
+    let place = |name: &str, text: &str| {
+        let folder = at("home/.claude/skills").join(name);
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("SKILL.md"), text).unwrap();
+    };
+    let original = |name: &str| std::fs::read_to_string(at("repo").join(name).join("SKILL.md"));
+    place("a", &original("a").unwrap());
+    place("bad", &original("bad").unwrap());
+    place("own", "---\nname: own\ndescription: Mine.\n---\n");
+    let popular = |name: &str| {
+        serde_json::json!({
+            "name": name, "description": "Does it.", "source": format!("git:{}", world.source()),
+            "path": name, "installs": 5, "official": false, "danger": null,
+        })
+    };
+    let list = serde_json::json!({
+        "version": 1, "made": "2026-12-23", "skills": [popular("a"), popular("bad"), popular("own")],
+    });
+    std::fs::create_dir_all(at("state/cache")).unwrap();
+    std::fs::write(at("state/cache/popular.json"), list.to_string()).unwrap();
+    assert_eq!(world.desk.popular().unwrap().skills.len(), 3);
+
+    // A project that does not use Prowess gets no new files.
+    let none = world.desk.adopt_exact().unwrap();
+    assert!(none.taken.is_empty() && none.left.is_empty());
+    assert!(!at("project/prowess.lock").exists());
+
+    world.desk.open(None).unwrap();
+    let done = world.desk.adopt_exact().unwrap();
+    assert_eq!(done.taken, ["a"]);
+    let left: Vec<_> = done.left.iter().map(|(name, _)| name.as_str()).collect();
+    assert_eq!(left, ["bad", "own"], "{:?}", done.left);
+    assert_eq!(
+        world.names(),
+        [
+            ("a".into(), Condition::Fine),
+            ("bad".into(), Condition::Unmanaged),
+            ("own".into(), Condition::Unmanaged),
+        ]
+    );
+    let now = std::fs::read_to_string(at("home/.claude/skills/a/SKILL.md")).unwrap();
+    assert_eq!(now, original("a").unwrap(), "nothing in it changed");
+    assert!(world.desk.adopt_exact().unwrap().taken.is_empty());
+}
+
+#[test]
+fn a_skill_and_its_server_are_removed_together_from_either_side() {
+    let world = World::new();
+    let plan = world.install("a").unwrap();
+    world.desk.apply(plan.id, false, &[]).unwrap();
+    let add = || {
+        let text = r#"{"mcpServers":{"a-mcp":{"command":"npx","args":["x"]}}}"#;
+        let request = ServerRequest::Pasted {
+            text: text.into(),
+            index: 0,
+            name: "a-mcp".into(),
+            agents: vec!["claude-code".into()],
+        };
+        let plan = world.desk.plan_server(request).unwrap();
+        assert!(plan.related.is_empty());
+        world.desk.apply_server(plan.id, false, &[]).unwrap();
+    };
+    add();
+    let relation = &world.desk.relations().unwrap()[0];
+    assert_eq!((&*relation.skill, &*relation.why), ("a", "same-name"));
+    let there = || {
+        let servers = world.desk.servers().unwrap().servers.len();
+        (world.names().len(), servers)
+    };
+
+    let names = vec!["a".to_string()];
+    let plan = world.desk.plan(Request::Remove { names }).unwrap();
+    assert!(plan.related[0].chosen);
+    let also = [plan.related[0].name.clone()];
+    world.desk.apply(plan.id, false, &also).unwrap();
+    assert_eq!(there(), (0, 0));
+    let plan = world.desk.plan(Request::Undo).unwrap();
+    assert_eq!(plan.related[0].name, "a-mcp");
+    world.desk.apply(plan.id, false, &[]).unwrap();
+    assert_eq!(there(), (1, 1));
+
+    let request = ServerRequest::Remove {
+        name: "a-mcp".into(),
+        agents: vec!["claude-code".into()],
+    };
+    let plan = world.desk.plan_server(request).unwrap();
+    let also = [plan.related[0].name.clone()];
+    world.desk.apply_server(plan.id, false, &also).unwrap();
+    assert_eq!(there(), (0, 0));
 }

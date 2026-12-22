@@ -5,13 +5,15 @@ use super::change::{finding_line, global_flag};
 use crate::failure::{Failure, Outcome, exit};
 use crate::ui::{BOLD, CYAN, DIM, GREEN, RED, YELLOW, clean, count, paint, path};
 use prowess_audit::{Finding, Severity, audit};
-use prowess_core::{FileSet, Issue, IssueLevel, Limits, is_valid_name, validate};
+use prowess_core::{
+    FileSet, Issue, IssueLevel, Limits, SKILL_FILE, Skill, is_valid_name, validate,
+};
 use prowess_engine::{
     CheckLevel, EngineError, ScopeContext, Selection, TargetState, UpdateState, find_project_root,
 };
 use prowess_source::SourceSpec;
 use serde::Serialize;
-use serde_json::json;
+use serde_json::{Value, json};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
@@ -20,6 +22,8 @@ struct Audited {
     name: String,
     /// Where it was read from: a folder, or a path in the source.
     place: String,
+    /// `None` if agents cannot read it.
+    description: Option<String>,
     findings: Vec<Finding>,
 }
 
@@ -151,7 +155,7 @@ impl App<'_> {
                 let (place, files) = self.find_installed(name, global)?;
                 vec![audited(name, path(&place), &files)]
             }
-            Some(source) => self.audit_source(source)?,
+            Some(source) => self.audit_source(source, &mut unread)?,
             None => self.audit_installed(global, &mut unread)?,
         };
         if let Some(file) = sarif {
@@ -236,7 +240,7 @@ impl App<'_> {
     fn audit_installed(
         &self,
         global: bool,
-        unread: &mut Vec<serde_json::Value>,
+        unread: &mut Vec<Value>,
     ) -> Result<Vec<Audited>, Failure> {
         let context = self.scope(global)?;
         let inventory = context.inventory()?;
@@ -249,17 +253,19 @@ impl App<'_> {
         for name in names {
             match context.installed_files(name) {
                 Ok((place, files)) => results.push(audited(name, path(&place), &files)),
-                Err(error) => {
-                    self.ui
-                        .warn(format!("not audited: {}", clean(&error.to_string())));
-                    unread.push(json!({ "name": name, "error": error.to_string() }));
-                }
+                Err(error) => self.not_audited(name, &error.to_string(), unread),
             }
         }
         Ok(results)
     }
 
-    fn audit_source(&self, source: &str) -> Result<Vec<Audited>, Failure> {
+    fn not_audited(&self, name: &str, error: &str, unread: &mut Vec<Value>) {
+        let line = format!("not audited: {}: {error}", clean(name));
+        self.ui.warn(clean(&line));
+        unread.push(json!({ "name": name, "error": error }));
+    }
+
+    fn audit_source(&self, source: &str, unread: &mut Vec<Value>) -> Result<Vec<Audited>, Failure> {
         let spec = SourceSpec::parse(source)?;
         self.ui.progress(format!("Fetching {}…", clean(source)));
         let fetched = self.engine.fetch(&spec, &self.cwd)?;
@@ -273,15 +279,11 @@ impl App<'_> {
         }
         let mut results = Vec::new();
         for candidate in chosen {
-            let files = fetched
-                .snapshot
-                .load(&candidate.path)
-                .map_err(EngineError::from)?;
-            results.push(audited(
-                candidate.name().unwrap_or("?"),
-                candidate.path.clone(),
-                &files,
-            ));
+            let name = candidate.name().unwrap_or("?");
+            match fetched.snapshot.load(&candidate.path) {
+                Ok(files) => results.push(audited(name, candidate.path.clone(), &files)),
+                Err(error) => self.not_audited(name, &error.to_string(), unread),
+            }
         }
         Ok(results)
     }
@@ -329,7 +331,7 @@ impl App<'_> {
         )
     }
 
-    pub fn doctor(&self) -> Result<Outcome, Failure> {
+    pub fn doctor(&self, fix: bool, yes: bool) -> Result<Outcome, Failure> {
         let mut scopes = self.scopes(false)?;
         scopes.reverse(); // user first, as in the messages
         let checks = self.engine.doctor(&scopes);
@@ -344,6 +346,18 @@ impl App<'_> {
             if let Some(fix) = &check.fix {
                 self.ui.data(paint(DIM, format!("    {fix}")));
             }
+        }
+        let dead: Vec<_> = checks.iter().filter_map(|c| c.dead_link.as_ref()).collect();
+        if fix && !dead.is_empty() {
+            let question = format!("Delete {}?", count(dead.len(), "dead link"));
+            self.ui.confirm(&question, yes)?;
+            for link in &dead {
+                self.engine.delete_dead_link(&scopes, link)?;
+            }
+            self.ui
+                .say(format!("Deleted {}.", count(dead.len(), "dead link")));
+        } else if fix {
+            self.ui.say("There is nothing that `--fix` can repair.");
         }
         let failed = checks.iter().any(|check| check.level == CheckLevel::Error);
         Outcome::with(
@@ -367,6 +381,10 @@ fn audited(name: &str, place: String, files: &FileSet) -> Audited {
     Audited {
         name: name.into(),
         place,
+        description: files
+            .get(SKILL_FILE)
+            .and_then(|file| Skill::parse(&file.bytes).ok())
+            .map(|skill| skill.description),
         findings: audit(files),
     }
 }

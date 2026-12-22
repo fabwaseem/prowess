@@ -4,7 +4,7 @@
 
 [package]
 name = "prowess-desktop"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 license = "MIT"
 publish = false
@@ -17,6 +17,7 @@ prowess-agents = { path = "../../../crates/prowess-agents" }
 prowess-audit = { path = "../../../crates/prowess-audit" }
 prowess-core = { path = "../../../crates/prowess-core" }
 prowess-engine = { path = "../../../crates/prowess-engine" }
+prowess-servers = { path = "../../../crates/prowess-servers" }
 prowess-source = { path = "../../../crates/prowess-source" }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"

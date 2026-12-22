@@ -3,6 +3,7 @@ import { useState } from "react";
 import { api, type Run } from "../api";
 import { Dialog } from "../parts/Dialog";
 import { Icon } from "../parts/Icon";
+import type { Adoption } from "../useAdoption";
 import type { Updates } from "../useUpdates";
 import { applyTheme, savedTheme, type Theme } from "../theme";
 
@@ -17,9 +18,10 @@ interface Props {
   busy: boolean;
   updates: Updates;
   showNew: () => void;
+  adoption: Adoption;
 }
 
-export function Settings({ run, busy, updates, showNew }: Props) {
+export function Settings({ run, busy, updates, showNew, adoption }: Props) {
   const { info, ready, auto, setAuto, look } = updates;
   const [licences, setLicences] = useState<string>();
   const [theme, setTheme] = useState<Theme>(savedTheme);
@@ -88,11 +90,22 @@ export function Settings({ run, busy, updates, showNew }: Props) {
         </section>
       )}
       <section className="promises">
+        <h2>Skills from other tools</h2>
+        <label className="switch">
+          <input type="checkbox" role="switch" checked={adoption.auto} onChange={() => adoption.setAuto(!adoption.auto)} />
+          Look after them by itself
+        </label>
+        <p className="soft">
+          When a skill is exactly what its source has, Prowess notes that source, so that you can update the skill and
+          turn it off. The files of the skill do not change.
+        </p>
+      </section>
+      <section className="promises">
         <h2>What Prowess does with your files</h2>
         <ul>
-          <li>It changes nothing before you have confirmed the list of changes.</li>
+          <li>It changes no skill and no server before you have confirmed the list of changes.</li>
           <li>It never runs anything a skill contains.</li>
-          <li>It goes online when you add a source, open one, install, or look for updates, and to look for new versions of itself unless you turn that off.</li>
+          <li>It goes online when you open a source, install, or look for updates. It also gets the list of popular skills, one file that is the same for everybody. Looking after skills from other tools and looking for new versions of Prowess need the network too, and both can be turned off.</li>
         </ul>
       </section>
       <section className="promises">

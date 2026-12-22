@@ -22,13 +22,14 @@ export const couldUse = (skill: SkillRow, agents: AgentRow[]) =>
 interface Hands {
   agents: AgentRow[];
   busy: boolean;
+  inProject: boolean;
   ask: Ask;
   run: Run;
   show: (skill: string) => void;
 }
 
 /** Everything that can be done with one skill. */
-export function skillMenu(skill: SkillRow, { agents, busy, ask, run, show }: Hands): MenuItem[] {
+export function skillMenu(skill: SkillRow, { agents, busy, inProject, ask, run, show }: Hands): MenuItem[] {
   const { name, condition } = skill;
   const names = [name];
   const items: MenuItem[] = [{ icon: EyeIcon, label: "Show details", act: () => show(name) }];
@@ -53,18 +54,17 @@ export function skillMenu(skill: SkillRow, { agents, busy, ask, run, show }: Han
       act: () => ask({ kind: "extend", name, agents: [agent.id] }),
     }),
   );
-  if (condition === "unmanaged") {
+  // Elsewhere it happens by itself; here it would add a file to the project.
+  if (condition === "unmanaged" && inProject) {
     items.push({ icon: PackageReceiveIcon, label: "Find source and take over", apart: true, off: busy, act: () => ask({ kind: "adopt", names }) });
-    return items;
-  }
-  if (condition === "disabled") {
+  } else if (condition === "disabled") {
     items.push({ icon: PlayIcon, label: "Enable", apart: true, off: busy, act: () => ask({ kind: "enable", names }) });
-  } else {
+  } else if (condition !== "unmanaged") {
     items.push(
       { icon: Refresh01Icon, label: "Update", apart: true, off: busy, act: () => ask({ kind: "update", names }) },
       { icon: PauseIcon, label: "Disable", off: busy, act: () => ask({ kind: "disable", names }) },
     );
   }
-  items.push({ icon: Delete02Icon, label: "Remove", danger: true, keys: "Del", off: busy, act: () => ask({ kind: "remove", names }) });
+  items.push({ icon: Delete02Icon, label: "Remove", danger: true, apart: condition === "unmanaged" && !inProject, keys: "Del", off: busy, act: () => ask({ kind: "remove", names }) });
   return items;
 }

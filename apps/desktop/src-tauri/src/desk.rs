@@ -6,7 +6,9 @@ use crate::view::{
 };
 use prowess_agents::{Agent, Evidence, detect, find};
 use prowess_core::FileSet;
-use prowess_engine::{Catalog, Engine, EngineError, Plan, ScopeContext, Selection, TargetState};
+use prowess_engine::{
+    Catalog, Copies, Engine, EngineError, Plan, ScopeContext, Selection, ServerPlan, TargetState,
+};
 use prowess_source::{Candidate, Origin, Requested, SourceSpec};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -24,10 +26,14 @@ pub struct Desk {
 #[derive(Default)]
 pub(crate) struct State {
     pub project: Option<PathBuf>,
-    last_id: u32,
+    pub last_id: u32,
     /// At most one, and only until it is applied or replaced. It keeps the
     /// place it was made for, in case another project is opened meanwhile.
     pub pending: Option<(u32, Plan, ScopeContext)>,
+    /// The same for a change to servers.
+    pub pending_server: Option<(u32, ServerPlan, ScopeContext)>,
+    /// What the last search of the MCP registry found.
+    pub offers: Vec<prowess_servers::Offer>,
     /// The files of the skill that was looked at last.
     pub inspected: Option<FileSet>,
     /// Folders the user has chosen since the start, as sources.
@@ -83,6 +89,7 @@ impl Desk {
         let mut state = self.state();
         state.project = project;
         state.pending = None;
+        state.pending_server = None;
         Ok(())
     }
 
@@ -116,6 +123,7 @@ impl Desk {
                 version: SkillRow::version_of(entry),
                 condition: condition.unwrap_or(Condition::Fine),
                 visible_to: skill.visible_to.iter().map(ToString::to_string).collect(),
+                doubled: false,
                 needed_by: reasons.filter_map(|mut r| r.path.pop()).collect(),
             });
         }
@@ -127,12 +135,22 @@ impl Desk {
         for (name, dirs) in others {
             let reads = |agent: &Agent| agent.dirs(context.scope).iter().any(|d| dirs.contains(d));
             let agents = detections.iter().map(|detection| detection.agent);
+            let agents = agents.filter(|agent| reads(agent)).map(|a| a.id.into());
+            // The name is what a row goes by, so there is only one for each.
+            if let Some(known) = skills.iter_mut().find(|skill| skill.name == name) {
+                known.doubled = true;
+                known.visible_to.extend(agents);
+                known.visible_to.sort();
+                known.visible_to.dedup();
+                continue;
+            }
             skills.push(SkillRow {
                 name: name.into(),
                 source: None,
                 version: None,
                 condition: Condition::Unmanaged,
-                visible_to: agents.filter(|a| reads(a)).map(|a| a.id.into()).collect(),
+                visible_to: agents.collect(),
+                doubled: false,
                 needed_by: Vec::new(),
             });
         }
@@ -268,29 +286,48 @@ impl Desk {
                 engine.plan_sync(&context, &manifest, prune, false)
             }
             Request::Adopt { names } => engine.plan_adopt(&context, &names, false, false),
-            Request::Remove { names } => engine.plan_remove(&context, &names, false),
+            Request::Remove { names } => {
+                // One row in the window is every copy there is.
+                engine.plan_remove(&context, &names, Copies::All, false)
+            }
             Request::Enable { names } => engine.plan_enable(&context, &names, false),
             Request::Disable { names } => engine.plan_disable(&context, &names, false),
             Request::Undo => engine.plan_rollback(&context, None, false),
         }
         .map_err(say)?;
+        let related = self.servers_with(&context, &plan)?;
         let mut state = self.state();
         state.last_id += 1;
-        let view = PlanView::new(state.last_id, &plan);
+        let mut view = PlanView::new(state.last_id, &plan);
+        view.related = related;
         state.pending = Some((state.last_id, plan, context));
         Ok(view)
     }
 
-    pub fn apply(&self, id: u32, allow_critical: bool) -> Answer<()> {
+    /// `also` are servers to remove as well.
+    pub fn apply(&self, id: u32, allow_critical: bool, also: &[String]) -> Answer<()> {
         let pending = self.state().pending.take_if(|(pending, ..)| *pending == id);
         let (_, plan, context) = pending.ok_or("this plan is no longer current; make a new one")?;
         let _changing = self.no_changes();
+        if !also.is_empty() {
+            let done = self.engine.remove_together(&context, Some(plan), also);
+            return done.map(drop).map_err(say);
+        }
+        let undoes = plan.undoes();
         plan.apply(&context, allow_critical).map_err(say)?;
-        Ok(())
+        match undoes {
+            Some(change) => self
+                .engine
+                .put_back_servers(&context, change)
+                .map_err(|error| format!("The skills are back, but not a server: {}", say(error))),
+            None => Ok(()),
+        }
     }
 
     pub fn discard(&self) {
-        self.state().pending = None;
+        let mut state = self.state();
+        state.pending = None;
+        state.pending_server = None;
     }
 }
 
@@ -303,7 +340,7 @@ fn strings(list: &[&str]) -> Vec<String> {
     list.iter().map(ToString::to_string).collect()
 }
 
-fn known(ids: &[String]) -> Answer<Vec<&'static Agent>> {
+pub(crate) fn known(ids: &[String]) -> Answer<Vec<&'static Agent>> {
     let agents: Option<Vec<_>> = ids.iter().map(|id| find(id)).collect();
     agents.ok_or_else(|| "one of the agents is not supported".into())
 }

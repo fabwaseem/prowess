@@ -1,7 +1,7 @@
 {
   "name": "prowess-desktop",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -15,6 +15,8 @@
     "@hugeicons/core-free-icons": "^4.5.1",
     "@hugeicons/react": "^1.1.11",
     "@tauri-apps/api": "^2.13.0",
+    "hast-util-to-jsx-runtime": "^2.3.7",
+    "lowlight": "^3.3.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-markdown": "^10.1.0",

@@ -77,6 +77,39 @@ impl App<'_> {
         Outcome::ok(json!({ "results": hits }))
     }
 
+    pub fn popular(&self, words: &[String], limit: usize) -> Result<Outcome, Failure> {
+        self.ui.progress("Getting the list…");
+        let mut list = self.engine.popular()?;
+        let words: Vec<String> = words.iter().map(|word| word.to_lowercase()).collect();
+        list.skills.retain(|skill| {
+            let text = format!("{} {} {}", skill.name, skill.source, skill.description);
+            let text = text.to_lowercase();
+            words.iter().all(|word| text.contains(word))
+        });
+        list.skills.truncate(limit);
+        if list.skills.is_empty() {
+            self.ui.say("Nothing found.");
+        }
+        for skill in &list.skills {
+            let source = skill.source.strip_prefix("github:");
+            self.ui.data(format!(
+                "{} {}",
+                paint(BOLD, clean(&skill.name)),
+                paint(
+                    DIM,
+                    format!(
+                        "{}  {} installs",
+                        clean(source.unwrap_or(&skill.source)),
+                        skill.installs
+                    )
+                )
+            ));
+            self.ui
+                .table(&[vec![format!("  {}", clean(&skill.description))]]);
+        }
+        Outcome::ok(json!({ "made": list.made, "results": list.skills }))
+    }
+
     pub fn source(&self, command: SourceCommand) -> Result<Outcome, Failure> {
         match command {
             SourceCommand::Add { source } => {

@@ -60,7 +60,6 @@ nav button[aria-current] svg { color: var(--ink); }
 .shell:not([data-sidebar]) .stage { margin-left: 8px; }
 main { flex: 1; min-width: 0; overflow: auto; }
 .page { min-height: 100%; padding: 0 20px 72px; }
-.page > :not(.page-head) { max-width: 1040px; }
 .page-head { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 52px; margin: 0 -20px 18px; padding: 7px 14px 7px 20px; border-bottom: 1px solid var(--line); background: var(--page); }
 .page-head > div:first-child { min-width: 0; }
 .page-head h1 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

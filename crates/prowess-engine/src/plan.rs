@@ -3,6 +3,7 @@
 use crate::context::ScopeContext;
 use crate::error::EngineError;
 use crate::fsx::{exists, is_link};
+use crate::links;
 use crate::lockfile::{LockEntry, Lockfile};
 use crate::policy::{Policies, Violation};
 use crate::transaction::{self, Change};
@@ -149,6 +150,12 @@ pub struct Plan {
     pub violations: Vec<Violation>,
     #[serde(skip)]
     changes: Vec<Planned>,
+    /// Links to a skill that goes, by skill.
+    #[serde(skip)]
+    links: Vec<(String, PathBuf)>,
+    /// The change that this one undoes.
+    #[serde(skip)]
+    undoes: Option<u64>,
     #[serde(skip)]
     before: Lockfile,
     #[serde(skip)]
@@ -211,6 +218,8 @@ impl<'a> Planner<'a> {
                 skipped: Vec::new(),
                 violations: Vec::new(),
                 changes: Vec::new(),
+                links: Vec::new(),
+                undoes: None,
                 after: before.clone(),
                 before,
             },
@@ -242,6 +251,7 @@ impl<'a> Planner<'a> {
         self.plan
             .changes
             .retain(|planned| planned.change.name != name);
+        self.plan.links.retain(|(skill, _)| skill != name);
         match self.plan.before.skills.get(name) {
             Some(entry) => self.plan.after.skills.insert(name.into(), entry.clone()),
             None => self.plan.after.skills.remove(name),
@@ -365,6 +375,57 @@ impl<'a> Planner<'a> {
         self.take_away(name, Action::Remove, |_| None)
     }
 
+    /// Takes away what is left of `name` in any agent's folder, whoever put it
+    /// there. A backup is kept as always. Of a link, only the link goes.
+    pub fn remove_others(&mut self, name: &str) -> Result<(), EngineError> {
+        let planned = |plan: &Plan, path: &PathBuf| {
+            let mut changes = plan.changes.iter().map(|planned| &planned.change.path);
+            changes.any(|known| known == path) || plan.links.iter().any(|(_, known)| known == path)
+        };
+        let mut problems = Vec::new();
+        let mut targets = Vec::new();
+        let mut changes = Vec::new();
+        let mut links = Vec::new();
+        for (dir, path) in links::copies(self.context, name) {
+            if planned(&self.plan, &path) {
+                continue;
+            }
+            let target = target(dir, path.clone());
+            match read_folder(&path) {
+                Folder::Absent => continue,
+                Folder::Link => links.push((name.to_string(), path)),
+                Folder::Unreadable(why) => {
+                    problems.push(self.problem(name, ProblemKind::Unreadable, Some(&path), why));
+                    continue;
+                }
+                Folder::Files(files) => changes.push(Planned {
+                    change: Change {
+                        name: name.into(),
+                        dir: target.dir.clone(),
+                        path,
+                        new: None,
+                    },
+                    expected: Some(files.checksum()),
+                }),
+            }
+            targets.push(target);
+        }
+        if !self.accept(problems) || targets.is_empty() {
+            return Ok(());
+        }
+        let mut items = self.plan.items.iter_mut();
+        match items.find(|item| item.name == name) {
+            Some(item) => item.targets.extend(targets),
+            None => {
+                let item = simple_item(name, Action::Remove, None, None, targets);
+                self.plan.items.push(item);
+            }
+        }
+        self.plan.changes.extend(changes);
+        self.plan.links.extend(links);
+        Ok(())
+    }
+
     /// Does nothing if it is disabled already.
     pub fn disable(&mut self, name: &str) -> Result<(), EngineError> {
         if self
@@ -430,6 +491,13 @@ impl<'a> Planner<'a> {
             });
         }
         if self.accept(problems) {
+            if action == Action::Remove {
+                let folders: Vec<_> = targets.iter().map(|target| target.path.clone()).collect();
+                for (dir, path) in links::leading_to(self.context, name, &folders) {
+                    self.plan.links.push((name.into(), path.clone()));
+                    targets.push(target(dir, path));
+                }
+            }
             let after = after(entry.clone());
             let item = simple_item(name, action, Some(entry), after.clone(), targets);
             self.plan.items.push(item);
@@ -440,6 +508,11 @@ impl<'a> Planner<'a> {
             };
         }
         Ok(())
+    }
+
+    /// Links that change `id` took away come back as well.
+    pub fn restore_links(&mut self, id: u64) {
+        self.plan.undoes = Some(id);
     }
 
     /// Puts one folder back to `files`, or removes it, for rollback.
@@ -560,6 +633,14 @@ impl<'a> Planner<'a> {
     }
 }
 
+fn target(dir: &str, path: PathBuf) -> TargetPlan {
+    TargetPlan {
+        dir: dir.into(),
+        path,
+        writes: true,
+    }
+}
+
 fn simple_item(
     name: &str,
     action: Action,
@@ -601,7 +682,7 @@ fn compare(old: Option<&FileSet>, new: &FileSet) -> FileChanges {
 
 impl Plan {
     pub fn is_empty(&self) -> bool {
-        self.changes.is_empty() && self.before == self.after
+        self.changes.is_empty() && self.links.is_empty() && self.before == self.after
     }
 
     /// What a policy forbids. Nothing overrides this.
@@ -611,6 +692,19 @@ impl Plan {
             .iter()
             .filter(|violation| violation.enforced);
         refused.cloned().collect()
+    }
+
+    /// The change that this plan undoes, if that is what it does.
+    pub fn undoes(&self) -> Option<u64> {
+        self.undoes
+    }
+
+    /// Takes a skill that is new in the plan out of it again.
+    pub(crate) fn leave_out(&mut self, name: &str) {
+        self.items.retain(|item| item.name != name);
+        self.changes.retain(|planned| planned.change.name != name);
+        self.after.skills.remove(name);
+        self.violations.retain(|violation| violation.skill != name);
     }
 
     /// Names of skills with a critical finding that would be written.
@@ -671,6 +765,11 @@ impl Plan {
             .map(|planned| planned.change)
             .collect();
         let id = transaction::run(context, &self.command, changes, &self.after)?;
+        let links: Vec<_> = self.links.into_iter().map(|(_, path)| path).collect();
+        links::put_away(context, id, &links);
+        if let Some(id) = self.undoes {
+            links::put_back(context, id);
+        }
         // After the lockfile: a manifest that lags behind is reported by the
         // next `install`, while one that is ahead would install something new.
         context.update_manifest(&self.before, &self.after)?;

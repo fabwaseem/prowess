@@ -2,6 +2,7 @@ import { ArrowLeft01Icon, File01Icon, ShieldCheckIcon } from "@hugeicons/core-fr
 import { useEffect, useState } from "react";
 import { bySeverity, count } from "../api";
 import type { Details } from "../bindings";
+import { Code, languageOf } from "./Code";
 import { Findings } from "./Findings";
 import { Icon } from "./Icon";
 import { Markdown } from "./Markdown";
@@ -111,7 +112,11 @@ function FileText({ path, read }: { path: string; read: Props["read"] }) {
           Exactly as written
         </label>
       )}
-      {readable && !plain ? <Markdown text={text} /> : <pre className="file">{text}</pre>}
+      {readable && !plain ? <Markdown text={text} /> : (
+        <pre className="file" tabIndex={0}>
+          <Code text={text} language={languageOf(path)} />
+        </pre>
+      )}
     </>
   );
 }

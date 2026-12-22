@@ -4,7 +4,7 @@ members = ["crates/*"]
 exclude = ["apps"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.89"
 license = "MIT"
@@ -15,6 +15,7 @@ prowess-core = { path = "crates/prowess-core" }
 prowess-agents = { path = "crates/prowess-agents" }
 prowess-source = { path = "crates/prowess-source" }
 prowess-audit = { path = "crates/prowess-audit" }
+prowess-servers = { path = "crates/prowess-servers" }
 prowess-engine = { path = "crates/prowess-engine" }
 
 anstream = "1"
@@ -35,6 +36,7 @@ sha2 = "0.11"
 tempfile = "3"
 thiserror = "2"
 toml = "1"
+toml_edit = "0.25.22"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

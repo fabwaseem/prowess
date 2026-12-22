@@ -1,0 +1,440 @@
+//! MCP servers in the window: what the agents have, what the registry offers,
+//! and changes. Keys never go to the page; it only learns that one is set.
+
+use crate::desk::{Answer, Desk, display, known, say};
+use crate::view::{Companion, FindingView};
+use prowess_agents::Agent;
+use prowess_audit::Severity;
+use prowess_engine::{Copies, ServerAction, ServerCopy, ServerPlan, StepKind};
+use prowess_servers::{Finding, Link, Offer, Status, understand};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+use ts_rs::TS;
+
+const RESULTS: usize = 40;
+
+/// A server by name, and every agent that has it.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ServerRow {
+    pub name: String,
+    /// Agents have different servers under this name.
+    pub differs: bool,
+    pub copies: Vec<ServerHolder>,
+}
+
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ServerHolder {
+    pub agent: String,
+    /// The command or address, without keys.
+    pub what: String,
+    /// Runs on this computer, as opposed to elsewhere.
+    pub local: bool,
+    /// Prowess can copy it to other agents.
+    pub understood: bool,
+    /// Names of its variables or headers, and whether each is set.
+    pub values: Vec<(String, String)>,
+    pub enabled: bool,
+    pub path: String,
+    /// Only for the user, although it is in a project.
+    pub private: bool,
+    pub findings: Vec<FindingView>,
+}
+
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ServerAgent {
+    pub id: String,
+    /// Its servers can be turned off without removing them.
+    pub can_switch: bool,
+}
+
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct Servers {
+    pub servers: Vec<ServerRow>,
+    /// Those that can have servers here.
+    pub agents: Vec<ServerAgent>,
+    /// Files that could not be read, and why.
+    pub unreadable: Vec<String>,
+    /// What undoing would undo.
+    pub last: Option<String>,
+}
+
+/// From the MCP registry.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ServerOffer {
+    pub name: String,
+    pub short_name: String,
+    pub description: String,
+    pub version: String,
+    pub deprecated: bool,
+    /// Its home page or source.
+    pub address: Option<String>,
+    pub ways: Vec<ServerWay>,
+}
+
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ServerWay {
+    pub what: String,
+    pub local: bool,
+    pub fields: Vec<ServerField>,
+}
+
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ServerField {
+    pub key: String,
+    pub description: String,
+    pub required: bool,
+    pub secret: bool,
+    pub default: Option<String>,
+    pub example: Option<String>,
+    pub choices: Vec<String>,
+    /// The environment variable that is used if a key is left empty.
+    pub variable: String,
+}
+
+/// A server found in pasted text.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ServerDraft {
+    pub name: String,
+    pub what: String,
+    pub values: Vec<(String, String)>,
+}
+
+#[derive(Debug, Clone, Deserialize, TS)]
+#[serde(rename_all = "camelCase", tag = "kind")]
+pub enum ServerRequest {
+    /// One that the last search found.
+    Offer {
+        offer: String,
+        way: usize,
+        answers: BTreeMap<String, String>,
+        name: String,
+        agents: Vec<String>,
+    },
+    Pasted {
+        text: String,
+        index: usize,
+        name: String,
+        agents: Vec<String>,
+    },
+    /// Give what one agent has to others.
+    Share {
+        name: String,
+        from: String,
+        agents: Vec<String>,
+    },
+    Remove {
+        name: String,
+        agents: Vec<String>,
+    },
+    Enable {
+        name: String,
+        agents: Vec<String>,
+    },
+    Disable {
+        name: String,
+        agents: Vec<String>,
+    },
+}
+
+/// A change waiting for approval.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ServerPlanView {
+    pub id: u32,
+    pub name: String,
+    /// What the agents will run or connect to.
+    pub what: Option<String>,
+    pub local: bool,
+    pub values: Vec<(String, String)>,
+    pub steps: Vec<ServerStepView>,
+    pub skipped: Vec<String>,
+    pub notes: Vec<String>,
+    /// Environment variables that it needs and that are not set.
+    pub unset: Vec<String>,
+    pub findings: Vec<FindingView>,
+    /// Needs a second confirmation.
+    pub critical: bool,
+    /// Skills that belong to it, when it is removed everywhere.
+    pub related: Vec<Companion>,
+}
+
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ServerStepView {
+    /// `add`, `replace`, `remove`, `enable` or `disable`.
+    pub kind: String,
+    pub agents: Vec<String>,
+    pub path: String,
+}
+
+fn verb(kind: StepKind) -> &'static str {
+    match kind {
+        StepKind::Add => "add",
+        StepKind::Replace => "replace",
+        StepKind::Remove => "remove",
+        StepKind::Enable => "enable",
+        StepKind::Disable => "disable",
+    }
+}
+
+fn values(link: &Link) -> Vec<(String, String)> {
+    let named = match link {
+        Link::Local { env, .. } => env,
+        Link::Http { headers, .. } | Link::Sse { headers, .. } => headers,
+    };
+    let shown = named
+        .iter()
+        .map(|(name, value)| (name.clone(), value.shown()));
+    shown.collect()
+}
+
+fn is_local(link: &Link) -> bool {
+    matches!(link, Link::Local { .. })
+}
+
+impl From<&Finding> for FindingView {
+    fn from(finding: &Finding) -> Self {
+        Self {
+            severity: finding.severity.label().into(),
+            title: finding.title.into(),
+            place: String::new(),
+            evidence: String::new(),
+            advice: finding.advice.clone(),
+        }
+    }
+}
+
+impl From<&ServerCopy> for ServerHolder {
+    fn from(copy: &ServerCopy) -> Self {
+        let link = copy.entry.link.as_ref();
+        Self {
+            agent: copy.agent.into(),
+            what: match link {
+                Ok(link) => link.shown(),
+                Err(reason) => format!("Prowess does not understand it: {reason}"),
+            },
+            local: link.is_ok_and(is_local),
+            understood: link.is_ok(),
+            values: link.map(values).unwrap_or_default(),
+            enabled: copy.entry.enabled,
+            path: display(&copy.path),
+            private: copy.private,
+            findings: copy.findings.iter().map(FindingView::from).collect(),
+        }
+    }
+}
+
+impl From<&Offer> for ServerOffer {
+    fn from(offer: &Offer) -> Self {
+        let ways = offer.ways.iter().map(|way| ServerWay {
+            what: way.what.clone(),
+            local: way.kind != prowess_servers::WayKind::Remote,
+            fields: way
+                .fields
+                .iter()
+                .map(|field| ServerField {
+                    key: field.key.clone(),
+                    description: field.description.clone(),
+                    required: field.required,
+                    secret: field.secret,
+                    // A key is not repeated, wherever it comes from.
+                    default: field.default.clone().filter(|_| !field.secret),
+                    example: field.example.clone(),
+                    choices: field.choices.clone(),
+                    variable: field.variable.clone(),
+                })
+                .collect(),
+        });
+        Self {
+            name: offer.name.clone(),
+            short_name: offer.short_name().into(),
+            description: offer.description.clone(),
+            version: offer.version.clone(),
+            deprecated: offer.status != Status::Active,
+            address: offer.repository.clone().or_else(|| offer.website.clone()),
+            ways: ways.collect(),
+        }
+    }
+}
+
+impl ServerPlanView {
+    fn new(id: u32, plan: &ServerPlan) -> Self {
+        let named = |ids: &[&str]| ids.iter().map(ToString::to_string).collect();
+        let step = |step: &prowess_engine::ServerStep| ServerStepView {
+            kind: verb(step.kind).into(),
+            agents: named(&step.agents),
+            path: display(&step.path),
+        };
+        let skipped = plan.skipped.iter().map(|skipped| {
+            let name = prowess_agents::find(skipped.agent).map_or(skipped.agent, |a| a.name);
+            format!("{name}: {}", skipped.reason)
+        });
+        Self {
+            id,
+            name: plan.name.clone(),
+            what: plan.link.as_ref().map(Link::shown),
+            local: plan.link.as_ref().is_some_and(is_local),
+            values: plan.link.as_ref().map(values).unwrap_or_default(),
+            steps: plan.steps.iter().map(step).collect(),
+            skipped: skipped.collect(),
+            notes: plan.notes.clone(),
+            unset: plan.unset.clone(),
+            findings: plan.findings.iter().map(FindingView::from).collect(),
+            critical: plan
+                .findings
+                .iter()
+                .any(|finding| finding.severity == Severity::Critical),
+            related: Vec::new(),
+        }
+    }
+}
+
+impl Desk {
+    pub fn servers(&self) -> Answer<Servers> {
+        let context = self.context()?;
+        let list = self.engine.servers(&context);
+        let mut servers: Vec<ServerRow> = Vec::new();
+        for group in list.servers.chunk_by(|a, b| a.entry.name == b.entry.name) {
+            let first = &group[0].entry;
+            servers.push(ServerRow {
+                name: first.name.clone(),
+                differs: group.iter().any(|copy| copy.entry.link != first.link),
+                copies: group.iter().map(ServerHolder::from).collect(),
+            });
+        }
+        let agents = self.engine.server_agents(&context).into_iter();
+        let last = self.engine.server_history(&context).map_err(say)?;
+        let problem = |(path, reason): &(PathBuf, String)| format!("{}: {reason}", display(path));
+        Ok(Servers {
+            servers,
+            agents: agents
+                .map(|(id, can_switch)| ServerAgent {
+                    id: id.into(),
+                    can_switch,
+                })
+                .collect(),
+            unreadable: list.unreadable.iter().map(problem).collect(),
+            last: last
+                .first()
+                .map(|record| format!("{} {}", verb(record.kind), record.name)),
+        })
+    }
+
+    pub fn search_servers(&self, words: &str) -> Answer<Vec<ServerOffer>> {
+        let found = self.engine.registry().search(words, RESULTS).map_err(say)?;
+        let shown = found.iter().map(ServerOffer::from).collect();
+        self.state().offers = found;
+        Ok(shown)
+    }
+
+    pub fn plan_server(&self, request: ServerRequest) -> Answer<ServerPlanView> {
+        let context = self.context()?;
+        // Whatever is replaced is shown in the plan, and can be put back.
+        let put = |link| ServerAction::Put {
+            link,
+            replace: true,
+        };
+        let (name, action, agents) = match request {
+            ServerRequest::Offer {
+                offer,
+                way,
+                mut answers,
+                name,
+                agents,
+            } => {
+                let state = self.state();
+                let mut offers = state.offers.iter();
+                let offer = offers.find(|known| known.name == offer);
+                let way = offer.and_then(|offer| offer.ways.get(way));
+                let way = way.ok_or("this server is no longer in the results; search again")?;
+                way.keys_from_environment(&mut answers);
+                (name, put(way.fill(&answers).map_err(say)?), agents)
+            }
+            ServerRequest::Pasted {
+                text,
+                index,
+                name,
+                agents,
+            } => {
+                let drafts = understand(&text).map_err(say)?;
+                let draft = drafts.into_iter().nth(index);
+                let draft = draft.ok_or("there is no such server in the text")?;
+                (name, put(draft.link), agents)
+            }
+            ServerRequest::Share { name, from, agents } => {
+                let list = self.engine.servers(&context).servers;
+                let mut copies = list.into_iter();
+                let copy = copies.find(|copy| copy.entry.name == name && copy.agent == from);
+                let copy = copy.ok_or_else(|| format!("{from} no longer has {name}"))?;
+                (name, put(copy.entry.link?), agents)
+            }
+            ServerRequest::Remove { name, agents } => (name, ServerAction::Remove, agents),
+            ServerRequest::Enable { name, agents } => (name, ServerAction::Enable, agents),
+            ServerRequest::Disable { name, agents } => (name, ServerAction::Disable, agents),
+        };
+        let agents: Vec<&'static Agent> = known(&agents)?;
+        let plan = self.engine.plan_server(&context, &name, action, &agents);
+        let plan = plan.map_err(say)?;
+        let related = self.skills_with(&context, &plan)?;
+        let mut state = self.state();
+        state.last_id += 1;
+        let mut view = ServerPlanView::new(state.last_id, &plan);
+        view.related = related;
+        state.pending_server = Some((state.last_id, plan, context));
+        Ok(view)
+    }
+
+    /// `also` are skills to remove as well.
+    pub fn apply_server(&self, id: u32, allow_critical: bool, also: &[String]) -> Answer<()> {
+        let mut state = self.state();
+        let pending = state.pending_server.take_if(|(pending, ..)| *pending == id);
+        drop(state);
+        let (_, plan, context) = pending.ok_or("this plan is no longer current; make a new one")?;
+        let _changing = self.no_changes();
+        if also.is_empty() {
+            let done = self.engine.apply_server(&context, &plan, allow_critical);
+            return done.map(drop).map_err(say);
+        }
+        let skills = self.engine.plan_remove(&context, also, Copies::All, false);
+        let servers = [plan.name.clone()];
+        self.engine
+            .remove_together(&context, Some(skills.map_err(say)?), &servers)
+            .map(drop)
+            .map_err(say)
+    }
+
+    /// Undoes the last change to servers. Returns what it was.
+    pub fn undo_server(&self) -> Answer<String> {
+        let context = self.context()?;
+        let _changing = self.no_changes();
+        let record = self.engine.undo_server(&context, None).map_err(say)?;
+        let done = format!("{} {}", verb(record.kind), record.name);
+        Ok(match record.with {
+            Some(_) => format!("{done}. To get its skill back too, undo that under History"),
+            None => done,
+        })
+    }
+}
+
+/// What pasted text says, before anything is done with it.
+pub fn drafts(text: &str) -> Answer<Vec<ServerDraft>> {
+    let drafts = understand(text).map_err(say)?;
+    let shown = drafts.into_iter().map(|draft| ServerDraft {
+        what: draft.link.shown(),
+        values: values(&draft.link),
+        name: draft
+            .name
+            .or_else(|| draft.link.suggested_name())
+            .unwrap_or_default(),
+    });
+    Ok(shown.collect())
+}

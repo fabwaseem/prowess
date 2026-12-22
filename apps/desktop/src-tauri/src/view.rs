@@ -31,6 +31,8 @@ pub struct SkillRow {
     pub condition: Condition,
     /// Agents that read it, by id.
     pub visible_to: Vec<String>,
+    /// Another tool has put one with this name somewhere else.
+    pub doubled: bool,
     pub needed_by: Vec<String>,
 }
 
@@ -204,6 +206,8 @@ pub struct Health {
     pub level: String,
     pub message: String,
     pub fix: Option<String>,
+    /// A link that leads nowhere and can be deleted.
+    pub dead_link: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, TS)]
@@ -260,6 +264,62 @@ pub enum Request {
     Undo,
 }
 
+/// Something that can go together with what is removed.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct Companion {
+    pub name: String,
+    pub why: String,
+    /// What to suggest.
+    pub chosen: bool,
+    /// Agents that have it.
+    pub agents: Vec<String>,
+}
+
+/// Popular skills, the most installed first.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct Popular {
+    /// The day the list was made.
+    pub made: String,
+    pub skills: Vec<PopularSkill>,
+}
+
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct PopularSkill {
+    pub name: String,
+    pub description: String,
+    pub source: String,
+    pub path: String,
+    #[ts(type = "number")]
+    pub installs: u64,
+    pub official: bool,
+    /// The worst danger sign when the list was made.
+    pub danger: Option<String>,
+}
+
+/// A skill and a server that go together.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct Relation {
+    pub skill: String,
+    pub server: String,
+    /// `inside`, `same-name` or `calls`.
+    pub why: String,
+    /// No agent has the server.
+    pub missing: bool,
+}
+
+/// What became of skills that other tools installed.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct Adopted {
+    pub taken: Vec<String>,
+    /// Those that stay as they are, and why.
+    pub left: Vec<(String, String)>,
+}
+
 /// A plan waiting for approval. Only its number goes back to be applied.
 #[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -272,6 +332,9 @@ pub struct PlanView {
     pub refused: Vec<String>,
     /// Skills with critical findings, which need a second confirmation.
     pub critical: Vec<String>,
+    /// Servers that belong to skills that are removed, or that come back when
+    /// that is undone.
+    pub related: Vec<Companion>,
 }
 
 #[derive(Debug, Clone, Serialize, TS)]
@@ -348,6 +411,7 @@ impl PlanView {
             items: changing.map(|item| item_view(item, plan)).collect(),
             skipped: plan.skipped.iter().map(ToString::to_string).collect(),
             refused: plan.refused().iter().map(ToString::to_string).collect(),
+            related: Vec::new(),
             critical: plan.critical(),
         }
     }
@@ -422,7 +486,12 @@ impl From<&Check> for Health {
         Self {
             level: word(&check.level),
             message: check.message.clone(),
-            fix: check.fix.clone(),
+            // The button says it, and commands mean nothing in a window.
+            fix: check.fix.clone().filter(|_| check.dead_link.is_none()),
+            dead_link: check
+                .dead_link
+                .as_deref()
+                .map(|p| p.to_string_lossy().into()),
         }
     }
 }
@@ -483,6 +552,10 @@ impl From<&HistoryRecord> for Change {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::servers::{
+        ServerAgent, ServerDraft, ServerField, ServerHolder, ServerOffer, ServerPlanView,
+        ServerRequest, ServerRow, ServerStepView, ServerWay, Servers,
+    };
 
     /// Fails when the file is out of date. `UPDATE_BINDINGS=1` rewrites it.
     #[test]
@@ -510,8 +583,24 @@ mod tests {
             Source::decl(&config),
             Request::decl(&config),
             PlanView::decl(&config),
+            Companion::decl(&config),
+            Popular::decl(&config),
+            PopularSkill::decl(&config),
+            Relation::decl(&config),
+            Adopted::decl(&config),
             ItemView::decl(&config),
             FindingView::decl(&config),
+            ServerRow::decl(&config),
+            ServerHolder::decl(&config),
+            ServerAgent::decl(&config),
+            Servers::decl(&config),
+            ServerOffer::decl(&config),
+            ServerWay::decl(&config),
+            ServerField::decl(&config),
+            ServerDraft::decl(&config),
+            ServerRequest::decl(&config),
+            ServerPlanView::decl(&config),
+            ServerStepView::decl(&config),
         ];
         let mut text = String::from("// Generated from src-tauri/src/view.rs. Do not edit.\n");
         for one in types {

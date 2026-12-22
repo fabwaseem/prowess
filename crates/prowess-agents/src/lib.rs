@@ -10,6 +10,7 @@ pub use placement::place;
 pub use registry::{AGENTS, find};
 
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -72,6 +73,8 @@ impl Agent {
 pub struct Environment {
     pub home: PathBuf,
     pub claude_config_dir: Option<PathBuf>,
+    /// Other variables that move an agent's files, if set.
+    pub moved: BTreeMap<&'static str, PathBuf>,
     pub path: Vec<PathBuf>,
 }
 

@@ -9,12 +9,13 @@ import {
 } from "@hugeicons/core-free-icons";
 import { type MouseEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { api, count, type Run } from "./api";
-import type { Offer, Overview, PlanView, Request, Scanned, SkillRow, Update } from "./bindings";
+import type { Offer, Overview, PlanView, Relation, Request, Scanned, SkillRow, Update } from "./bindings";
 import { Agents } from "./pages/Agents";
 import { Discover } from "./pages/Discover";
 import { HealthPage } from "./pages/Health";
 import { History } from "./pages/History";
 import { ProjectPage } from "./pages/Project";
+import { Servers, type Start } from "./pages/Servers";
 import { Safety } from "./pages/Safety";
 import { Settings } from "./pages/Settings";
 import { Skills } from "./pages/Skills";
@@ -33,6 +34,7 @@ import { TitleBar } from "./parts/TitleBar";
 import { type Page, tester, useTrail } from "./place";
 import { skillMenu } from "./skillMenu";
 import { applyTheme } from "./theme";
+import { useAdoption } from "./useAdoption";
 import { useUpdates } from "./useUpdates";
 
 const READ_TIME = 6000;
@@ -41,14 +43,22 @@ const SIDEBAR = "sidebar";
 export function App() {
   const { place, go, step, canGoBack, canGoForward } = useTrail({ page: "Skills", filter: "all" });
   const { page } = place;
-  const open = useCallback((next: Page) => go({ page: next, filter: "all" }), [go]);
+  const [startServer, setStartServer] = useState<Start>();
+  const open = useCallback((next: Page) => {
+    setStartServer(undefined);
+    go({ page: next, filter: "all" });
+  }, [go]);
   const [sidebar, setSidebar] = useState(() => localStorage.getItem(SIDEBAR) !== "hidden");
   const [menu, setMenu] = useState<{ label: string; x: number; y: number; items: MenuItem[] }>();
   const [overview, setOverview] = useState<Overview>();
+  /** Counts how often everything was read, for pages that read more. */
+  const [reads, setReads] = useState(0);
   const [scan, setScan] = useState<ReadonlyMap<string, Scanned>>();
   const [updates, setUpdates] = useState<ReadonlyMap<string, Update>>();
+  const [relations, setRelations] = useState<Relation[]>([]);
   const [selected, setSelected] = useState<string>();
   const [plan, setPlan] = useState<PlanView>();
+  const [undoing, setUndoing] = useState(false);
   /** What an agent asked for, while it is being looked at. */
   const [wished, setWished] = useState<Offer>();
   const updating = useUpdates();
@@ -72,6 +82,8 @@ export function App() {
 
   const reload = useCallback(async () => {
     setOverview(await api.overview());
+    setReads((before) => before + 1);
+    api.relations().then(setRelations, (error) => setMessage({ text: `Could not see what belongs together: ${error}`, bad: true }));
     // Takes longer, and nothing has to wait for it.
     api.scan().then(
       (found) => setScan(new Map(found.map((skill) => [skill.name, skill]))),
@@ -92,6 +104,9 @@ export function App() {
     window.addEventListener("focus", look);
     return () => window.removeEventListener("focus", look);
   }, [busy]);
+
+  const say = useCallback((text: string, bad = false) => setMessage({ text, bad }), []);
+  const adoption = useAdoption(overview, !!busy, { reload, say });
 
   const project = !!overview?.project;
   useEffect(() => {
@@ -140,15 +155,18 @@ export function App() {
           ? "No tool noted where these skills came from, so Prowess cannot take them over. They keep working as they are."
           : "Nothing to change.";
       }
+      setUndoing(wanted.kind === "undo");
       setPlan(found);
     }), [run]);
 
-  const apply = (allowCritical: boolean) =>
+  const apply = (allowCritical: boolean, also: string[]) =>
     void run("Making the changes", async () => {
       if (!plan) return;
       setPlan(undefined);
+      // Who undoes it does not want it to happen again.
+      if (undoing && overview?.history[0]?.command === "adopt") adoption.setAuto(false);
       try {
-        await api.apply(plan.id, allowCritical);
+        await api.apply(plan.id, allowCritical, also);
         const done = new Set(plan.items.map((item) => item.name));
         setUpdates((before) => before && new Map([...before].filter(([name]) => !done.has(name))));
       } finally {
@@ -202,6 +220,14 @@ export function App() {
     setSelected(name);
   }, [open]);
 
+  const toServer = useCallback((name: string, find: boolean) => {
+    setStartServer({ name, find });
+    go({ page: "MCP servers", filter: "all" });
+  }, [go]);
+  const showServer = useCallback((name: string) => toServer(name, false), [toServer]);
+  const findServer = useCallback((name: string) => toServer(name, true), [toServer]);
+  const withServer = useMemo(() => new Set(relations.map((relation) => relation.skill)), [relations]);
+
   const test = useMemo(() => tester(scan, updates), [scan, updates]);
   const agents = overview?.agents;
   const openMenu = useCallback(
@@ -211,10 +237,10 @@ export function App() {
       // A key press or a button has no place of its own.
       const { left, bottom } = event.currentTarget.getBoundingClientRect();
       const [x, y] = event.type === "contextmenu" && event.clientX > 0 ? [event.clientX, event.clientY] : [left, bottom + 4];
-      const items = skillMenu(skill, { agents: agents ?? [], busy: !!busy, ask, run, show });
+      const items = skillMenu(skill, { agents: agents ?? [], busy: !!busy, inProject: project, ask, run, show });
       setMenu({ label: skill.name, x, y, items });
     },
-    [agents, busy, ask, run, show],
+    [agents, busy, project, ask, run, show],
   );
   const closeMenu = useCallback(() => setMenu(undefined), []);
 
@@ -258,6 +284,7 @@ export function App() {
               test={test}
               scan={scan}
               updates={updates}
+              withServer={withServer}
               selected={skill?.name}
               busy={!!busy}
               ask={ask}
@@ -274,12 +301,20 @@ export function App() {
           {overview && page === "Discover" && (
             <Discover key={overview.project} overview={overview} busy={!!busy} run={run} ask={ask} />
           )}
+          {overview && page === "MCP servers" && (
+            <Servers key={overview.project} overview={overview} reads={reads} busy={!!busy} run={run}
+              relations={relations}
+              start={startServer}
+              showSkill={visit}
+              changed={reload}
+            />
+          )}
           {overview && page === "Agents" && <Agents overview={overview} busy={!!busy} run={run} choose={chooseAgents} />}
           {page === "Health" && <HealthPage key={overview?.project} run={run} busy={!!busy} />}
           {overview && page === "History" && (
             <History changes={overview.history} busy={!!busy} undo={() => ask({ kind: "undo" })} />
           )}
-          {page === "Settings" && <Settings run={run} busy={!!busy} updates={updating} showNew={() => setNewOpen(true)} />}
+          {page === "Settings" && <Settings run={run} busy={!!busy} updates={updating} showNew={() => setNewOpen(true)} adoption={adoption} />}
         </main>
         {overview && page === "Skills" && (
           <>
@@ -293,6 +328,11 @@ export function App() {
                 busy={!!busy}
                 ask={ask}
                 menu={openMenu}
+                relations={relations.filter((one) => one.skill === skill.name)}
+                why={adoption.left.get(skill.name)}
+                looking={adoption.looking}
+                showServer={showServer}
+                findServer={findServer}
                 close={() => setSelected(undefined)}
               />
             ) : (

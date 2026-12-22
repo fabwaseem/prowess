@@ -3,7 +3,6 @@ import {
   Delete02Icon,
   GridViewIcon,
   Menu01Icon,
-  PackageReceiveIcon,
   PauseIcon,
   PlayIcon,
   Refresh01Icon,
@@ -29,6 +28,8 @@ interface Props {
   test: Test;
   scan?: ReadonlyMap<string, Scanned>;
   updates?: ReadonlyMap<string, Update>;
+  /** Skills that work with an MCP server. */
+  withServer: ReadonlySet<string>;
   selected?: string;
   busy: boolean;
   ask: Ask;
@@ -38,7 +39,7 @@ interface Props {
   discover: () => void;
 }
 
-export function Skills({ overview, filter, test, scan, updates, selected, busy, ask, show, menu, checkUpdates, discover }: Props) {
+export function Skills({ overview, filter, test, scan, updates, withServer, selected, busy, ask, show, menu, checkUpdates, discover }: Props) {
   const [words, setWords] = useState("");
   const [order, setOrder] = useState<Order>({ by: "name", down: false });
   const [grid, setGrid] = useState(() => localStorage.getItem(VIEW) === "grid");
@@ -93,7 +94,6 @@ export function Skills({ overview, filter, test, scan, updates, selected, busy, 
   const picked = skills.filter((skill) => chosen.has(skill.name));
   const named = (fits: (condition: Condition) => boolean) =>
     picked.filter((skill) => fits(skill.condition)).map((skill) => skill.name);
-  const foreign = named((condition) => condition === "unmanaged");
   const off = named((condition) => condition === "disabled");
   const names = named((condition) => condition !== "unmanaged");
   const on = names.filter((name) => !off.includes(name));
@@ -106,7 +106,7 @@ export function Skills({ overview, filter, test, scan, updates, selected, busy, 
     const now = shown[at];
     if (event.key.toLowerCase() === "a" && (event.ctrlKey || event.metaKey)) chooseAll();
     else if (event.key === "Delete") {
-      const gone = names.length > 0 ? names : now && now.condition !== "unmanaged" ? [now.name] : [];
+      const gone = picked.length > 0 ? picked.map((skill) => skill.name) : now ? [now.name] : [];
       if (gone.length > 0 && !busy) ask({ kind: "remove", names: gone });
     } else if (event.key === " " && now && event.target === event.currentTarget) toggle(now.name);
     else return;
@@ -116,7 +116,7 @@ export function Skills({ overview, filter, test, scan, updates, selected, busy, 
     setGrid(asGrid);
     localStorage.setItem(VIEW, asGrid ? "grid" : "list");
   };
-  const view = { skills: shown, scan, updates, agents: found, selected, chosen, busy, ask, show, pick, toggle, menu, press };
+  const view = { skills: shown, scan, updates, withServer, agents: found, selected, chosen, busy, ask, show, pick, toggle, menu, press };
 
   return (
     <div className="page library">
@@ -168,12 +168,6 @@ export function Skills({ overview, filter, test, scan, updates, selected, busy, 
       {picked.length > 0 && (
         <div className="bulk" role="group" aria-label={`For ${count(picked.length, "chosen skill")}`}>
           <b>{picked.length} chosen</b>
-          {foreign.length > 0 && (
-            <button disabled={busy} onClick={() => ask({ kind: "adopt", names: foreign })}>
-              <Icon of={PackageReceiveIcon} size={16} />
-              Take over{names.length > 0 && ` ${foreign.length}`}
-            </button>
-          )}
           {on.length > 0 && (
             <>
               <button disabled={busy} onClick={() => ask({ kind: "update", names: on })}>
@@ -192,12 +186,10 @@ export function Skills({ overview, filter, test, scan, updates, selected, busy, 
               Enable
             </button>
           )}
-          {names.length > 0 && (
-            <button className="danger" disabled={busy} onClick={() => ask({ kind: "remove", names })}>
-              <Icon of={Delete02Icon} size={16} />
-              Remove
-            </button>
-          )}
+          <button className="danger" disabled={busy} onClick={() => ask({ kind: "remove", names: picked.map((skill) => skill.name) })}>
+            <Icon of={Delete02Icon} size={16} />
+            Remove
+          </button>
           <button className="square" aria-label="Choose none" onClick={() => setChosen(new Set())}>
             <Icon of={Cancel01Icon} size={15} />
           </button>

@@ -113,6 +113,12 @@ pub enum Command {
     Remove {
         #[arg(required = true)]
         names: Vec<String>,
+        /// Also remove copies that other tools or you have put there
+        #[arg(long)]
+        all_copies: bool,
+        /// Also remove the MCP servers that go with them
+        #[arg(long)]
+        with_servers: bool,
         #[command(flatten)]
         change: ChangeArgs,
     },
@@ -207,7 +213,14 @@ pub enum Command {
         scope: ScopeArg,
     },
     /// Find problems, including which copy of a skill each agent uses
-    Doctor,
+    Doctor {
+        /// Also delete links to skills that no longer exist
+        #[arg(long)]
+        fix: bool,
+        /// Do not ask for confirmation
+        #[arg(short, long)]
+        yes: bool,
+    },
     /// List supported agents and which are on this computer
     Agents {
         /// Install for these when --agent is not given
@@ -223,6 +236,14 @@ pub enum Command {
     /// Search the sources you added
     Search {
         #[arg(required = true)]
+        words: Vec<String>,
+        /// Most results to show
+        #[arg(long, default_value_t = 20)]
+        limit: usize,
+    },
+    /// List the most installed skills, from skills.sh
+    Popular {
+        /// Only those with all of these words
         words: Vec<String>,
         /// Most results to show
         #[arg(long, default_value_t = 20)]
@@ -273,6 +294,9 @@ pub enum Command {
 The agent cannot install, change or remove anything. What it suggests waits in
 `prowess suggestions` until you accept or dismiss it.")]
     Mcp,
+    /// Manage the MCP servers of your agents
+    #[command(subcommand, visible_alias = "servers")]
+    Server(ServerCommand),
     /// List the skills that agents suggested, and accept or dismiss them
     Suggestions {
         #[command(subcommand)]
@@ -342,6 +366,127 @@ pub enum SuggestionCommand {
     Dismiss { id: String },
 }
 
+#[derive(Debug, Subcommand)]
+pub enum ServerCommand {
+    /// List the MCP servers of every agent, with signs of danger
+    List {
+        #[command(flatten)]
+        scope: ScopeArg,
+    },
+    /// Search the official MCP registry by name
+    Search {
+        #[arg(required = true)]
+        words: Vec<String>,
+        /// Most results to show
+        #[arg(long, default_value_t = 20)]
+        limit: usize,
+    },
+    /// Show what a server in the registry needs
+    Show { name: String },
+    /// Add a server to one or more agents
+    #[command(after_help = "Examples:
+  prowess server add io.github.owner/server            from the registry
+  prowess server add notes https://example.com/mcp     a website
+  prowess server add notes -- npx -y notes-mcp@1.2.0   a program of your choice
+
+Secrets stay out of the agents' files: they are read from environment variables,
+unless you give them with --set, --env or --header.")]
+    Add(AddServer),
+    /// Give a server that one agent has to other agents
+    Share {
+        name: String,
+        /// The agents that get it
+        #[arg(short, long, required = true, value_delimiter = ',')]
+        agent: Vec<String>,
+        /// The agent whose copy counts, if they differ
+        #[arg(long, value_name = "AGENT")]
+        from: Option<String>,
+        #[command(flatten)]
+        change: ChangeArgs,
+        /// Go ahead despite critical security findings
+        #[arg(long)]
+        allow_critical: bool,
+    },
+    /// Remove a server from the agents that have it
+    #[command(visible_alias = "rm")]
+    Remove {
+        name: String,
+        /// Only from these agents
+        #[arg(short, long, value_delimiter = ',')]
+        agent: Vec<String>,
+        #[command(flatten)]
+        change: ChangeArgs,
+    },
+    /// Turn a server off without removing it, for agents that have a setting for it
+    Disable {
+        name: String,
+        /// Only for these agents
+        #[arg(short, long, value_delimiter = ',')]
+        agent: Vec<String>,
+        #[command(flatten)]
+        change: ChangeArgs,
+    },
+    /// Turn a server on again
+    Enable {
+        name: String,
+        /// Only for these agents
+        #[arg(short, long, value_delimiter = ',')]
+        agent: Vec<String>,
+        #[command(flatten)]
+        change: ChangeArgs,
+    },
+    /// List the changes to servers that can be undone
+    History {
+        #[command(flatten)]
+        scope: ScopeArg,
+    },
+    /// Undo a change to a server
+    Undo {
+        /// Number from `server history`; the latest change if omitted
+        id: Option<u64>,
+        #[command(flatten)]
+        scope: ScopeArg,
+    },
+}
+
+#[derive(Debug, Args)]
+pub struct AddServer {
+    /// A name from the registry, an https address, or your name for what follows
+    pub what: String,
+    /// The address behind that name
+    #[arg(conflicts_with_all = ["command", "name"])]
+    pub address: Option<String>,
+    /// What to call it [default: from the registry or the address]
+    #[arg(long)]
+    pub name: Option<String>,
+    /// Agents that get it [default: those chosen with `agents --set-default`, or found on this computer]
+    #[arg(short, long, value_delimiter = ',')]
+    pub agent: Vec<String>,
+    /// An answer to something the server asks for, as in KEY=value; see `server show`
+    #[arg(long, value_name = "KEY=VALUE")]
+    pub set: Vec<String>,
+    /// A variable for the command after `--`; just KEY to read it from the environment
+    #[arg(short, long, value_name = "KEY[=VALUE]")]
+    pub env: Vec<String>,
+    /// A header for an address, as in \"X-Key: ${MY_KEY}\"
+    #[arg(long, value_name = "NAME: VALUE")]
+    pub header: Vec<String>,
+    /// The address uses the older protocol with server-sent events
+    #[arg(long)]
+    pub sse: bool,
+    /// Use the package with this place in `server show`, if there are several
+    #[arg(long, value_name = "NUMBER", default_value_t = 1)]
+    pub option: usize,
+    /// Go ahead despite critical security findings
+    #[arg(long)]
+    pub allow_critical: bool,
+    #[command(flatten)]
+    pub change: ChangeArgs,
+    /// The command that starts it
+    #[arg(last = true)]
+    pub command: Vec<String>,
+}
+
 #[derive(Debug, Clone, Copy, ValueEnum)]
 pub enum SeverityArg {
     Info,
@@ -385,15 +530,17 @@ impl Command {
             Self::Validate { .. } => "validate",
             Self::Rollback { .. } => "rollback",
             Self::History { .. } => "history",
-            Self::Doctor => "doctor",
+            Self::Doctor { .. } => "doctor",
             Self::Agents { .. } => "agents",
             Self::Recommend { .. } => "recommend",
             Self::Search { .. } => "search",
+            Self::Popular { .. } => "popular",
             Self::Source(_) => "source",
             Self::Clean { .. } => "clean",
             Self::Create { .. } => "create",
             Self::Pack { .. } => "pack",
             Self::Mcp => "mcp",
+            Self::Server(_) => "server",
             Self::Suggestions { .. } => "suggestions",
             Self::Completions { .. } => "completions",
         }

@@ -4,6 +4,7 @@ use crate::lockfile::Lockfile;
 use crate::manifest::MANIFEST;
 use prowess_agents::{Environment, Scope};
 use prowess_core::sha256_hex;
+use prowess_servers::Registry;
 use prowess_source::Git;
 use std::fs::{self, File, TryLockError};
 use std::path::{Path, PathBuf};
@@ -20,6 +21,10 @@ pub struct Engine {
     pub(crate) git: Git,
     /// The organisation's policy, and whether it has to exist.
     policy: (PathBuf, bool),
+    /// Another MCP registry than the official one.
+    registry: Option<String>,
+    /// Another list of popular skills than the project's own.
+    pub(crate) catalogue: Option<String>,
 }
 
 /// One place skills are installed into: a project, or the user's home.
@@ -49,6 +54,8 @@ impl Engine {
             env,
             git,
             policy,
+            registry: None,
+            catalogue: None,
         }
     }
 
@@ -63,11 +70,20 @@ impl Engine {
         let env = Environment {
             home,
             claude_config_dir: variable("CLAUDE_CONFIG_DIR").map(PathBuf::from),
+            moved: prowess_servers::variables()
+                .filter_map(|name| Some((name, PathBuf::from(variable(name)?))))
+                .collect(),
             path: variable("PATH")
                 .map(|path| std::env::split_paths(&path).collect())
                 .unwrap_or_default(),
         };
-        let engine = Self::new(state, env);
+        let mut engine = Self::new(state, env);
+        engine.registry = std::env::var("PROWESS_MCP_REGISTRY")
+            .ok()
+            .filter(|address| !address.is_empty());
+        engine.catalogue = std::env::var("PROWESS_CATALOGUE")
+            .ok()
+            .filter(|address| !address.is_empty());
         Some(match variable("PROWESS_POLICY") {
             Some(path) => engine.with_policy(cwd.join(path)),
             None => engine,
@@ -80,12 +96,24 @@ impl Engine {
         self
     }
 
+    /// Where MCP servers are looked up.
+    pub fn registry(&self) -> Registry {
+        self.registry
+            .as_deref()
+            .map_or_else(Registry::default, Registry::at)
+    }
+
     pub fn git(&self) -> &Git {
         &self.git
     }
 
     pub fn environment(&self) -> &Environment {
         &self.env
+    }
+
+    /// Another address for the list of popular skills.
+    pub fn use_catalogue(&mut self, address: String) {
+        self.catalogue = Some(address);
     }
 
     pub fn catalog_path(&self) -> PathBuf {
@@ -187,12 +215,16 @@ impl ScopeContext {
         }
     }
 
-    /// The real folder behind an entry such as `.claude/skills`.
+    /// The real folder behind an entry such as `.claude/skills`, or the real
+    /// file behind one such as `.mcp.json`.
     ///
     /// A cloned project is untrusted: its `.claude/skills` may be a link to
     /// anywhere. Project folders must therefore resolve inside the project.
     pub fn skills_dir(&self, dir: &str) -> Result<PathBuf, EngineError> {
-        let wanted = self.env.resolve(self.scope, &self.base, dir);
+        self.real(self.env.resolve(self.scope, &self.base, dir))
+    }
+
+    pub(crate) fn real(&self, wanted: PathBuf) -> Result<PathBuf, EngineError> {
         let mut existing = wanted.as_path();
         let mut missing = Vec::new();
         let real = loop {

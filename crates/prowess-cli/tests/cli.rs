@@ -111,7 +111,11 @@ impl World {
             .env("HOME", self.path("home"))
             .env("USERPROFILE", self.path("home"))
             .env("PROWESS_HOME", self.path("state"))
+            .env("APPDATA", self.path("home/appdata"))
+            .env("XDG_CONFIG_HOME", self.path("home/.config"))
             .env_remove("CLAUDE_CONFIG_DIR")
+            .env_remove("CODEX_HOME")
+            .env_remove("COPILOT_HOME")
             .env_remove("PROWESS_POLICY")
             .stdin(Stdio::null());
         command
@@ -1163,4 +1167,90 @@ fn from_an_idea_to_a_website() {
     world.write("theirs/.well-known/agent-skills/index.html", "x");
     let theirs = world.json(&["pack", "mine/notes", "--out", "../theirs"], 1);
     assert_eq!(theirs["code"], "exists");
+}
+
+#[test]
+fn a_server_goes_with_its_skill_and_comes_back() {
+    let world = World::new();
+    assert_eq!(world.install(&["a"]).code, 0);
+    let add = [
+        "server", "add", "a-mcp", "-a", "claude", "--yes", "--", "npx", "x@1.0.0",
+    ];
+    let done = world.run(&add);
+    assert_eq!(done.code, 0, "{}", done.err);
+    let servers = || {
+        let list = world.json(&["server", "list"], 0);
+        let scopes = list["scopes"].as_array().unwrap().iter();
+        let counts = scopes.map(|scope| scope["list"]["servers"].as_array().unwrap().len());
+        counts.sum::<usize>()
+    };
+    // The same file is read by more than one agent.
+    assert!(servers() > 0);
+
+    let hint = world.run(&["remove", "a", "--dry-run"]);
+    assert!((hint.out + &hint.err).contains("--with-servers"));
+    let hint = world.run(&["server", "remove", "a-mcp", "--dry-run"]);
+    assert!((hint.out + &hint.err).contains("prowess remove a --all-copies"));
+    world.json(&["remove", "a", "--with-servers", "--yes"], 0);
+    assert_eq!(servers(), 0);
+    assert!(!world.path("project/.claude/skills/a").exists());
+    world.json(&["rollback", "--yes"], 0);
+    assert!(servers() > 0);
+    assert!(world.path("project/.claude/skills/a").exists());
+
+    // Each of them can also be undone alone.
+    world.json(&["server", "remove", "a-mcp", "--yes"], 0);
+    assert_eq!(servers(), 0);
+    world.json(&["server", "undo"], 0);
+    assert!(servers() > 0);
+}
+
+#[test]
+fn skills_of_other_tools_and_dead_links_can_be_removed() {
+    let world = World::new();
+    world.write(
+        "project/.agents/skills/old/SKILL.md",
+        &format!("---\nname: old\n{HEAD}"),
+    );
+    let data = world.json(&["remove", "old", "--yes"], 1);
+    assert_eq!(data["code"], "not-installed");
+    world.json(&["remove", "old", "--all-copies", "--yes"], 0);
+    assert!(!world.path("project/.agents/skills/old").exists());
+    world.json(&["rollback", "--yes"], 0);
+    assert!(world.path("project/.agents/skills/old/SKILL.md").exists());
+
+    #[cfg(unix)]
+    {
+        fs::create_dir_all(world.path("project/.claude/skills")).unwrap();
+        let link = world.path("project/.claude/skills/gone");
+        std::os::unix::fs::symlink("/nowhere/at/all", &link).unwrap();
+        world.json(&["doctor", "--fix", "--yes"], 0);
+        assert!(link.symlink_metadata().is_err());
+    }
+}
+
+#[test]
+fn popular_skills_are_listed_and_searched() {
+    let world = World::new();
+    let skill = |name: &str, installs: u64| {
+        serde_json::json!({
+            "name": name, "description": "Does it.", "source": "github:o/r", "path": name,
+            "installs": installs, "official": false, "danger": null,
+        })
+    };
+    let list = serde_json::json!({
+        "version": 1, "made": "2026-12-23", "skills": [skill("one", 9), skill("two", 5)],
+    });
+    world.write("web/list.json", &list.to_string());
+    let address = format!("http://{}/list.json", serve(world.path("web")));
+    let mut command = world.command("project", &["popular", "TWO", "--json"]);
+    let found: Run = command
+        .env("PROWESS_CATALOGUE", address)
+        .output()
+        .unwrap()
+        .into();
+    assert_eq!(found.code, 0, "{}", found.err);
+    let found: serde_json::Value = serde_json::from_str(&found.out).unwrap();
+    assert_eq!(found["data"]["results"][0]["name"], "two");
+    assert_eq!(found["data"]["results"].as_array().unwrap().len(), 1);
 }

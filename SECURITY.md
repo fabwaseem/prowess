@@ -32,6 +32,11 @@ A skill is text that an agent treats as instructions, plus files it may run. Ins
 | A hostile text makes a connected agent send data out through us | Tools take only names from sources the user has added, never an address | — |
 | Skill text reaches the agent through a search result | Marked as data, invisible characters escaped, findings given without the text that was found | A description can still try to persuade |
 | Someone offers the desktop app a hostile update | Fetched over HTTPS and signed with a key that only the publisher has; a file for another version is refused, so an old one cannot be passed off as new | Someone who steals the key, or the publisher |
+| A server from the MCP registry or from pasted text runs a hostile program | Nothing is started by Prowess. The plan shows the exact command, says whether it runs on this computer, and points out open versions, shells and unencrypted addresses; critical findings need a second yes | The registry proves who published a name, not that it is good. **A server can do whatever you can do** |
+| A key ends up in a file that is shared, or in our output | Keys are written as variables where the agent can read them, and never printed or sent to the window | A key you put into a file yourself stays there until you change it |
+| Changing an agent's settings breaks them | Edited as text, read again before saving, refused if the file cannot be understood, undone if a later file fails | A change that the agent makes at the same moment |
+| The list of popular skills is manipulated | It only offers names and addresses. An install fetches from the source, checks it and shows a plan as always | Install counts can be inflated |
+| A popular skill has the same name as one of yours | It is taken over only if every file is identical | — |
 | Control codes in skill text or server messages | Escaped before printing | — |
 | Secrets in output | URLs with embedded credentials are refused; evidence that looks like a secret is masked | — |
 

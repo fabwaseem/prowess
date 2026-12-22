@@ -38,7 +38,7 @@
 - [x] `validate` against the Agent Skills specification
 - [x] `audit` of prose and code for installed skills, sources and folders
 - [x] Critical findings block installation
-- [x] `doctor`: which copy of a skill each agent uses, broken links, damaged installs
+- [x] `doctor`: which copy of a skill each agent uses, damaged installs, and broken links, which `--fix` deletes
 - [x] `inspect` a source without installing
 - [x] Policies for an organisation and a project, with exceptions that expire (Phase 4)
 - [x] SARIF for GitHub code scanning (Phase 4). Checked by a test, not yet uploaded to GitHub
@@ -49,7 +49,16 @@
 - [x] `search` over repositories and websites you add, without a network
 - [x] Websites that publish an Agent Skills index, version 0.2.0: `web:example.com`. Tried by hand with Cloudflare and Vercel, on Windows and Linux (Phase 5)
 - [x] `recommend` from the project's own files, each with its evidence (Phase 4)
-- [ ] Registries, categories, trending (Phase 5)
+- [x] Popular skills by installs, with topics, filters and sorting
+- [ ] Trending, and registries with versions (Phase 5)
+
+## MCP servers
+
+- [x] List, add, share, replace, remove, switch on and off, and undo, for eight agents
+- [x] From the official registry, a command, an address, or pasted settings of any agent
+- [x] Keys as environment variables; warnings about open versions, shells, plain keys and unencrypted addresses
+- [x] Skills and servers that belong together, removed and restored as one
+- [ ] Servers in `prowess.toml`, in policies and in `audit`
 
 ## Agents
 
@@ -70,7 +79,7 @@ See [COMPATIBILITY.md](COMPATIBILITY.md).
 
 ## Later
 
-- [~] Desktop application: see, inspect, compare, find, install, update, share between agents, disable, remove, take over and undo; projects; suggestions from agents; own skills. Packages exist from 0.2.0 on; see [what is missing](docs/roadmap/phase-6.md) (Phase 6)
+- [~] Desktop application: see, inspect, compare, find, install, update, share between agents, disable, remove and undo; taking over skills by itself; MCP servers; projects; suggestions from agents; own skills. Packages exist from 0.2.0 on; see [what is missing](docs/roadmap/phase-6.md) (Phase 6)
 - [x] MCP server with which an agent searches, inspects and suggests, and a person decides. The connection was checked with Claude Code 2.1.337 (Phase 7)
 - [x] `create` a skill, and `pack` a folder of them for any website (Phase 5)
 - [ ] Publishing to a registry (Phase 5)

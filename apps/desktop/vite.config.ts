@@ -9,7 +9,7 @@ export default defineConfig(({ mode }) => ({
   // It is read from the disk, not over a network, so one file of this size is fine.
   build: {
     assetsInlineLimit: 0,
-    chunkSizeWarningLimit: 700,
+    chunkSizeWarningLimit: 900,
     // See packaging/licences.sh.
     license: mode === "licences" && { fileName: "licences.md" },
   },

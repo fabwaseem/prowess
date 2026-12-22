@@ -59,7 +59,23 @@ Notes:
 | Extra vendor frontmatter (`context`, `hooks`, `paths` …) | Preserved byte for byte, not interpreted |
 | `allowed-tools` | Preserved; experimental in the specification, enforcement varies |
 | Metadata conversion between agents | Not needed for the agents above; not implemented |
-| Hooks, plugins, MCP servers | Out of scope for Phases 1–4 |
+| MCP servers | [Supported](#mcp-servers) |
+| Hooks, plugins | Not supported |
+
+## MCP servers
+
+| Agent | Account | Project | Off without removing | Checked |
+|---|---|---|---|---|
+| Claude Code | `~/.claude.json` | `.mcp.json`, and its own entry for the project | No | 2.1.337, Windows |
+| OpenCode | `~/.config/opencode/opencode.json` | `opencode.json` | Yes | 2.3.2, Windows |
+| OpenAI Codex | `~/.codex/config.toml` | `.codex/config.toml` | Yes | 0.179.0, Debian |
+| GitHub Copilot | `~/.copilot/mcp-config.json` | `.github/mcp.json`, `.mcp.json` | No | 1.0.129, Debian |
+| Gemini CLI | `~/.gemini/settings.json` | `.gemini/settings.json` | No | 0.74.1, Debian |
+| Cline | its own settings file | — | Yes | 3.0.77, Debian |
+| Windsurf (Devin) | its own settings file | `.devin/mcp_config.json` | Yes | By documentation only |
+| Cursor | `~/.cursor/mcp.json` | `.cursor/mcp.json` | No | By documentation only |
+
+*Checked* on 2026-12-23 means that the real program listed or connected to a server that Prowess had added, with its variables. `scripts/verify-servers.sh` repeats this in a container for Codex, Copilot, Gemini and Cline. Roo Code is archived, so servers are not offered for it.
 
 ## Choosing where to install
 

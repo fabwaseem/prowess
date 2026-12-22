@@ -14,6 +14,8 @@ workspace = true
 prowess-agents.workspace = true
 prowess-audit.workspace = true
 prowess-core.workspace = true
+prowess-servers.workspace = true
+regex.workspace = true
 prowess-source.workspace = true
 rusqlite.workspace = true
 semver.workspace = true
@@ -21,7 +23,7 @@ serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 toml.workspace = true
-toml_edit = "0.25.22"
+toml_edit.workspace = true
 
 [dev-dependencies]
 criterion.workspace = true

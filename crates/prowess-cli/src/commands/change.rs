@@ -9,8 +9,8 @@ use prowess_agents::{Agent, find};
 use prowess_audit::{Finding, Severity};
 use prowess_core::IssueLevel;
 use prowess_engine::{
-    Action, EngineError, Fetched, Plan, PlanItem, Problem, ProblemKind, ScopeContext, Selection,
-    UpdateState,
+    Action, Copies, EngineError, Fetched, Plan, PlanItem, Problem, ProblemKind, ScopeContext,
+    Selection, UpdateState,
 };
 use prowess_source::SourceSpec;
 use serde_json::json;
@@ -155,10 +155,49 @@ impl App<'_> {
         }
     }
 
-    pub fn remove(&self, names: &[String], args: &ChangeArgs) -> Result<Outcome, Failure> {
+    pub fn remove(
+        &self,
+        names: &[String],
+        all: bool,
+        with_servers: bool,
+        args: &ChangeArgs,
+    ) -> Result<Outcome, Failure> {
         let context = self.scope(args.scope.global)?;
-        let plan = self.engine.plan_remove(&context, names, args.force)?;
-        self.carry_out(&context, plan, args, args.yes, false)
+        let copies = if all { Copies::All } else { Copies::Managed };
+        let plan = self
+            .engine
+            .plan_remove(&context, names, copies, args.force)
+            .map_err(|error| match error {
+                EngineError::NotInstalled(name) if !all => {
+                    Failure::from(EngineError::NotInstalled(name))
+                        .hint("if another tool put it there, use --all-copies")
+                }
+                other => other.into(),
+            })?;
+        let removed = plan.items.iter().filter(|i| i.action == Action::Remove);
+        let removed = removed.map(|item| item.name.as_str()).collect();
+        let mut servers = Vec::new();
+        for found in self.engine.servers_with(&context, &removed)? {
+            let server = found.relation.server;
+            let name = paint(BOLD, clean(&server));
+            if !with_servers {
+                self.ui.say(format!(
+                    "The MCP server {name} goes with {}. Remove it too with --with-servers.",
+                    clean(&found.relation.skill)
+                ));
+            } else if found.needed_by.is_empty() {
+                let agents = found.agents.join(", ");
+                self.ui
+                    .say(format!("Remove the MCP server {name} from {agents}"));
+                servers.push(server);
+            } else {
+                self.ui.warn(format!(
+                    "the MCP server {name} stays, because {} needs it",
+                    clean(&found.needed_by.join(", "))
+                ));
+            }
+        }
+        self.carry_out_with(&context, plan, &servers, args, args.yes, false)
     }
 
     pub fn disable(&self, names: &[String], args: &ChangeArgs) -> Result<Outcome, Failure> {
@@ -181,6 +220,13 @@ impl App<'_> {
     pub fn rollback(&self, id: Option<u64>, args: &ChangeArgs) -> Result<Outcome, Failure> {
         let context = self.scope(args.scope.global)?;
         let plan = self.engine.plan_rollback(&context, id, args.force)?;
+        if let Some(change) = plan.undoes() {
+            for server in self.engine.servers_of(&context, change)? {
+                let name = paint(BOLD, clean(&server.name));
+                self.ui
+                    .say(format!("The MCP server {name} comes back too."));
+            }
+        }
         self.carry_out(&context, plan, args, args.yes, false)
     }
 
@@ -232,6 +278,19 @@ impl App<'_> {
         approved: bool,
         allow_critical: bool,
     ) -> Result<Outcome, Failure> {
+        self.carry_out_with(context, plan, &[], args, approved, allow_critical)
+    }
+
+    /// `servers` are removed together with the skills.
+    pub fn carry_out_with(
+        &self,
+        context: &ScopeContext,
+        plan: Plan,
+        servers: &[String],
+        args: &ChangeArgs,
+        approved: bool,
+        allow_critical: bool,
+    ) -> Result<Outcome, Failure> {
         if plan.is_empty() {
             self.ui.say("Nothing to do.");
             return Outcome::ok(json!({ "plan": plan, "change": null, "applied": false }));
@@ -259,7 +318,15 @@ impl App<'_> {
         }
         self.ui.confirm("Go ahead?", approved)?;
         let data = json!({ "plan": plan, "applied": true });
-        let id = plan.apply(context, allow_critical)?;
+        let undoes = plan.undoes();
+        let id = if servers.is_empty() {
+            Some(plan.apply(context, allow_critical)?)
+        } else {
+            self.engine.remove_together(context, Some(plan), servers)?
+        };
+        if let Some(change) = undoes {
+            self.engine.put_back_servers(context, change)?;
+        }
         self.ui.say(format!(
             "{} {}",
             paint(GREEN, "Done."),

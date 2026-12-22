@@ -71,6 +71,7 @@ summary { color: var(--link); }
 .panel-actions button { flex: 1; padding: 0 8px; }
 .needed { margin-top: 10px; }
 .hint { margin-bottom: 12px; padding: 8px 11px; border-radius: 8px; background: var(--good-wash); overflow-wrap: anywhere; }
+.hint.plain { background: var(--wash); color: var(--soft); }
 .hint.bad { background: var(--bad-wash); }
 .clear { display: flex; gap: 10px; color: var(--soft); }
 .clear svg { color: var(--good); margin-top: 1px; }

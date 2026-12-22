@@ -162,7 +162,7 @@ fn install_update_remove_and_roll_back() {
 
     let plan = world
         .engine
-        .plan_remove(&context, &["a".into()], false)
+        .plan_remove(&context, &["a".into()], Copies::Managed, false)
         .unwrap();
     plan.apply(&context, false).unwrap();
     assert_eq!(tree(&project).len(), 1);
@@ -198,7 +198,9 @@ fn edits_are_never_lost() {
     world.write("project/.claude/skills/a/NOTES.md", "mine");
     let edited = tree(&world.path("project"));
 
-    let remove = world.engine.plan_remove(&context, &["a".into()], false);
+    let remove = world
+        .engine
+        .plan_remove(&context, &["a".into()], Copies::Managed, false);
     assert!(matches!(remove, Err(EngineError::Problems(p)) if p[0].kind == ProblemKind::Edited));
     world.skill("a", "two");
     let checks = world.engine.check_updates(&context, &[]).unwrap();
@@ -332,7 +334,7 @@ fn a_plan_is_refused_when_the_world_moved_on() {
     ));
     let plan = world
         .engine
-        .plan_remove(&context, &["a".into()], false)
+        .plan_remove(&context, &["a".into()], Copies::Managed, false)
         .unwrap();
     world.write("project/.claude/skills/a/SKILL.md", "edited meanwhile");
     assert!(matches!(
@@ -560,4 +562,102 @@ fn links_are_respected() {
         fs::read_to_string(world.path("outside/a/SKILL.md")).unwrap(),
         "precious"
     );
+}
+
+#[test]
+fn links_to_a_skill_go_and_come_back_with_it() {
+    let world = World::new();
+    world.skill("a", "one");
+    world.install(&["codex"]);
+    let context = world.project();
+    // What `npx skills` does for Claude Code.
+    let link = world.path("project/.claude/skills/a");
+    fs::create_dir_all(link.parent().unwrap()).unwrap();
+    link_dir(&world.path("project/.agents/skills/a"), &link);
+    let names = ["a".to_string()];
+
+    // A disabled skill comes back, so its link waits.
+    let plan = world.engine.plan_disable(&context, &names, false).unwrap();
+    plan.apply(&context, false).unwrap();
+    let dead = || {
+        let checks = world.engine.doctor(std::slice::from_ref(&context));
+        let links = checks.into_iter().filter_map(|check| check.dead_link);
+        links.collect::<Vec<_>>()
+    };
+    assert_eq!((dead().len(), link.exists()), (0, false));
+    let plan = world.engine.plan_enable(&context, &names, false).unwrap();
+    plan.apply(&context, false).unwrap();
+    assert!(link.join("SKILL.md").exists());
+
+    let plan = world
+        .engine
+        .plan_remove(&context, &names, Copies::Managed, false)
+        .unwrap();
+    assert_eq!(plan.items[0].targets[1].dir, ".claude/skills");
+    plan.apply(&context, false).unwrap();
+    assert!(link.symlink_metadata().is_err());
+    let undo = world.engine.plan_rollback(&context, None, false).unwrap();
+    undo.apply(&context, false).unwrap();
+    assert!(link.join("SKILL.md").exists());
+
+    // Removed by hand: only then is there a dead link to report.
+    fs::remove_dir_all(world.path("project/.agents/skills/a")).unwrap();
+    let found = dead().remove(0);
+    assert!(found.ends_with("a") && found.symlink_metadata().is_ok());
+    let contexts = std::slice::from_ref(&context);
+    let precious = world.path("project/.agents/skills");
+    assert!(world.engine.delete_dead_link(contexts, &precious).is_err());
+    world.engine.delete_dead_link(contexts, &found).unwrap();
+    assert!(dead().is_empty());
+}
+
+#[test]
+fn skills_of_other_tools_can_be_removed_and_come_back() {
+    let world = World::new();
+    let context = world.project();
+    world.write(
+        "project/.agents/skills/old/SKILL.md",
+        "---\nname: old\n---\n",
+    );
+    world.write("project/.agents/skills/old/data/x.txt", "kept");
+    world.write("outside/own/SKILL.md", "precious");
+    let link = world.path("project/.claude/skills");
+    fs::create_dir_all(&link).unwrap();
+    link_dir(&world.path("project/.agents/skills/old"), &link.join("old"));
+    link_dir(&world.path("outside/own"), &link.join("own"));
+    let before = tree(&world.path("project"));
+    let names = ["old".to_string(), "own".to_string()];
+
+    let plan = world
+        .engine
+        .plan_remove(&context, &names, Copies::Managed, false);
+    assert!(
+        matches!(plan, Err(EngineError::NotInstalled(_))),
+        "only when asked"
+    );
+    let plan = world
+        .engine
+        .plan_remove(&context, &names, Copies::All, false)
+        .unwrap();
+    assert_eq!(
+        plan.items[0].targets.len(),
+        2,
+        "the folder and the link to it"
+    );
+    plan.apply(&context, false).unwrap();
+    assert!(!world.path("project/.agents/skills/old").exists());
+    assert!(link.join("old").symlink_metadata().is_err());
+    assert!(link.join("own").symlink_metadata().is_err());
+    assert_eq!(
+        fs::read_to_string(world.path("outside/own/SKILL.md")).unwrap(),
+        "precious"
+    );
+
+    let undo = world.engine.plan_rollback(&context, None, false).unwrap();
+    undo.apply(&context, false).unwrap();
+    assert_eq!(tree(&world.path("project")), before);
+    let nothing = world
+        .engine
+        .plan_remove(&context, &["none".into()], Copies::All, false);
+    assert!(matches!(nothing, Err(EngineError::NotInstalled(_))));
 }

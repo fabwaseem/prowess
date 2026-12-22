@@ -3,6 +3,7 @@ import {
   CancelCircleIcon,
   CheckmarkCircle02Icon,
   InformationCircleIcon,
+  Delete02Icon,
   Refresh01Icon,
   ShieldBanIcon,
   ShieldCheckIcon,
@@ -31,6 +32,14 @@ export function HealthPage({ run, busy }: { run: Run; busy: boolean }) {
     [run],
   );
   useEffect(() => void check(), [check]);
+
+  const remove = (link: string) =>
+    void run("Deleting the link", async () => {
+      await api.deleteLink(link);
+      const [checks, rules] = await Promise.all([api.health(), api.rules()]);
+      setFound({ checks, rules });
+      return "The link is gone.";
+    });
 
   const at = (level: Level) => found?.checks.filter((one) => one.level === level) ?? [];
   const broken = found?.rules.broken ?? [];
@@ -88,6 +97,12 @@ export function HealthPage({ run, busy }: { run: Run; busy: boolean }) {
                         {one.message}
                         {one.fix && <small>{one.fix}</small>}
                       </p>
+                      {one.deadLink && (
+                        <button disabled={busy} onClick={() => remove(one.deadLink!)}>
+                          <Icon of={Delete02Icon} size={15} />
+                          Delete the link
+                        </button>
+                      )}
                     </li>
                   ))}
                 </ul>

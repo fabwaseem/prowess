@@ -3,7 +3,6 @@ import {
   BulbIcon,
   CompassIcon,
   FileEditIcon,
-  PackageReceiveIcon,
   Refresh01Icon,
 } from "@hugeicons/core-free-icons";
 import type { IconSvgElement } from "@hugeicons/react";
@@ -45,7 +44,7 @@ export function Summary({ overview, test, updates, busy, ask, go, review, dismis
   const foreign = many("foreign");
   const ready = skills.filter((skill) => test(skill, "updates")).map((skill) => skill.name);
   const canCheck = skills.length > foreign && !updates;
-  const quiet = risky + changed + foreign + ready.length + suggestions.length === 0 && !canCheck && skills.length > 0;
+  const quiet = risky + changed + ready.length + suggestions.length === 0 && !canCheck && skills.length > 0;
   return (
     <aside className="panel summary" aria-label="Overview">
       {suggestions.length > 0 && (
@@ -83,9 +82,6 @@ export function Summary({ overview, test, updates, busy, ask, go, review, dismis
         )}
         {ready.length > 0 && (
           <Task icon={Refresh01Icon} tone="good" title={`${count(ready.length, "update")} ready`} text={ready.slice(0, 4).join(", ")} action="Update" busy={busy} act={() => ask({ kind: "update", names: ready })} />
-        )}
-        {foreign > 0 && (
-          <Task icon={PackageReceiveIcon} title={`${count(foreign, "skill")} from other tools`} text="If their source can be found, Prowess can keep them up to date." action="Find sources" busy={busy} act={() => ask({ kind: "adopt", names: [] })} />
         )}
         {canCheck && (
           <Task icon={Refresh01Icon} title="Look for updates" text={`Asks the sources of ${count(skills.length - foreign, "skill")}.`} action="Check" busy={busy} act={checkUpdates} />

@@ -2,8 +2,8 @@
 //! an agent actually load?
 
 use crate::context::{Engine, ScopeContext};
-use crate::fsx::is_link;
 use crate::inventory::{TargetState, all_dirs};
+use crate::links::is_dead;
 use crate::plan::{Folder, display_path, read_folder};
 use prowess_agents::{Agent, Precedence, Scope, detect};
 use prowess_core::{SKILL_FILE, Skill};
@@ -26,6 +26,8 @@ pub struct Check {
     pub code: &'static str,
     pub message: String,
     pub fix: Option<String>,
+    /// A link that leads nowhere, for [`Engine::delete_dead_link`].
+    pub dead_link: Option<PathBuf>,
 }
 
 fn check(level: CheckLevel, code: &'static str, message: String, fix: Option<&str>) -> Check {
@@ -34,6 +36,7 @@ fn check(level: CheckLevel, code: &'static str, message: String, fix: Option<&st
         code,
         message,
         fix: fix.map(String::from),
+        dead_link: None,
     }
 }
 
@@ -148,20 +151,30 @@ impl Engine {
             );
             checks.push(check(CheckLevel::Ok, "integrity", message, None));
         }
+        let lock = context.lockfile().unwrap_or_default();
         for dir in all_dirs(context.scope) {
             let path = context.env.resolve(context.scope, &context.base, dir);
             for entry in std::fs::read_dir(path).into_iter().flatten().flatten() {
                 let path = entry.path();
-                if is_link(&path) && !path.exists() {
-                    checks.push(check(
-                        CheckLevel::Warning,
-                        "broken-link",
-                        format!(
-                            "{} is a link to something that no longer exists",
-                            display_path(&path)
-                        ),
-                        Some("delete it"),
-                    ));
+                if is_dead(&path) {
+                    // It works again once the skill is enabled.
+                    let name = entry.file_name();
+                    let waits = lock.skills.get(&*name.to_string_lossy());
+                    if waits.is_some_and(|skill| !skill.disabled.is_empty()) {
+                        continue;
+                    }
+                    checks.push(Check {
+                        dead_link: Some(path.clone()),
+                        ..check(
+                            CheckLevel::Warning,
+                            "broken-link",
+                            format!(
+                                "{} is a link to something that no longer exists",
+                                display_path(&path)
+                            ),
+                            Some("delete the link, for example with `prowess doctor --fix`"),
+                        )
+                    });
                 } else if let Ok(bytes) = std::fs::read(path.join(SKILL_FILE))
                     && let Err(error) = Skill::parse(&bytes)
                 {

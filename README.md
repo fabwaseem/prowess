@@ -4,9 +4,9 @@
 
 # Prowess
 
-**The package manager for AI agent skills.**
+**The package manager for AI agent skills and MCP servers.**
 
-Install, update, check and organise `SKILL.md` skills for Claude Code, OpenAI Codex, GitHub Copilot, Gemini CLI, OpenCode, Cline and more, from one desktop app or the command line.
+Find, install, update, check and remove `SKILL.md` skills and MCP servers for Claude Code, OpenAI Codex, GitHub Copilot, Gemini CLI, OpenCode, Cline and more, from one desktop app or the command line.
 
 [![Release](https://img.shields.io/github/v/release/fabwaseem/prowess?color=c77700)](https://github.com/fabwaseem/prowess/releases)
 [![CI](https://github.com/fabwaseem/prowess/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/fabwaseem/prowess/actions/workflows/ci.yml)
@@ -25,19 +25,21 @@ Agent skills are folders with a `SKILL.md` file that teach an AI coding agent ho
 
 Prowess does. It installs skills from GitHub repositories, websites and local folders, puts them where your agents look, records the exact version, and can undo every change.
 
-> [!NOTE]
-> Prowess is young. The command line is released and tested on Windows, macOS and Linux. The desktop app, the MCP server, and the commands `suggestions`, `create` and `pack` are finished here and will be part of version 0.2.0. Until then, build from source to use them.
+![Popular AI agent skills in the Prowess desktop app, sorted by installs, with topics and filters](docs/images/discover.png)
 
 ## Features
 
 - **One place for all agents.** See every installed skill and which agents can use it. Where agents share a folder, one copy serves them all.
+- **Discover.** The most installed skills with topics, filters and sorting, and a search over the repositories and websites you add.
+- **MCP servers too.** Add a server once and give it to every agent, each in its own format. Take it from the official registry, or paste what its instructions say. Keys go into environment variables, not into files that get shared.
+- **What belongs together stays together.** Prowess shows which skills and MCP servers work together, and removes or restores them as one.
 - **Safety check before installing.** Prowess reads instructions as well as scripts, shows the file and line of anything suspicious, and blocks the few patterns that have no innocent use. It never runs code from a skill.
 - **Undo for everything.** Skills you edited are not overwritten unless you say so, and then a backup is kept. If a change is interrupted, the next command repairs it.
 - **Reproducible projects.** `prowess.toml` lists the skills a project needs. `prowess.lock` records the commit and checksum, so everyone on a team gets the same ones.
 - **Versions and dependencies.** Ask for a version range, update when you want to, and let skills require other skills.
 - **Conflict detection.** Claude Code prefers your personal copy of a skill, OpenCode the project's. `prowess doctor` tells you which one each agent uses.
 - **Policies for teams.** [Rules](docs/PROJECT-FILE.md#policies) limit sources, versions and risk, on your computer and in CI.
-- **MCP server.** Agents can search for skills and suggest them. Only you can install them.
+- **Works with your agent.** Over MCP, agents can search for skills and suggest them. Only you can install them.
 - **Private.** No account and no telemetry.
 
 ## Install
@@ -78,7 +80,7 @@ The programs are not signed with a Microsoft or Apple certificate, so your syste
 
 ### Desktop app
 
-From version 0.2.0 on, the [releases](https://github.com/fabwaseem/prowess/releases) will also have the desktop app, which tells you about new versions and installs them when you agree:
+The [latest release](https://github.com/fabwaseem/prowess/releases/latest) also has the desktop app. It tells you about new versions and installs them when you agree.
 
 | System | File | First start |
 |---|---|---|
@@ -86,7 +88,7 @@ From version 0.2.0 on, the [releases](https://github.com/fabwaseem/prowess/relea
 | macOS 14.5 or newer (Apple silicon) | `….dmg` | Open it once, then allow it in **System Settings → Privacy & Security** |
 | Ubuntu 22.04, Debian 13 or newer | `….deb` | |
 
-Until then, you can [run it from source](apps/desktop/README.md).
+On other systems you can [run it from source](apps/desktop/README.md).
 
 ## Quick start
 
@@ -103,7 +105,7 @@ Go ahead? [y/N] y
 Done. Undo with `prowess rollback`.
 ```
 
-Add `--global` to install for all your projects. Do you have skills already? `prowess list` shows them, and `prowess adopt` takes over those that `npx skills` or `gh skill` installed.
+Add `--global` to install for all your projects. Do you have skills already? `prowess list` shows them, and `prowess adopt` takes over those that `npx skills` or `gh skill` installed. The desktop app does that by itself for every skill that is exactly what its source has.
 
 ## Supported agents
 
@@ -128,12 +130,15 @@ Add `--global` to install for all your projects. Do you have skills already? `pr
 | `prowess install owner/repo/skill` | Install a skill into this project, or with `--global` for your account |
 | `prowess install owner/repo@^1.2 --all` | Install everything in a source, within a version range |
 | `prowess install web:example.com --all` | Install from a website that publishes skills |
+| `prowess popular`, `popular react` | List the most installed skills, or those that fit your words |
 | `prowess list`, `status` | Show what is installed, and what was edited or is missing |
 | `prowess outdated`, `update` | Look for new versions, then update |
 | `prowess disable`, `enable` | Hide a skill from agents for a while |
+| `prowess remove` | Remove a skill; `--all-copies` also takes those of other tools, `--with-servers` the MCP servers that go with it |
 | `prowess rollback` | Undo the last change |
+| `prowess server …` | [Manage MCP servers](#manage-mcp-servers) |
 | `prowess audit`, `validate` | Look for danger, or check against the specification |
-| `prowess doctor` | Find out why something does not work |
+| `prowess doctor` | Find out why something does not work; `--fix` deletes dead links |
 | `prowess tree`, `why` | Show which skills need which |
 | `prowess adopt` | Take over skills that another tool installed |
 | `prowess source add owner/repo`, `search words` | Search your sources offline |
@@ -142,6 +147,19 @@ Add `--global` to install for all your projects. Do you have skills already? `pr
 | `prowess create`, `pack` | Write a skill, or prepare skills for a website |
 
 `prowess help <command>` explains each one.
+
+### Manage MCP servers
+
+```sh
+prowess server search github                                  # the official MCP registry
+prowess server add io.github.owner/server --agent claude,codex
+prowess server add notes -- npx -y notes-mcp@1.2.0            # a program of your choice
+prowess server share notes --agent gemini                     # give it to another agent
+prowess server list                                           # who has what
+prowess server undo
+```
+
+Prowess shows which files it will change, leaves everything else in them as it is, and warns about servers without a fixed version or with a key in plain text. It works with Claude Code, Codex, GitHub Copilot, Gemini CLI, OpenCode, Cline, Windsurf and Cursor; [COMPATIBILITY.md](COMPATIBILITY.md#mcp-servers) says which of them were tested.
 
 ### Share skills with your team
 
@@ -201,7 +219,7 @@ Treat a skill like code from a stranger: it can tell your agent what to do. Prow
 
 ### Does Prowess send any data?
 
-No usage data. It contacts the sources you use. The desktop app also asks GitHub for new versions of itself, unless you turn that off.
+No usage data. It contacts the sources you use, and the MCP registry when you search it. The list of popular skills is one file on GitHub, the same for everybody. The desktop app also looks up the sources of skills that other tools installed, and asks GitHub for new versions of itself; both can be turned off.
 
 ## Documentation
 
@@ -211,6 +229,10 @@ No usage data. It contacts the sources you use. The desktop app also asks GitHub
 - [Exit codes and JSON output](API.md)
 - [Architecture](ARCHITECTURE.md) and [decisions](DECISIONS.md)
 - [Changelog](CHANGELOG.md)
+
+### Where do the install counts come from?
+
+From [skills.sh](https://www.skills.sh), which counts installs made with `npx skills`. Once a day a [workflow](.github/workflows/catalogue.yml) reads its start page and checks every skill on it. A high number says that a skill is popular, not that it is safe.
 
 ## Contributing
 

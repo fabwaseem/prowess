@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
+  Adopted,
   AppInfo,
   Details,
   DiffLine,
@@ -9,10 +10,17 @@ import type {
   Offer,
   Overview,
   PlanView,
+  Popular,
   ProjectView,
+  Relation,
   Request,
   Rules,
   Scanned,
+  ServerDraft,
+  ServerOffer,
+  ServerPlanView,
+  ServerRequest,
+  Servers,
   Source,
   Update,
 } from "./bindings";
@@ -44,6 +52,11 @@ export const api = {
   rules: () => invoke<Rules>("rules"),
   chooseAgents: (ids: string[]) => invoke<void>("choose_agents", { ids }),
   health: () => invoke<Health[]>("health"),
+  deleteLink: (path: string) => invoke<void>("delete_link", { path }),
+  /** The most installed first. */
+  popular: () => invoke<Popular>("popular"),
+  relations: () => invoke<Relation[]>("relations"),
+  adoptExact: () => invoke<Adopted>("adopt_exact"),
   sources: () => invoke<Source[]>("sources"),
   search: (text: string) => invoke<Offer[]>("search", { text }),
   lookAt: (source: string) => invoke<Offer[]>("look_at", { source }),
@@ -54,8 +67,17 @@ export const api = {
   dismiss: (id: string) => invoke<void>("dismiss", { id }),
   forgetSource: (source: string) => invoke<void>("forget_source", { source }),
   plan: (request: Request) => invoke<PlanView>("plan", { request }),
-  apply: (id: number, allowCritical: boolean) => invoke<void>("apply", { id, allowCritical }),
+  /** `also` are servers to remove as well. */
+  apply: (id: number, allowCritical: boolean, also: string[]) => invoke<void>("apply", { id, allowCritical, also }),
   discard: () => invoke<void>("discard"),
+  servers: () => invoke<Servers>("servers"),
+  searchServers: (words: string) => invoke<ServerOffer[]>("search_servers", { words }),
+  understandServer: (text: string) => invoke<ServerDraft[]>("understand_server", { text }),
+  planServer: (request: ServerRequest) => invoke<ServerPlanView>("plan_server", { request }),
+  /** `also` are skills to remove as well. */
+  applyServer: (id: number, allowCritical: boolean, also: string[]) =>
+    invoke<void>("apply_server", { id, allowCritical, also }),
+  undoServer: () => invoke<string>("undo_server"),
 };
 
 /** Runs one thing at a time and shows what went wrong, if anything. */

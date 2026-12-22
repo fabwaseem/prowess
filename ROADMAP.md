@@ -2,7 +2,7 @@
 
 ## Vision
 
-Manage every AI agent skill from one place, and always be able to answer three questions: *what is installed, where did it come from, and which copy will my agent actually use?*
+Manage every AI agent skill and MCP server from one place, and always be able to answer three questions: *what is installed, where did it come from, and which copy will my agent actually use?*
 
 Prowess is local-first and open source. It needs no account, no daemon and no telemetry.
 
@@ -32,9 +32,9 @@ Prowess is local-first and open source. It needs no account, no daemon and no te
 | [2 Agent integrations](docs/roadmap/phase-2.md) | Every listed agent tested | L | 1 | Done except for three agents that need an account to test |
 | [3 Advanced package management](docs/roadmap/phase-3.md) | Manifest and dependency resolution | L | 1 | Mostly done |
 | [4 Security and quality](docs/roadmap/phase-4.md) | Policy, scoring, recommendations | L | 1 | In progress: policy, SARIF and recommendations done |
-| [5 Registry and discovery](docs/roadmap/phase-5.md) | Search beyond your own sources | XL | 3, 4 | Started: websites work as sources, and `pack` makes one |
-| [6 Desktop application](docs/roadmap/phase-6.md) | The same engine with a UI | XL | 1–4 stable | Started: packages and updates are ready |
-| [7 Enterprise and ecosystem](docs/roadmap/phase-7.md) | Signing, federation, MCP server | XL | 5 | Started: MCP server |
+| [5 Registry and discovery](docs/roadmap/phase-5.md) | Search beyond your own sources | XL | 3, 4 | Started: websites work as sources, `pack` makes one, and popular skills are listed |
+| [6 Desktop application](docs/roadmap/phase-6.md) | The same engine with a UI | XL | 1–4 stable | Released with 0.2.0; by-hand checks on macOS and Linux are left |
+| [7 Enterprise and ecosystem](docs/roadmap/phase-7.md) | Signing, federation, MCP server | XL | 5 | Started: an MCP server for agents, and managing their MCP servers |
 
 Phases 2, 3 and 4 can run in parallel once Phase 1 is released.
 

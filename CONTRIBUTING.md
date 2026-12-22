@@ -29,3 +29,11 @@ All four must pass. CI runs the same commands.
 - Decisions that are hard to reverse get an entry in DECISIONS.md.
 
 By contributing you agree to license your work under the [MIT licence](LICENSE).
+
+## Releasing
+
+1. Raise the version in `Cargo.toml`, `apps/desktop/src-tauri/Cargo.toml` and `apps/desktop/package.json`, and build once so that the lockfiles follow.
+2. Give the changes in `CHANGELOG.md` a heading with that version and today's date.
+3. Push to `main`.
+
+When CI has passed, the release workflow builds everything, signs the app's updates, and publishes with a new tag. A push without a new version releases nothing.

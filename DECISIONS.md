@@ -31,6 +31,13 @@ Newest last. Changing one means adding an entry that replaces it.
 | D-025 | Desktop packages are `-setup.exe`, `.dmg` and `.deb`; no AppImage | An AppImage contains LGPL libraries of the system | Other Linux systems build from source for now |
 | D-026 | MPL-2.0 is accepted for the desktop app only | Five libraries under Tauri have it. They are used unchanged, and the licence list says where their source is | Changing one of them would mean publishing the change |
 | D-027 | New versions of the app are downloaded by themselves but installed on request | Nobody should lose their place because of us, and an old version should not stay by accident | The app contacts GitHub once a day unless told not to |
+| D-028 | Prowess keeps no list of MCP servers; the agents' own files are the truth | There is nothing to get out of step, and servers added by hand count too | No version or source is known for a server |
+| D-029 | Those files are edited as text and read again before they are saved | Comments, order and other settings stay | Every format needs its own small writer |
+| D-030 | Keys become environment variables wherever an agent can read them. The last ten changes keep the old entries in files that only the user can read | Settings files get shared and committed, but undo has to be possible | A key that was in plain text before is in such a record until ten changes later |
+| D-031 | Popular skills come from one file that a workflow makes once a day. Counts are from the start page of skills.sh, everything else from the repositories | Its interface needs an account; the page may be read, and its terms welcome caching. One file for everybody says nothing about who asks | It breaks when that page changes. The old list then stays |
+| D-032 | A skill and a server belong together only if a file says so: same name, a program inside the skill, or a tool named in its instructions | Guesses would remove the wrong things | Some pairs are missed |
+| D-033 | The app takes over skills by itself, but only if no file changes, there is no critical finding, and the project uses Prowess already | Nobody should have to press a button for each skill, and a list in Prowess's own folder harms nothing | It fetches from the sources that other tools wrote down, and from popular ones with the same name |
+| D-034 | A version is released when CI passes on `main` with a version number that has no tag yet | No step to forget, and nothing is released that failed a test | Whoever can push to `main` can release |
 
 ## Differences from the original brief
 

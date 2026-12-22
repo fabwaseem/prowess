@@ -1,15 +1,60 @@
 name: Release
 
-# Builds a draft. A person checks it and presses publish.
+# Publishes a version by itself. To release, raise the version, describe it in
+# CHANGELOG.md and push to main. Once CI has passed, this finds a version
+# without a tag, builds and signs it, and publishes it with its tag. Any other
+# push ends after the first job.
 on:
-  push:
-    tags: ["v[0-9]+.[0-9]+.[0-9]+*"]
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch: # To try again. It releases nothing twice.
 
 permissions:
   contents: read
 
+# One after the other, so that no version is built twice.
+concurrency:
+  group: release
+
 jobs:
+  version:
+    # A branch of a fork can be called main as well, and must get no key.
+    if: >-
+      github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.find.outputs.tag }}
+      commit: ${{ steps.find.outputs.commit }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # What CI has tested, not what was pushed since.
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          fetch-tags: true
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Is there a new version?
+        id: find
+        run: |
+          version=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "prowess-cli").version')
+          if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+            echo "$version is released already." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          grep -q "^version = \"$version\"" apps/desktop/src-tauri/Cargo.toml || { echo "::error::The desktop app has another version than $version"; exit 1; }
+          grep -qF "## [$version]" CHANGELOG.md || { echo "::error::CHANGELOG.md does not describe $version"; exit 1; }
+          echo "Releasing $version." >> "$GITHUB_STEP_SUMMARY"
+          { echo "tag=v$version"; echo "commit=$(git rev-parse HEAD)"; } >> "$GITHUB_OUTPUT"
+
   build:
+    needs: version
+    if: needs.version.outputs.tag
     strategy:
       matrix:
         include:
@@ -25,14 +70,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ needs.version.outputs.commit }}
           persist-credentials: false
       - run: rustup show active-toolchain || rustup toolchain install
-      - name: The tag must match the version
-        run: |
-          version=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "prowess-cli").version')
-          test "$GITHUB_REF_NAME" = "v$version"
-          grep -q "^version = \"$version\"" apps/desktop/src-tauri/Cargo.toml
-          grep -q "^## \[$version\]" CHANGELOG.md
       # No build cache here: a release should not depend on earlier runs.
       - run: cargo test --workspace --locked
       - run: cargo build --release --locked -p prowess-cli
@@ -42,7 +82,7 @@ jobs:
           cargo about generate --locked --fail -m crates/prowess-cli/Cargo.toml -o THIRD-PARTY.txt about.hbs
       - name: Pack
         env:
-          NAME: prowess-${{ github.ref_name }}-${{ matrix.target }}
+          NAME: prowess-${{ needs.version.outputs.tag }}-${{ matrix.target }}
         run: |
           mkdir -p "dist/$NAME"
           cp target/release/prowess* "dist/$NAME/" 2>/dev/null || true
@@ -59,24 +99,31 @@ jobs:
           if-no-files-found: error
 
   desktop:
+    needs: version
+    if: needs.version.outputs.tag
     uses: ./.github/workflows/packages.yml
     with:
       release: true
+      ref: ${{ needs.version.outputs.commit }}
     secrets:
       TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
       TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
 
-  draft:
-    needs: [build, desktop]
+  publish:
+    needs: [version, build, desktop]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write
       id-token: write
       attestations: write
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
+      COMMIT: ${{ needs.version.outputs.commit }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ needs.version.outputs.commit }}
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -86,9 +133,8 @@ jobs:
       # Installed apps read this once the release is published, not before.
       - name: Announce the new version to installed apps
         run: |
-          version=${GITHUB_REF_NAME#v}
-          node apps/desktop/packaging/manifest.mjs "$version" dist \
-            "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME" > latest.json
+          node apps/desktop/packaging/manifest.mjs "${TAG#v}" dist \
+            "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG" > latest.json
           jq -r .notes latest.json > notes.md
           mv latest.json dist/
           rm dist/*.sig
@@ -101,5 +147,6 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           # A trial version, such as v1.0.0-beta.1, must not reach everyone.
-          trial=(); case "$GITHUB_REF_NAME" in *-*) trial=(--prerelease) ;; esac
-          gh release create "$GITHUB_REF_NAME" --draft --verify-tag "${trial[@]}" --title "$GITHUB_REF_NAME" --notes-file notes.md dist/*
+          trial=(); case "$TAG" in *-*) trial=(--prerelease) ;; esac
+          # Nobody sees it before every file is there. This also makes the tag.
+          gh release create "$TAG" --target "$COMMIT" "${trial[@]}" --title "$TAG" --notes-file notes.md dist/*

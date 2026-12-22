@@ -2,6 +2,7 @@
 
 use crate::context::{Engine, ScopeContext};
 use crate::error::EngineError;
+use crate::links;
 use crate::lockfile::LockEntry;
 use crate::plan::{Plan, Planner, Problem, ProblemKind};
 use crate::resolve::{Graph, Sources, effective, requirements, with_requirements};
@@ -174,6 +175,15 @@ impl Fetched {
         }
         Ok(None)
     }
+}
+
+/// Which copies of a skill are meant.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Copies {
+    /// Only what Prowess has put there.
+    Managed,
+    /// Also what other tools or the user have put in the agents' folders.
+    All,
 }
 
 impl Engine {
@@ -589,6 +599,7 @@ impl Engine {
         &self,
         context: &ScopeContext,
         names: &[String],
+        copies: Copies,
         force: bool,
     ) -> Result<Plan, EngineError> {
         let mut planner = Planner::new(context, format!("remove {}", names.join(" ")), force)?;
@@ -603,7 +614,16 @@ impl Engine {
                     by: reasons.iter_mut().filter_map(|r| r.path.pop()).collect(),
                 });
             }
-            planner.remove(name)?;
+            let managed = planner.current(name).is_some();
+            if copies == Copies::Managed || managed {
+                planner.remove(name)?;
+            }
+            if copies == Copies::All {
+                if !managed && links::copies(context, name).is_empty() {
+                    return Err(EngineError::NotInstalled(name.clone()));
+                }
+                planner.remove_others(name)?;
+            }
         }
         self.complete(context, &mut planner, &mut Sources::default())?;
         planner.finish_strict()
@@ -647,6 +667,7 @@ impl Engine {
             };
             planner.revert(&item.name, &item.dir, files, item.checksum.as_deref())?;
         }
+        planner.restore_links(record.id);
         for (name, before) in record.before {
             planner.revert_entry(&name, before)?;
         }

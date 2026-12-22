@@ -9,6 +9,7 @@
   },
   "plugins": {
     "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDFCRDMxMTQ1RTQzNkZCNTEKUldSUit6YmtSUkhURzRSNUhHd2pQY2Rndm4rRFFrRWp2UzZqQ29VR09Rb2xqS0R3VFFGT2R4KzQK",
       "endpoints": [
         "https://github.com/fabwaseem/prowess/releases/latest/download/latest.json"
       ],

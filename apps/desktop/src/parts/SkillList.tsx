@@ -1,4 +1,4 @@
-import { Alert02Icon, ArrowDown01Icon, ArrowUp01Icon } from "@hugeicons/core-free-icons";
+import { Alert02Icon, ArrowDown01Icon, ArrowUp01Icon, Plug01Icon } from "@hugeicons/core-free-icons";
 import { type KeyboardEvent, memo, type MouseEvent, useEffect } from "react";
 import { type Ask, count, isSerious, plainSource } from "../api";
 import type { AgentRow, Condition, Scanned, SkillRow, Update } from "../bindings";
@@ -26,6 +26,8 @@ export interface ViewProps {
   skills: SkillRow[];
   scan?: ReadonlyMap<string, Scanned>;
   updates?: ReadonlyMap<string, Update>;
+  /** Skills that work with an MCP server. */
+  withServer: ReadonlySet<string>;
   agents: AgentRow[];
   selected?: string;
   chosen: ReadonlySet<string>;
@@ -45,7 +47,7 @@ interface Props extends ViewProps {
   chooseAll: () => void;
 }
 
-export function SkillList({ skills, scan, updates, agents, selected, chosen, busy, ask, show, order, setOrder, allChosen, chooseAll, press, ...on }: Props) {
+export function SkillList({ skills, scan, updates, withServer, agents, selected, chosen, busy, ask, show, order, setOrder, allChosen, chooseAll, press, ...on }: Props) {
   const list = useWindow<HTMLDivElement>(skills.length, ROW, HEAD);
   const at = skills.findIndex((skill) => skill.name === selected);
   const { reveal, box } = list;
@@ -103,6 +105,7 @@ export function SkillList({ skills, scan, updates, agents, selected, chosen, bus
               agents={agents}
               scanned={scan?.get(skill.name)}
               update={updates?.get(skill.name)}
+              connected={withServer.has(skill.name)}
               busy={busy}
               ask={ask}
               chosen={chosen.has(skill.name)}
@@ -123,14 +126,25 @@ const CONDITIONS: Partial<Record<Condition, string>> = {
 };
 
 /** What to say about a skill in few words. */
-function Notes({ skill, scanned, update }: { skill: SkillRow; scanned?: Scanned; update?: Update }) {
-  const { condition, neededBy } = skill;
+function Notes({ skill, scanned, update, connected }: { skill: SkillRow; scanned?: Scanned; update?: Update; connected: boolean }) {
+  const { condition, neededBy, doubled } = skill;
   const serious = scanned?.findings.filter(isSerious).length ?? 0;
   const word = CONDITIONS[condition];
   return (
     <>
       {word && <span className={condition === "disabled" ? "tag" : "tag bad"}>{word}</span>}
       {update?.ready && <span className="tag new">{update.message}</span>}
+      {doubled && (
+        <span className="tag" title="Another tool has put a skill with this name in another folder">
+          Two copies
+        </span>
+      )}
+      {connected && (
+        <span className="tag" title="Works with an MCP server">
+          <Icon of={Plug01Icon} size={12} />
+          MCP
+        </span>
+      )}
       {neededBy.length > 0 && <span className="tag">Needed by {neededBy.join(", ")}</span>}
       {serious > 0 && (
         <span className="tag bad" title={count(serious, "serious danger sign")}>
@@ -147,11 +161,12 @@ interface RowProps extends globalThis.Pick<ViewProps, "agents" | "busy" | "ask" 
   at: number;
   scanned?: Scanned;
   update?: Update;
+  connected: boolean;
   chosen: boolean;
   selected: boolean;
 }
 
-const Row = memo(function Row({ skill, at, agents, scanned, update, chosen, selected, busy, ask, pick, toggle, menu }: RowProps) {
+const Row = memo(function Row({ skill, at, agents, scanned, update, connected, chosen, selected, busy, ask, pick, toggle, menu }: RowProps) {
   const { name, condition, source, version } = skill;
   const open = new Set(couldUse(skill, agents).map((agent) => agent.id));
   const still = (event: MouseEvent) => event.stopPropagation();
@@ -178,7 +193,7 @@ const Row = memo(function Row({ skill, at, agents, scanned, update, chosen, sele
               {name}
             </button>
             {version && <span className="version">{version}</span>}
-            <Notes skill={skill} scanned={scanned} update={update} />
+            <Notes skill={skill} scanned={scanned} update={update} connected={connected} />
           </p>
           <small>{scanned?.description || (source ? plainSource(source) : "From another tool")}</small>
         </div>

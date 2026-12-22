@@ -10,7 +10,7 @@ npx vite build --mode licences --outDir "$web/dist" --logLevel warn
 list="$web/dist/licences.md"
 
 # Each package is a line such as `## react - 19.3.1 (MIT)`.
-allowed='\((MIT|ISC|OFL-1\.1|Apache-2\.0 OR MIT)\)$'
+allowed='\((MIT|ISC|BSD-3-Clause|OFL-1\.1|Apache-2\.0 OR MIT)\)$'
 grep -q '^## react - ' "$list"
 if grep -E '^## .+ - [0-9]' "$list" | grep -vE "$allowed"; then
   echo "error: these licences have to be checked first" >&2

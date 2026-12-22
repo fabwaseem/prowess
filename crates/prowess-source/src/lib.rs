@@ -2,12 +2,14 @@
 //! finding the skills inside. Decides nothing about installation.
 
 mod git;
+mod http;
 mod publish;
 mod snapshot;
 mod spec;
 mod web;
 
 pub use git::{Git, RemoteRefs, Resolved};
+pub use http::{Http, is_loopback};
 pub use publish::{Archive, PUBLISH_FOLDER, index, is_index};
 pub use snapshot::{Candidate, Snapshot};
 pub use spec::{Origin, Requested, SourceSpec, SpecError};

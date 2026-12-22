@@ -3,18 +3,18 @@ import {
   Delete02Icon,
   Add01Icon,
   MoreHorizontalIcon,
-  PackageReceiveIcon,
   PauseIcon,
   PlayIcon,
   Refresh01Icon,
 } from "@hugeicons/core-free-icons";
 import { type MouseEvent, useCallback, useEffect, useState } from "react";
 import { api, type Ask, plainSource } from "../api";
-import type { AgentRow, Details, SkillRow, Update } from "../bindings";
+import type { AgentRow, Details, Relation, SkillRow, Update } from "../bindings";
 import { couldUse } from "../skillMenu";
 import { Glyph } from "./Glyph";
 import { AgentIcon, Icon } from "./Icon";
 import { SkillBody } from "./SkillBody";
+import { WorksWith } from "./WorksWith";
 
 interface Props {
   skill: SkillRow;
@@ -23,10 +23,17 @@ interface Props {
   busy: boolean;
   ask: Ask;
   menu: (event: MouseEvent, skill: SkillRow) => void;
+  relations: Relation[];
+  /** Why it could not be taken over. */
+  why?: string;
+  /** Its source is being looked for. */
+  looking: boolean;
+  showServer: (name: string) => void;
+  findServer: (name: string) => void;
   close: () => void;
 }
 
-export function SkillPanel({ skill, agents, update, busy, ask, menu, close }: Props) {
+export function SkillPanel({ skill, agents, update, busy, ask, menu, relations, why, looking, showServer, findServer, close }: Props) {
   const { name, condition } = skill;
   const [details, setDetails] = useState<Details>();
   const [problem, setProblem] = useState<string>();
@@ -83,46 +90,39 @@ export function SkillPanel({ skill, agents, update, busy, ask, menu, close }: Pr
       )}
 
       <div className="panel-actions">
-        {condition === "unmanaged" ? (
-          <button
-            className="primary"
-            title="Finds where it came from, so that Prowess can keep it up to date"
-            disabled={busy}
-            onClick={() => ask({ kind: "adopt", names })}
-          >
-            <Icon of={PackageReceiveIcon} size={16} />
-            Find its source and take over
+        {condition === "unmanaged" ? null : condition === "disabled" ? (
+          <button className="primary" disabled={busy} onClick={() => ask({ kind: "enable", names })}>
+            <Icon of={PlayIcon} size={16} />
+            Enable
           </button>
         ) : (
           <>
-            {condition === "disabled" ? (
-              <button className="primary" disabled={busy} onClick={() => ask({ kind: "enable", names })}>
-                <Icon of={PlayIcon} size={16} />
-                Enable
-              </button>
-            ) : (
-              <>
-                <button
-                  className={update?.ready ? "primary" : undefined}
-                  disabled={busy}
-                  onClick={() => ask({ kind: "update", names })}
-                >
-                  <Icon of={Refresh01Icon} size={16} />
-                  Update
-                </button>
-                <button disabled={busy} onClick={() => ask({ kind: "disable", names })}>
-                  <Icon of={PauseIcon} size={16} />
-                  Disable
-                </button>
-              </>
-            )}
-            <button className="danger" disabled={busy} onClick={() => ask({ kind: "remove", names })}>
-              <Icon of={Delete02Icon} size={16} />
-              Remove
+            <button
+              className={update?.ready ? "primary" : undefined}
+              disabled={busy}
+              onClick={() => ask({ kind: "update", names })}
+            >
+              <Icon of={Refresh01Icon} size={16} />
+              Update
+            </button>
+            <button disabled={busy} onClick={() => ask({ kind: "disable", names })}>
+              <Icon of={PauseIcon} size={16} />
+              Disable
             </button>
           </>
         )}
+        <button className="danger" disabled={busy} onClick={() => ask({ kind: "remove", names })}>
+          <Icon of={Delete02Icon} size={16} />
+          Remove
+        </button>
       </div>
+      {condition === "unmanaged" && (
+        <p className="hint plain">
+          {looking
+            ? "Looking for its source…"
+            : `Prowess cannot update it or turn it off${why ? `: ${why.replaceAll("`", "")}` : ", because it does not know its source"}.`}
+        </p>
+      )}
       {update && <p className="hint">{update.message}</p>}
       {problem && <p className="hint bad">{problem}</p>}
 
@@ -144,6 +144,7 @@ export function SkillPanel({ skill, agents, update, busy, ask, menu, close }: Pr
       </ul>
       {sees.length === 0 && <p className="soft">No agent sees it at the moment.</p>}
       {skill.neededBy.length > 0 && <p className="needed">Needed by {skill.neededBy.join(", ")}</p>}
+      <WorksWith relations={relations} what="server" show={showServer} find={findServer} />
       {details && <SkillBody key={details.files.length > 0 ? "files" : "none"} details={details} read={read} />}
     </aside>
   );

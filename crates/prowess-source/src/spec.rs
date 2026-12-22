@@ -1,6 +1,7 @@
 //! Parses `owner/repo/skill@ref` and its relatives.
 
-use crate::web::{check_host, is_loopback};
+use crate::http::is_loopback;
+use crate::web::check_host;
 use prowess_core::check_relative_path;
 use semver::VersionReq;
 use std::fmt;

@@ -6,7 +6,11 @@ export type SkillRow = { name: string, source: string | null, version: string | 
 /**
  * Agents that read it, by id.
  */
-visibleTo: Array<string>, neededBy: Array<string>, };
+visibleTo: Array<string>, 
+/**
+ * Another tool has put one with this name somewhere else.
+ */
+doubled: boolean, neededBy: Array<string>, };
 
 export type AgentRow = { id: string, name: string, found: boolean, 
 /**
@@ -74,7 +78,11 @@ broken: Array<string>, };
 
 export type Change = { id: number, command: string, time: number, };
 
-export type Health = { level: string, message: string, fix: string | null, };
+export type Health = { level: string, message: string, fix: string | null, 
+/**
+ * A link that leads nowhere and can be deleted.
+ */
+deadLink: string | null, };
 
 export type AppInfo = { version: string, 
 /**
@@ -120,8 +128,141 @@ refused: Array<string>,
 /**
  * Skills with critical findings, which need a second confirmation.
  */
-critical: Array<string>, };
+critical: Array<string>, 
+/**
+ * Servers that belong to skills that are removed, or that come back when
+ * that is undone.
+ */
+related: Array<Companion>, };
+
+export type Companion = { name: string, why: string, 
+/**
+ * What to suggest.
+ */
+chosen: boolean, 
+/**
+ * Agents that have it.
+ */
+agents: Array<string>, };
+
+export type Popular = { 
+/**
+ * The day the list was made.
+ */
+made: string, skills: Array<PopularSkill>, };
+
+export type PopularSkill = { name: string, description: string, source: string, path: string, installs: number, official: boolean, 
+/**
+ * The worst danger sign when the list was made.
+ */
+danger: string | null, };
+
+export type Relation = { skill: string, server: string, 
+/**
+ * `inside`, `same-name` or `calls`.
+ */
+why: string, 
+/**
+ * No agent has the server.
+ */
+missing: boolean, };
+
+export type Adopted = { taken: Array<string>, 
+/**
+ * Those that stay as they are, and why.
+ */
+left: Array<[string, string]>, };
 
 export type ItemView = { name: string, action: string, source: string | null, from: string | null, to: string | null, agents: Array<string>, folders: Array<string>, neededBy: Array<string>, added: Array<string>, changed: Array<string>, removed: Array<string>, findings: Array<FindingView>, };
 
 export type FindingView = { severity: string, title: string, place: string, evidence: string, advice: string, };
+
+export type ServerRow = { name: string, 
+/**
+ * Agents have different servers under this name.
+ */
+differs: boolean, copies: Array<ServerHolder>, };
+
+export type ServerHolder = { agent: string, 
+/**
+ * The command or address, without keys.
+ */
+what: string, 
+/**
+ * Runs on this computer, as opposed to elsewhere.
+ */
+local: boolean, 
+/**
+ * Prowess can copy it to other agents.
+ */
+understood: boolean, 
+/**
+ * Names of its variables or headers, and whether each is set.
+ */
+values: Array<[string, string]>, enabled: boolean, path: string, 
+/**
+ * Only for the user, although it is in a project.
+ */
+private: boolean, findings: Array<FindingView>, };
+
+export type ServerAgent = { id: string, 
+/**
+ * Its servers can be turned off without removing them.
+ */
+canSwitch: boolean, };
+
+export type Servers = { servers: Array<ServerRow>, 
+/**
+ * Those that can have servers here.
+ */
+agents: Array<ServerAgent>, 
+/**
+ * Files that could not be read, and why.
+ */
+unreadable: Array<string>, 
+/**
+ * What undoing would undo.
+ */
+last: string | null, };
+
+export type ServerOffer = { name: string, shortName: string, description: string, version: string, deprecated: boolean, 
+/**
+ * Its home page or source.
+ */
+address: string | null, ways: Array<ServerWay>, };
+
+export type ServerWay = { what: string, local: boolean, fields: Array<ServerField>, };
+
+export type ServerField = { key: string, description: string, required: boolean, secret: boolean, default: string | null, example: string | null, choices: Array<string>, 
+/**
+ * The environment variable that is used if a key is left empty.
+ */
+variable: string, };
+
+export type ServerDraft = { name: string, what: string, values: Array<[string, string]>, };
+
+export type ServerRequest = { "kind": "offer", offer: string, way: number, answers: { [key in string]: string }, name: string, agents: Array<string>, } | { "kind": "pasted", text: string, index: number, name: string, agents: Array<string>, } | { "kind": "share", name: string, from: string, agents: Array<string>, } | { "kind": "remove", name: string, agents: Array<string>, } | { "kind": "enable", name: string, agents: Array<string>, } | { "kind": "disable", name: string, agents: Array<string>, };
+
+export type ServerPlanView = { id: number, name: string, 
+/**
+ * What the agents will run or connect to.
+ */
+what: string | null, local: boolean, values: Array<[string, string]>, steps: Array<ServerStepView>, skipped: Array<string>, notes: Array<string>, 
+/**
+ * Environment variables that it needs and that are not set.
+ */
+unset: Array<string>, findings: Array<FindingView>, 
+/**
+ * Needs a second confirmation.
+ */
+critical: boolean, 
+/**
+ * Skills that belong to it, when it is removed everywhere.
+ */
+related: Array<Companion>, };
+
+export type ServerStepView = { 
+/**
+ * `add`, `replace`, `remove`, `enable` or `disable`.
+ */
+kind: string, agents: Array<string>, path: string, };

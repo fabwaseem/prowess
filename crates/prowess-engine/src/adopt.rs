@@ -16,7 +16,7 @@ use prowess_core::{FileSet, Limits, SKILL_FILE, Skill, check_relative_path};
 use prowess_source::{Origin, Requested, Snapshot, SourceError, SourceSpec};
 use serde::Deserialize;
 use serde_json::{Map, Value};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::ErrorKind;
 use std::path::PathBuf;
 
@@ -67,6 +67,14 @@ impl Claim {
     }
 }
 
+/// What [`Engine::adopt_exact`] did.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct Adopted {
+    pub taken: Vec<String>,
+    /// Those that stay as they are, and why.
+    pub left: Vec<(String, String)>,
+}
+
 type Claims = BTreeMap<String, Result<Claim, String>>;
 type Installed = BTreeMap<String, Vec<Option<FileSet>>>;
 type Folders = BTreeMap<String, Vec<Unmanaged>>;
@@ -85,7 +93,93 @@ impl Engine {
         force: bool,
         deep: bool,
     ) -> Result<Plan, EngineError> {
-        let mut claims = read_claims(context)?;
+        self.plan_adoption(context, names, Claims::new(), force, deep)
+    }
+
+    /// Takes over every skill whose files are exactly what its source has, so
+    /// that nothing is written but Prowess's own list. A skill that no tool
+    /// recorded is looked for among the popular ones; the same name is only a
+    /// guess, and the files decide.
+    ///
+    /// A project is left alone unless it uses Prowess already, because that
+    /// list would be a new file in it.
+    pub fn adopt_exact(&self, context: &ScopeContext) -> Result<Adopted, EngineError> {
+        let mut adopted = Adopted::default();
+        if context.scope == Scope::Project
+            && !context.lock_path.exists()
+            && context.manifest()?.is_none()
+        {
+            return Ok(adopted);
+        }
+        let unmanaged = context.inventory()?.unmanaged.into_iter();
+        let names: BTreeSet<String> = unmanaged
+            .filter(|found| !found.link)
+            .map(|found| found.name)
+            .collect();
+        if names.is_empty() {
+            return Ok(adopted);
+        }
+        let names: Vec<String> = names.into_iter().collect();
+        // Without the list there are fewer guesses, and nothing else is lost.
+        let popular = self.popular().map(|list| list.skills).unwrap_or_default();
+        let mut guesses = Claims::new();
+        for skill in popular {
+            if names.contains(&skill.name)
+                && let Ok(origin) = Origin::from_id(&skill.source, &context.base)
+            {
+                // The first is the most popular.
+                guesses.entry(skill.name).or_insert(Ok(Claim {
+                    spec: SourceSpec {
+                        origin,
+                        skill: None,
+                        requested: Requested::Default,
+                    },
+                    path: skill.path,
+                    commit: None,
+                    tree: None,
+                    trouble: None,
+                }));
+            }
+        }
+        let mut plan = self.plan_adoption(context, &names, guesses, false, false)?;
+        let mut left: BTreeMap<String, String> = plan
+            .skipped
+            .iter()
+            .map(|problem| (problem.name.clone(), problem.to_string()))
+            .collect();
+        for name in plan.critical() {
+            left.insert(name, "it has a critical danger sign".into());
+        }
+        for violation in plan.refused() {
+            left.insert(violation.skill.clone(), violation.to_string());
+        }
+        for item in &plan.items {
+            if item.targets.iter().any(|target| target.writes) {
+                left.entry(item.name.clone())
+                    .or_insert_with(|| "its files would change a little".into());
+            }
+        }
+        for name in left.keys() {
+            plan.leave_out(name);
+        }
+        adopted.taken = plan.items.iter().map(|item| item.name.clone()).collect();
+        adopted.left = left.into_iter().collect();
+        if !plan.is_empty() {
+            plan.apply(context, false)?;
+        }
+        Ok(adopted)
+    }
+
+    fn plan_adoption(
+        &self,
+        context: &ScopeContext,
+        names: &[String],
+        guesses: Claims,
+        force: bool,
+        deep: bool,
+    ) -> Result<Plan, EngineError> {
+        let mut claims = guesses;
+        claims.extend(read_claims(context)?);
         let mut folders: Folders = BTreeMap::new();
         for found in context.inventory()?.unmanaged {
             // Links lead to one of the real folders and stay as they are.

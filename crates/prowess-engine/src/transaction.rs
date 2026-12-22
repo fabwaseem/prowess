@@ -243,7 +243,12 @@ fn swap(context: &ScopeContext, journal: &mut Journal) -> Result<(), EngineError
             checkpoint()?;
         }
     }
-    write_atomic(&context.lock_path, journal.lock_after.as_bytes())?;
+    // Removing what another tool installed is no reason to start a lockfile.
+    let is_needed =
+        journal.lock_before.is_some() || journal.entries_after.values().any(Option::is_some);
+    if is_needed {
+        write_atomic(&context.lock_path, journal.lock_after.as_bytes())?;
+    }
     checkpoint()?;
     journal.phase = Phase::Committed;
     if let Err(error) = save(context, journal) {

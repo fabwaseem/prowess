@@ -4,7 +4,17 @@ Format: [Keep a Changelog](https://keepachangelog.com). Versioning: [SemVer](htt
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-23
+
 ### Added
+- MCP servers: `server list`, `search`, `show`, `add`, `share`, `remove`, `disable`, `enable`, `history` and `undo`, for eight agents, and a page in the app. Servers come from the official registry, from pasted instructions, or from another agent.
+- Popular skills: Discover lists the most installed ones, with topics, filters and sorting. On the command line: `popular`.
+- Skills and MCP servers that belong together are shown together, and can be removed and restored as one. On the command line: `remove --with-servers`.
+- The app takes over skills of other tools by itself if they are exactly what their source has. It can be turned off in Settings.
+- `remove --all-copies`, for skills that other tools or you have put there. In the app every skill can be removed.
+- `doctor --fix` deletes links to skills that no longer exist. Health in the app has a button for it.
+- Code is in colour wherever the app shows it.
+- A GitHub Action that checks the skills of a repository.
 - `mcp`, with which an agent can search your sources and suggest skills, and `suggestions` to answer it.
 - `create` and `pack`, for people who write skills.
 - Packages of the desktop app for Windows, macOS and Linux. It updates itself, when you agree.
@@ -12,6 +22,10 @@ Format: [Keep a Changelog](https://keepachangelog.com). Versioning: [SemVer](htt
 - An early desktop app: see, compare, install, share between agents, and undo.
 
 ### Fixed
+- Removing a skill left dead links behind in the folders of other agents. They now go with it, and `rollback` brings them back.
+- A skill that was there twice showed as two rows on top of each other.
+- Every page of the app uses the whole width.
+- One skill that is too large no longer stops `audit` of its whole source.
 - Several downloads from one repository at the same moment could fail on Windows.
 
 ## [0.1.0] - 2026-12-23

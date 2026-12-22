@@ -9,7 +9,8 @@
 | Engine | Transactions against real temporary directories | `prowess-engine/src/tests.rs` |
 | Failure injection | Old or new state after an error or crash at every step, and during recovery | `prowess-engine/src/tests.rs` |
 | Command line | Exit codes, JSON and prompts of the real binary | `prowess-cli/tests` |
-| Agents | The real agent lists the installed skill | `scripts/verify-agents.sh`, run by hand |
+| Desktop | The window against made-up answers, and its commands against real folders | `apps/desktop/src/App.test.tsx`, `src-tauri/src/tests.rs` |
+| Agents | The real agent lists the installed skill, or connects to the server | `scripts/verify-agents.sh`, `scripts/verify-servers.sh`, run by hand |
 | Benchmarks | Targets in PERFORMANCE.md | `prowess-engine/benches`, `scripts/bench-cli.sh` |
 
 ## Rules
