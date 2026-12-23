@@ -1,0 +1,59 @@
+name: Server list
+
+# Makes the list of MCP servers once a day and keeps it next to the list of
+# skills, on the branch `catalogue`. See scripts/catalogue/servers.mjs.
+on:
+  schedule:
+    - cron: "10 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: servers
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: mkdir lists && node scripts/catalogue/servers.mjs lists
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: servers
+          path: lists/*.json
+          retention-days: 7
+
+  # Apart from the job above, which reads what strangers wrote.
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: catalogue
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: servers
+      - run: |
+          for file in servers.json servers-first.json; do
+            jq -e '.version == 1 and (.servers | length > 500)' "$file" > /dev/null
+          done
+          git add servers.json servers-first.json
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -qm "MCP servers of $(jq -r .made servers.json)"
+          git push -q
