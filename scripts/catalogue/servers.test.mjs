@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { belongs, ranked, row } from "./servers.mjs";
+import { belongs, pause, ranked, row } from "./servers.mjs";
 
 const entry = (server, status = "active") => ({
   server: { name: "io.github.Ann/notes", description: "Keeps\n notes.", version: "1.0.0", ...server },
@@ -47,4 +47,12 @@ test("nobody gets the stars of somebody else's repository", () => {
     ["io.github.bob/b", null, false],
     ["io.github.eve/copy", null, false],
   ]);
+});
+
+test("waits as long as GitHub asks", () => {
+  const answer = (status, headers) => ({ status, headers: new Headers(headers) });
+  assert.equal(pause(answer(502, {})), undefined);
+  assert.equal(pause(answer(403, { "retry-after": "30" })), 30_000);
+  assert.equal(pause(answer(403, { "x-ratelimit-remaining": "12" })), 60_000);
+  assert.equal(pause(answer(429, { "x-ratelimit-remaining": "0", "x-ratelimit-reset": "100" }), 40_000), 61_000);
 });

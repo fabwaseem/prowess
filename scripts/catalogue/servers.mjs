@@ -20,11 +20,13 @@ const LEAST = Number(process.env.SERVERS_LEAST ?? 1000);
 const PAGES = Number(process.env.SERVERS_PAGES ?? Infinity);
 /** Some 100 KB compressed, which takes seconds on a slow line. */
 const FIRST = 1000;
-const TRIES = 4;
+const TRIES = 5;
+/** GitHub counts per hour, so waiting longer than that helps nobody. */
+const PATIENCE = 65 * 60_000;
 const LONGEST = 240;
 /** What GitHub answers in one go. */
 const REPOSITORIES = 100;
-const AT_ONCE = 4;
+const AT_ONCE = 2;
 const REPOSITORY = /^https:\/\/github\.com\/([\w-]+)\/([\w.-]+?)(?:\.git)?\/?$/;
 const KINDS = { npm: "npm", pypi: "pypi", nuget: "nuget", oci: "docker" };
 
@@ -33,16 +35,28 @@ const short = (text) => {
   return letters.length > LONGEST ? `${letters.slice(0, LONGEST).join("")}…` : letters.join("");
 };
 
+/** How long GitHub wants to be left alone, in milliseconds, if it says so. */
+export function pause({ status, headers }, now = Date.now()) {
+  if (status !== 403 && status !== 429) return undefined;
+  if (headers.get("retry-after")) return Number(headers.get("retry-after")) * 1000;
+  // Without a time, its documentation asks for a minute at least.
+  if (headers.get("x-ratelimit-remaining") !== "0") return 60_000;
+  return Math.max(0, Number(headers.get("x-ratelimit-reset")) * 1000 - now) + 1000;
+}
+
 async function ask(address, options = {}) {
   for (let turn = 1; ; turn++) {
     try {
       const headers = { "user-agent": AGENT, ...options.headers };
       const response = await fetch(address, { ...options, headers, signal: AbortSignal.timeout(60_000) });
-      if (!response.ok) throw new Error(`${new URL(address).host} answered ${response.status}`);
-      return await response.json();
+      if (response.ok) return await response.json();
+      const why = (await response.text()).replace(/\s+/g, " ").slice(0, 200);
+      const error = new Error(`${new URL(address).host} answered ${response.status}: ${why}`);
+      throw Object.assign(error, { wait: pause(response) });
     } catch (error) {
-      if (turn === TRIES) throw error;
-      await new Promise((done) => setTimeout(done, 2000 * 2 ** turn));
+      if (turn === TRIES || error.wait > PATIENCE) throw error;
+      console.log(`${error.message}. Trying again`);
+      await new Promise((done) => setTimeout(done, error.wait ?? 2000 * 2 ** turn));
     }
   }
 }
