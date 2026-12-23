@@ -1041,7 +1041,7 @@ test("the project file lists servers, and installs them in one step with the ski
   const user = userEvent.setup();
   answers.overview = { ...overview, project: "C:/work/shop" };
   answers.project = {
-    file: "C:/work/shop/prowess.toml", exists: true, policy: false, wanted: [], unlisted: [], unlistedServers: ["old"], plugins: [],
+    file: "C:/work/shop/prowess.toml", exists: true, policy: false, wanted: [], unlisted: [], unlistedServers: ["old"], plugins: [], others: [],
     servers: [
       { name: "docs", what: "https://mcp.example.com/mcp", state: "missing" },
       { name: "tracker", what: "npx tracker@1.0.0", state: "fine" },
@@ -1068,7 +1068,7 @@ test("a plugin that the project lists is installed only after it was shown", asy
   const user = userEvent.setup();
   answers.overview = { ...overview, project: "C:/work/shop" };
   answers.project = {
-    file: "C:/work/shop/prowess.toml", exists: true, policy: false, wanted: [], unlisted: [], unlistedServers: [], servers: [],
+    file: "C:/work/shop/prowess.toml", exists: true, policy: false, wanted: [], unlisted: [], unlistedServers: [], servers: [], others: [],
     plugins: [{ agent: "claude-code", id: "tool@m", isHere: false }, { agent: "claude-code", id: "there@m", isHere: true }],
   };
   answers.plan_plugin = { ...pluginPlan, kind: "install" };
@@ -1344,6 +1344,29 @@ test("what agents run by themselves is on the safety page", async () => {
   expect(first.querySelector("details")!.open).toBe(true);
   expect(second.querySelector("details")!.open).toBe(false);
   expect(within(part).getByText(/cannot be understood/)).toBeTruthy();
+});
+
+test("a project of another tool can be taken over", async () => {
+  const user = userEvent.setup();
+  answers.overview = { ...overview, project: "C:/work/shop" };
+  answers.project = { file: "C:/work/shop/prowess.toml", exists: false, policy: false, wanted: [], unlisted: [], unlistedServers: [], servers: [], plugins: [], others: ["apm.yml"] };
+  answers.start_project_file = ["notion: it is only named"];
+  render(<App start="Project" />);
+  await user.click(await screen.findByRole("button", { name: "Take over apm.yml" }));
+  expect(await screen.findByText(/Not in it: notion/)).toBeTruthy();
+  expect(asked("start_project_file")).toEqual([{ import: true }]);
+});
+
+test("a set is shared, and one from somebody else is loaded", async () => {
+  const user = userEvent.setup();
+  const skill = { kind: "skill", name: "tone", agent: null, on: true };
+  answers.sets = { sets: [{ name: "Writing", on: true, members: [skill] }], choices: [] };
+  answers.share_set = { path: "C:/x/set.tar.gz", skills: 1, servers: 0, plugins: 0, sets: 1, instructions: [], own: [], keys: [], left: [] };
+  render(<App start="Sets" />);
+  expect(await screen.findByRole("button", { name: "Load a shared set" })).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Share Writing" }));
+  expect(await screen.findByRole("dialog", { name: "The set is ready to share" })).toBeTruthy();
+  expect(asked("share_set")).toEqual([{ name: "Writing" }]);
 });
 
 test("a set becomes a plugin", async () => {

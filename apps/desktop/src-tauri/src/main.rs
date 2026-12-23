@@ -161,8 +161,8 @@ fn project(desk: State<'_, Desk>) -> Answer<Option<ProjectView>> {
 }
 
 #[tauri::command(async)]
-fn start_project_file(desk: State<'_, Desk>) -> Answer<Vec<String>> {
-    desk.start_project_file()
+fn start_project_file(desk: State<'_, Desk>, import: bool) -> Answer<Vec<String>> {
+    desk.start_project_file(import)
 }
 
 #[tauri::command(async)]
@@ -402,6 +402,18 @@ fn save_setup(app: AppHandle, desk: State<'_, Desk>) -> Answer<Option<SetupSaved
     };
     let file = file.into_path().map_err(|error| error.to_string())?;
     desk.save_setup(&setup::with_ending(file)).map(Some)
+}
+
+/// One set of the account, in a file for somebody else.
+#[tauri::command(async)]
+fn share_set(app: AppHandle, desk: State<'_, Desk>, name: String) -> Answer<Option<SetupSaved>> {
+    let dialog = app.dialog().file().set_file_name("prowess-set.tar.gz");
+    let dialog = dialog.add_filter("Set", &["gz", "tgz"]);
+    let Some(file) = dialog.blocking_save_file() else {
+        return Ok(None);
+    };
+    let file = file.into_path().map_err(|error| error.to_string())?;
+    desk.share_set(&name, &setup::with_ending(file)).map(Some)
 }
 
 #[tauri::command(async)]
@@ -709,6 +721,7 @@ fn main() {
             add_own_agent,
             remove_own_agent,
             save_setup,
+            share_set,
             setup_file,
             setup_folder,
             setup_at,

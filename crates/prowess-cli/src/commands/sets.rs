@@ -58,6 +58,10 @@ impl App<'_> {
                 self.ui.say("Deleted. What was in it stays as it is.");
                 Outcome::ok(json!({ "set": name }))
             }
+            Some(SetCommand::Share { name, to }) => {
+                let saved = self.engine.share_set(&name, &self.cwd.join(to))?;
+                self.say_setup(saved)
+            }
             Some(SetCommand::On { name, approval }) => {
                 self.switch_set(&context, &name, SetChange::On, &approval)
             }

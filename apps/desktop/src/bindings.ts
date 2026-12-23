@@ -71,7 +71,11 @@ unlisted: Array<string>, servers: Array<WantedServer>,
 /**
  * Shared with the project, but not in the file.
  */
-unlistedServers: Array<string>, plugins: Array<WantedPlugin>, };
+unlistedServers: Array<string>, plugins: Array<WantedPlugin>, 
+/**
+ * Files of other tools here that ask for skills or servers.
+ */
+others: Array<string>, };
 
 export type WantedRow = { name: string, source: string, follows: string | null, 
 /**

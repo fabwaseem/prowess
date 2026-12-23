@@ -8,14 +8,14 @@ use super::App;
 use super::change::Also;
 use crate::args::{ApprovalArgs, InstallArgs};
 use crate::failure::{Failure, Outcome};
-use crate::ui::{BOLD, DIM, clean, paint, path};
+use crate::ui::{BOLD, DIM, clean, count, paint, path};
 use prowess_engine::{
     EngineError, Lockfile, Plan, ScopeContext, WantedPlugins, WantedServers, find_projects,
 };
 use serde_json::{Value, json};
 
 impl App<'_> {
-    pub fn init(&self, agents: &[String]) -> Result<Outcome, Failure> {
+    pub fn init(&self, agents: &[String], import: bool) -> Result<Outcome, Failure> {
         // Not the closest project: a subfolder may become one of its own.
         let context = self.engine.project(&self.cwd)?;
         let agents = if agents.is_empty() {
@@ -23,6 +23,27 @@ impl App<'_> {
         } else {
             self.choose_agents(agents, &context)?
         };
+        if import {
+            self.ui.progress("Looking up what the files ask for…");
+            let (file, found) = self.engine.import_manifest(&context, &agents)?;
+            for problem in &found.left_out {
+                self.ui.warn(format!("left out {}", clean(problem)));
+            }
+            self.ui.say(format!(
+                "Wrote {} with {} and {} from {}. `prowess install` shows what it would do, then installs it.",
+                path(&file),
+                count(found.skills.len(), "skill"),
+                count(found.servers.len(), "MCP server"),
+                found.files.join(" and ")
+            ));
+            return Outcome::ok(json!({
+                "manifest": file,
+                "read": found.files,
+                "skills": found.skills,
+                "servers": found.servers.keys().collect::<Vec<_>>(),
+                "left_out": found.left_out,
+            }));
+        }
         let (file, left_out) = self.engine.init_manifest(&context, &agents)?;
         if !left_out.is_empty() {
             self.ui.warn(format!(

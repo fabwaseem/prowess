@@ -30,6 +30,8 @@ const HEADER: &str = "# Written by `prowess setup save`. `prowess setup load` re
 /// `prowess-setup.toml`.
 #[derive(Debug, Default, PartialEq)]
 struct Setup {
+    /// One set, for somebody else: whoever loads it has other agents.
+    shared: bool,
     agents: Vec<&'static str>,
     skills: Vec<OwnSkill>,
     servers: Vec<SavedServer>,
@@ -62,7 +64,11 @@ impl Setup {
         let list = |ids: &[&str]| value(ids.iter().copied().collect::<Array>());
         let mut document = DocumentMut::new();
         document.insert("version", value(1));
-        document.insert("agents", list(&self.agents));
+        if self.shared {
+            document.insert("shared", value(true));
+        } else {
+            document.insert("agents", list(&self.agents));
+        }
         let mut skills = ArrayOfTables::new();
         for skill in &self.skills {
             let mut table = Table::new();
@@ -154,6 +160,10 @@ impl Setup {
             None => return Err("it has no version".into()),
         }
         let mut setup = Self {
+            shared: document
+                .get("shared")
+                .and_then(Item::as_bool)
+                .unwrap_or(false),
             agents: agents(document.as_table(), "agents")?,
             ..Self::default()
         };
@@ -284,6 +294,7 @@ mod tests {
             id: "a@m".into(),
         };
         let setup = Setup {
+            shared: false,
             agents: vec!["claude-code", "codex"],
             skills: vec![OwnSkill {
                 name: "mine".into(),

@@ -1728,6 +1728,31 @@ fn a_plugin_is_made_from_what_is_installed() {
 }
 
 #[test]
+fn a_project_of_another_tool_is_taken_over() {
+    let world = World::new();
+    assert_eq!(world.run(&["init", "--import"]).code, 1, "nothing to read");
+    let text = "name: x\nversion: 1.0.0\ntargets: [claude]\ndependencies:\n  apm:\n    - path: ../repo\n      skills: [a]\n  mcp:\n    - name: docs\n      registry: false\n      transport: http\n      url: https://a.example/mcp\n";
+    world.write("project/apm.yml", text);
+    let data = world.json(&["init", "--import"], 0);
+    assert_eq!(data["left_out"], serde_json::json!([]));
+    let manifest = read(&world.path("project/prowess.toml"));
+    assert!(
+        manifest.contains("agents = [\"claude-code\"]"),
+        "{manifest}"
+    );
+    assert!(manifest.contains("docs = "), "{manifest}");
+    assert_eq!(
+        world.run(&["init", "--import"]).code,
+        1,
+        "never overwritten"
+    );
+    assert_eq!(world.run(&["install", "--yes"]).code, 0);
+    assert!(world.path("project/.claude/skills/a/SKILL.md").is_file());
+    assert!(!world.path("project/.claude/skills/b").exists());
+    assert_eq!(read(&world.path("project/apm.yml")), text);
+}
+
+#[test]
 fn a_model_is_asked_only_after_a_yes() {
     let world = World::new();
     assert_eq!(world.install(&["--all"]).code, 0);
@@ -2053,6 +2078,51 @@ fn a_setup_is_saved_and_loaded() {
     assert_eq!(plan["here"], 1);
     let bad = world.json(&["setup", "load", "."], 1);
     assert_eq!(bad["code"], "setup");
+}
+
+#[test]
+fn a_set_is_shared_with_somebody_who_has_other_agents() {
+    let world = World::new();
+    world.write("home/.local/bin/gemini", "");
+    world.write("home/.local/bin/gemini.exe", "");
+    let servers = "{\"mcpServers\": {\"docs\": {\"command\": \"npx\", \"args\": [\"docs-server\"]}, \"other\": {\"command\": \"npx\", \"args\": [\"other\"]}}}";
+    world.write("home/.gemini/settings.json", servers);
+    let url = world.url();
+    let install = ["install", &url, "--all", "-g", "-a", "gemini-cli", "--yes"];
+    world.json(&install, 0);
+    let set = [
+        "set",
+        "create",
+        "Writing",
+        "--skills",
+        "a",
+        "--servers",
+        "docs",
+        "-g",
+    ];
+    world.json(&set, 0);
+    let saved = world.json(&["set", "share", "writing", "shared", "-g"], 0);
+    assert_eq!(
+        (&saved["skills"], &saved["servers"]),
+        (&1.into(), &1.into())
+    );
+    assert_eq!(world.run(&["set", "share", "nothing", "x", "-g"]).code, 1);
+
+    let other = World::new();
+    other.write("home/.local/bin/codex", "");
+    other.write("home/.local/bin/codex.exe", "");
+    let from = world.path("project/shared");
+    let from = from.to_str().unwrap();
+    other.json(&["setup", "load", from, "--yes"], 0);
+    assert!(other.path("home/.agents/skills/a/SKILL.md").is_file());
+    assert!(!other.path("home/.agents/skills/b").exists());
+    let config = read(&other.path("home/.codex/config.toml"));
+    assert!(
+        config.contains("docs-server") && !config.contains("other"),
+        "{config}"
+    );
+    let sets = other.json(&["set", "list", "-g"], 0);
+    assert_eq!(sets["sets"][0]["name"], "Writing");
 }
 
 #[test]

@@ -15,6 +15,7 @@ mod doctor;
 mod download;
 mod error;
 mod find;
+mod foreign;
 mod fsx;
 mod growth;
 mod hooks;
@@ -66,6 +67,7 @@ pub use cost::{AgentCost, Part, PartKind};
 pub use doctor::{Check, CheckLevel};
 pub use error::EngineError;
 pub use find::{Found, FoundLine, Place};
+pub use foreign::{FOREIGN_FILES, Foreign};
 pub use growth::{Grain, momentum};
 pub use hooks::{AgentHook, HookList};
 pub use instructions::{

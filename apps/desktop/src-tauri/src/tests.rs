@@ -251,8 +251,11 @@ fn a_project_has_a_file_and_is_remembered() {
     let plan = world.install("a").unwrap();
     world.desk.apply(plan.id, false, &[]).unwrap();
     assert!(!world.desk.project().unwrap().unwrap().exists);
-    world.desk.start_project_file().unwrap();
-    assert!(world.desk.start_project_file().is_err(), "never replaced");
+    world.desk.start_project_file(false).unwrap();
+    assert!(
+        world.desk.start_project_file(false).is_err(),
+        "never replaced"
+    );
     let project = world.desk.project().unwrap().unwrap();
     assert!(project.wanted[0].in_step && project.unlisted.is_empty());
 

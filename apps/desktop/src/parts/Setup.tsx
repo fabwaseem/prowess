@@ -58,17 +58,17 @@ export function Setup({ run, busy, changed, children }: Props) {
   );
 }
 
-function Saved({ saved, close }: { saved: SetupSaved; close: () => void }) {
+export function Saved({ saved, title = "Your setup is saved", close }: { saved: SetupSaved; title?: string; close: () => void }) {
   const { path, skills, servers, plugins, sets, instructions, own, keys, left } = saved;
   const parts = [
     count(skills, "skill"),
     count(servers, "MCP server"),
     count(plugins, "plugin"),
     count(sets, "set"),
-    count(instructions.length, "file") + " with instructions",
+    ...(instructions.length > 0 ? [count(instructions.length, "file") + " with instructions"] : []),
   ];
   return (
-    <Dialog title="Your setup is saved" close={close}>
+    <Dialog title={title} close={close}>
       {(leave) => (
         <>
           <div className="plan set-plan">

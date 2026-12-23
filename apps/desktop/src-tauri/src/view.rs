@@ -178,6 +178,8 @@ pub struct ProjectView {
     /// Shared with the project, but not in the file.
     pub unlisted_servers: Vec<String>,
     pub plugins: Vec<WantedPlugin>,
+    /// Files of other tools here that ask for skills or servers.
+    pub others: Vec<String>,
 }
 
 /// A plugin that the file lists, for an agent that is on this computer.

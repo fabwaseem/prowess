@@ -96,6 +96,24 @@ fn text_of(files: &FileSet, name: &str) -> Result<Option<String>, EngineError> {
     Ok(Some(text))
 }
 
+/// What somebody shares is for the agents of whoever loads it, and turned on.
+fn for_these(setup: &mut Setup, lock: &mut Lockfile, agents: &[&'static Agent]) {
+    let ids: Vec<&'static str> = agents.iter().map(|agent| agent.id).collect();
+    for entry in lock.skills.values_mut() {
+        entry.agents = ids.iter().map(ToString::to_string).collect();
+        entry.disabled.clear();
+    }
+    for skill in &mut setup.skills {
+        skill.agents.clone_from(&ids);
+        skill.off = false;
+    }
+    for server in &mut setup.servers {
+        server.agents.clone_from(&ids);
+        server.off.clear();
+    }
+    setup.plugins_off.clear();
+}
+
 impl Engine {
     /// Reads a setup from a folder, a file or a repository, and works out what
     /// of it can come here.
@@ -103,12 +121,18 @@ impl Engine {
         let files = self.fetch(spec, cwd)?.snapshot.load_folder("")?;
         let text = text_of(&files, FILE)?;
         let text = text.ok_or_else(|| unreadable(format!("there is no {FILE} in it")))?;
-        let setup = Setup::parse(&text).map_err(unreadable)?;
+        let mut setup = Setup::parse(&text).map_err(unreadable)?;
         let lock = text_of(&files, LOCK)?.unwrap_or_else(|| Lockfile::default().render());
-        let lock = Lockfile::parse(&lock, Scope::User).map_err(unreadable)?;
+        let mut lock = Lockfile::parse(&lock, Scope::User).map_err(unreadable)?;
 
         let context = self.user();
-        let agents = self.detected_agents();
+        let agents = if setup.shared {
+            let agents = self.default_agents()?;
+            for_these(&mut setup, &mut lock, &agents);
+            agents
+        } else {
+            self.detected_agents()
+        };
         let is_here = |id: &str| agents.iter().any(|agent| agent.id == id);
         let absent = setup.agents.iter().copied().filter(|id| !is_here(id));
 

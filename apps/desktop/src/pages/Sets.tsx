@@ -4,12 +4,13 @@
 import { Add01Icon, Delete02Icon, Edit02Icon } from "@hugeicons/core-free-icons";
 import { useCallback, useEffect, useState } from "react";
 import { api, count, type Run } from "../api";
-import type { MadePlugin, MemberView, Overview, PluginRecipe, SetPlanView, Sets as All, SetSwitch, SetView } from "../bindings";
+import type { MadePlugin, MemberView, Overview, PluginRecipe, SetPlanView, Sets as All, SetSwitch, SetupSaved, SetView } from "../bindings";
 import { Dialog } from "../parts/Dialog";
 import { Empty } from "../parts/Empty";
 import { Icon } from "../parts/Icon";
 import { PluginMaker } from "../parts/PluginMaker";
 import { SetForm } from "../parts/SetForm";
+import { Saved, Setup } from "../parts/Setup";
 import { KIND_NAMES, Members, SetPlan } from "../parts/SetPlan";
 
 interface Props {
@@ -36,6 +37,7 @@ export function Sets({ overview, reads, busy, run, changed }: Props) {
   const [going, setGoing] = useState<SetView>();
   const [plan, setPlan] = useState<SetPlanView>();
   const [making, setMaking] = useState<SetView>();
+  const [shared, setShared] = useState<SetupSaved>();
   const [made, setMade] = useState<MadePlugin>();
   const read = useCallback(async () => setAll(await api.sets()), []);
   useEffect(() => {
@@ -61,6 +63,7 @@ export function Sets({ overview, reads, busy, run, changed }: Props) {
       return "Done. Agents notice it when they start again.";
     });
 
+  const share = (set: SetView) => void run("Writing the file", async () => setShared((await api.shareSet(set.name)) ?? undefined));
   const makePlugin = (recipe: PluginRecipe) =>
     void run("Making the plugin", async () => {
       const done = await api.makePlugin(recipe);
@@ -81,7 +84,18 @@ export function Sets({ overview, reads, busy, run, changed }: Props) {
           <h1>Sets</h1>
           <p className="soft">Things you turn on and off together{overview.project ? ", in this project" : ""}</p>
         </div>
-        {sets.length > 0 && make}
+        <div className="head-tools">
+          {!overview.project && (
+            <Setup run={run} busy={busy} changed={async () => void (await Promise.all([changed(), read()]))}>
+              {(_, load) => (
+                <button disabled={busy} onClick={load}>
+                  Load a shared set
+                </button>
+              )}
+            </Setup>
+          )}
+          {sets.length > 0 && make}
+        </div>
       </div>
       {all && sets.length === 0 && (
         <Empty title="No sets yet">
@@ -124,6 +138,11 @@ export function Sets({ overview, reads, busy, run, changed }: Props) {
                 <button disabled={busy || nothing} aria-label={`Make a plugin from ${set.name}`} onClick={() => setMaking(set)}>
                   Make a plugin
                 </button>
+                {!overview.project && (
+                  <button disabled={busy || nothing} aria-label={`Share ${set.name}`} title="As a file for somebody else, without keys" onClick={() => share(set)}>
+                    Share
+                  </button>
+                )}
               </div>
             </li>
           );
@@ -138,6 +157,7 @@ export function Sets({ overview, reads, busy, run, changed }: Props) {
           close={() => setForm(undefined)}
         />
       )}
+      {shared && <Saved saved={shared} title="The set is ready to share" close={() => setShared(undefined)} />}
       {making && <PluginMaker set={making} make={makePlugin} close={() => setMaking(undefined)} />}
       {made && (
         <Dialog title="The plugin is made" close={() => setMade(undefined)}>

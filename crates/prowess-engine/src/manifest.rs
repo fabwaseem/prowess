@@ -21,6 +21,7 @@
 
 use crate::context::{Engine, ScopeContext};
 use crate::error::{EngineError, IoContext};
+use crate::foreign::{self, Foreign};
 use crate::fsx::write_atomic;
 use crate::lockfile::{LockEntry, Lockfile};
 use crate::ops::{Selection, lock_source, new_entry, usable};
@@ -287,13 +288,66 @@ impl Engine {
                 reason: "it exists already".into(),
             });
         }
+        self.write_new(context, agents, &Foreign::default(), &path)
+    }
+
+    /// The same, together with what the files of other tools ask for. What is
+    /// installed here counts more.
+    pub fn import_manifest(
+        &self,
+        context: &ScopeContext,
+        agents: &[&'static Agent],
+    ) -> Result<(PathBuf, Foreign), EngineError> {
+        let path = context.manifest_path().ok_or(EngineError::ProjectIsHome)?;
+        if path.exists() {
+            return Err(EngineError::Manifest {
+                path,
+                reason: "it exists already".into(),
+            });
+        }
+        let mut found = self.read_foreign(context)?;
+        if found.files.is_empty() {
+            return Err(EngineError::NothingForeign(foreign::names()));
+        }
+        let agents = if agents.is_empty() {
+            found.agents.clone()
+        } else {
+            agents.to_vec()
+        };
+        let (path, left_out) = self.write_new(context, &agents, &found, &path)?;
+        let why = "it holds a key, or is not understood";
+        let more = left_out.into_iter().map(|name| format!("{name}: {why}"));
+        found.left_out.extend(more);
+        Ok((path, found))
+    }
+
+    fn write_new(
+        &self,
+        context: &ScopeContext,
+        agents: &[&'static Agent],
+        more: &Foreign,
+        path: &Path,
+    ) -> Result<(PathBuf, Vec<String>), EngineError> {
         let mut document = DocumentMut::new();
         if !agents.is_empty() {
             set_agents(&mut document, agents);
         }
-        document.insert("skills", Item::Table(Table::new()));
+        let mut skills = Table::new();
+        for (name, source) in &more.skills {
+            skills.insert(name, value(source));
+        }
+        document.insert("skills", Item::Table(skills));
         write_changes(&mut document, &Lockfile::default(), &context.lockfile()?);
-        let (servers, left_out) = self.servers_to_list(context);
+        let (mut servers, mut left_out) = self.servers_to_list(context);
+        for (name, link) in &more.servers {
+            if servers.contains_key(name) || left_out.contains(name) {
+                continue;
+            }
+            match link.to_toml() {
+                Some(item) => drop(servers.insert(name, item)),
+                None => left_out.push(name.clone()),
+            }
+        }
         if !servers.is_empty() {
             document.insert("servers", Item::Table(servers));
         }
@@ -301,8 +355,8 @@ impl Engine {
         if !plugins.is_empty() {
             document.insert("plugins", Item::Table(wanted_plugins::write(&plugins)));
         }
-        write_atomic(&path, format!("{HEADER}{document}").as_bytes())?;
-        Ok((path, left_out))
+        write_atomic(path, format!("{HEADER}{document}").as_bytes())?;
+        Ok((path.into(), left_out))
     }
 
     /// The agents to install for: the project's choice, the user's, or those

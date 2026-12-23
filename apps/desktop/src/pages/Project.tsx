@@ -51,6 +51,14 @@ export function ProjectPage({ overview, busy, run, ask, show, showServer, showPl
   const differs = [open, plugins.length > 0 && count(plugins.length, "plugin")].filter(Boolean).join(" and ");
   const unlisted = [...project.unlisted, ...project.unlistedServers.map((name) => `${name} (MCP server)`)];
   const installed = new Set(overview.skills.map((skill) => skill.name));
+  const start = (withOthers: boolean) =>
+    void run("Writing prowess.toml", async () => {
+      const leftOut = await api.startProjectFile(withOthers);
+      setProject(await api.project());
+      const done = "Wrote prowess.toml. Commit it together with prowess.lock.";
+      if (leftOut.length === 0) return done;
+      return withOthers ? `${done} Not in it: ${leftOut.join("; ")}.` : `${done} Not in it, because of a key in plain text: ${leftOut.join(", ")}.`;
+    });
   return (
     <div className="page">
       <div className="page-head">
@@ -75,18 +83,12 @@ export function ProjectPage({ overview, busy, run, ask, show, showServer, showPl
               plugins. It is made from what is installed here now, and stays up to date by itself.
             </p>
           </div>
-          <button
-            className="primary"
-            disabled={busy}
-            onClick={() =>
-              void run("Writing prowess.toml", async () => {
-                const leftOut = await api.startProjectFile();
-                setProject(await api.project());
-                const done = "Wrote prowess.toml. Commit it together with prowess.lock.";
-                return leftOut.length > 0 ? `${done} Not in it, because of a key in plain text: ${leftOut.join(", ")}.` : done;
-              })
-            }
-          >
+          {project.others.length > 0 && (
+            <button className="primary" disabled={busy} title="Their files stay as they are" onClick={() => start(true)}>
+              Take over {project.others.join(" and ")}
+            </button>
+          )}
+          <button className={project.others.length > 0 ? undefined : "primary"} disabled={busy} onClick={() => start(false)}>
             Create the file
           </button>
         </div>

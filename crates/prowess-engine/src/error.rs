@@ -117,6 +117,10 @@ pub enum EngineError {
     Exists(PathBuf),
     #[error("`{0}` is not a valid name; use 1 to 64 lowercase letters, digits and single hyphens")]
     BadName(String),
+    #[error("cannot read {}: {reason}", .path.display())]
+    Foreign { path: PathBuf, reason: String },
+    #[error("there is no {0} in this folder")]
+    NothingForeign(String),
     #[error("not ready to be published:\n  {}", .0.join("\n  "))]
     NotReady(Vec<String>),
     #[error("{} holds files that Prowess did not make", .0.display())]
@@ -241,6 +245,8 @@ impl EngineError {
             Self::Catalog { .. } | Self::CatalogTooNew(_) => "catalog",
             Self::Exists(_) | Self::NotOurs(_) | Self::SetExists(_) => "exists",
             Self::BadName(_) | Self::BadSetName(_) | Self::BadLabel(_) => "usage",
+            Self::Foreign { .. } => "manifest",
+            Self::NothingForeign(_) => "not-found",
             Self::NotReady(_) => "invalid-skill",
             Self::TooManySuggestions(_) => "too-many",
             Self::NoSuchSuggestion(_) | Self::NoSuchSet(_) | Self::NoInstructions(_) => "not-found",

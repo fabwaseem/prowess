@@ -8,7 +8,7 @@ use crate::args::{ApprovalArgs, SetupCommand};
 use crate::failure::{Failure, Outcome, exit};
 use crate::ui::{BOLD, DIM, GREEN, clean, paint, path};
 use prowess_agents::find;
-use prowess_engine::{EngineError, SetupPlan};
+use prowess_engine::{EngineError, SavedSetup, SetupPlan};
 use prowess_source::{Origin, Requested, SourceSpec};
 use serde_json::{Value, json};
 use std::path::Path;
@@ -27,6 +27,10 @@ impl App<'_> {
 
     fn save_setup(&self, to: &Path) -> Result<Outcome, Failure> {
         let saved = self.engine.save_setup(to)?;
+        self.say_setup(saved)
+    }
+
+    pub(super) fn say_setup(&self, saved: SavedSetup) -> Result<Outcome, Failure> {
         self.ui.say(format!(
             "{} {} skills, {} MCP servers, {} plugins, {} sets and {} files with instructions in {}",
             paint(GREEN, "Saved"),
@@ -35,7 +39,7 @@ impl App<'_> {
             saved.plugins,
             saved.sets,
             saved.instructions.len(),
-            paint(BOLD, path(to))
+            paint(BOLD, path(&saved.path))
         ));
         if !saved.own.is_empty() {
             self.ui.say(format!(

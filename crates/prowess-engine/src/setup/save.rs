@@ -10,6 +10,7 @@ use crate::fsx::{exists, remove_tree, write_atomic};
 use crate::inventory::TargetState;
 use crate::lockfile::Lockfile;
 use crate::ops::usable;
+use crate::sets::Member;
 use crate::wanted_plugins::Listed;
 use prowess_agents::{AGENTS, Scope, find};
 use prowess_core::{FileSet, Limits};
@@ -58,13 +59,31 @@ impl Engine {
     /// `path` ends with `.tar.gz`. An earlier setup is replaced. Anything
     /// else that is there is not.
     pub fn save_setup(&self, path: &Path) -> Result<SavedSetup, EngineError> {
+        self.save_part(path, None)
+    }
+
+    /// The same for one set of the user account and what is in it, to give to
+    /// somebody else.
+    pub fn share_set(&self, name: &str, path: &Path) -> Result<SavedSetup, EngineError> {
+        let mut sets = self.sets(&self.user())?.into_iter();
+        let set = sets.find(|set| set.name.to_lowercase() == name.trim().to_lowercase());
+        let set = set.ok_or_else(|| EngineError::NoSuchSet(name.into()))?;
+        let members = set.members.into_iter().map(|one| one.member).collect();
+        self.save_part(path, Some((set.name, members)))
+    }
+
+    fn save_part(
+        &self,
+        path: &Path,
+        only: Option<(String, BTreeSet<Member>)>,
+    ) -> Result<SavedSetup, EngineError> {
         // Asked first: collecting it all can take a while.
         if is_file(path) {
             self.refuse_other_file(path)?;
         } else {
             refuse_other_folder(path)?;
         }
-        let (files, mut saved) = self.collect_setup()?;
+        let (files, mut saved) = self.collect_setup(only)?;
         saved.path = path.into();
         if is_file(path) {
             let archive = Archive::new("setup", "", &files).at("pack", path)?;
@@ -108,8 +127,15 @@ impl Engine {
         }
     }
 
-    fn collect_setup(&self) -> Result<(FileSet, SavedSetup), EngineError> {
+    fn collect_setup(
+        &self,
+        only: Option<(String, BTreeSet<Member>)>,
+    ) -> Result<(FileSet, SavedSetup), EngineError> {
         let context = self.user();
+        let wanted = |member: Member| {
+            let set = only.as_ref();
+            set.is_none_or(|(_, members)| members.contains(&member))
+        };
         let mut saved = SavedSetup::default();
         let mut files = FileSet::new();
         let mut setup = Setup {
@@ -118,10 +144,11 @@ impl Engine {
                 .iter()
                 .map(|agent| agent.id)
                 .collect(),
+            shared: only.is_some(),
             ..Setup::default()
         };
-        let lock = self.collect_skills(&context, &mut setup, &mut files, &mut saved)?;
-        self.collect_servers(&context, &mut setup, &mut saved);
+        let lock = self.collect_skills(&context, &mut setup, &mut files, &mut saved, &wanted)?;
+        self.collect_servers(&context, &mut setup, &mut saved, &wanted);
         for plugin in self.plugins(&context).plugins {
             if plugin.reach != Reach::User || !plugin.can_remove() {
                 continue;
@@ -130,6 +157,12 @@ impl Engine {
                 agent: plugin.agent,
                 id: plugin.id,
             };
+            if !wanted(Member::Plugin {
+                name: listed.id.clone(),
+                agent: listed.agent.into(),
+            }) {
+                continue;
+            }
             if !plugin.enabled {
                 setup.plugins_off.push(listed.clone());
             }
@@ -140,12 +173,16 @@ impl Engine {
             list.dedup();
         }
         saved.plugins = setup.plugins.len();
-        for set in self.sets(&context)? {
-            let members = set.members.into_iter().map(|one| one.member);
-            setup.sets.push((set.name, members.collect()));
+        if let Some(only) = &only {
+            setup.sets.push(only.clone());
+        } else {
+            for set in self.sets(&context)? {
+                let members = set.members.into_iter().map(|one| one.member);
+                setup.sets.push((set.name, members.collect()));
+            }
+            self.collect_instructions(&context, &mut setup, &mut files, &mut saved)?;
         }
         saved.sets = setup.sets.len();
-        self.collect_instructions(&context, &mut setup, &mut files, &mut saved)?;
 
         let mut put = |name: &str, text: String| {
             files
@@ -169,13 +206,18 @@ impl Engine {
         setup: &mut Setup,
         files: &mut FileSet,
         saved: &mut SavedSetup,
+        wanted: &dyn Fn(Member) -> bool,
     ) -> Result<Lockfile, EngineError> {
+        let wanted = |name: &str| wanted(Member::Skill { name: name.into() });
         let mut lock = Lockfile::default();
         let states = self.status(context)?;
         let inventory = context.inventory()?;
         let mut own: BTreeMap<String, (OwnSkill, Result<FileSet, EngineError>)> = BTreeMap::new();
         for skill in inventory.installed {
             let entry = skill.entry;
+            if !wanted(&entry.name) {
+                continue;
+            }
             let origin = Origin::from_id(&entry.source, &context.base);
             if !origin.as_ref().is_ok_and(Origin::is_local) {
                 let edited = |state: &&crate::TargetStatus| {
@@ -210,7 +252,7 @@ impl Engine {
             own.insert(entry.name, (skill, found));
         }
         for skill in inventory.unmanaged {
-            if lock.skills.contains_key(&skill.name) {
+            if lock.skills.contains_key(&skill.name) || !wanted(&skill.name) {
                 continue;
             }
             let reads = AGENTS.iter().filter(|agent| {
@@ -274,7 +316,13 @@ impl Engine {
         Ok(lock)
     }
 
-    fn collect_servers(&self, context: &ScopeContext, setup: &mut Setup, saved: &mut SavedSetup) {
+    fn collect_servers(
+        &self,
+        context: &ScopeContext,
+        setup: &mut Setup,
+        saved: &mut SavedSetup,
+        wanted: &dyn Fn(Member) -> bool,
+    ) {
         let list = self.servers(context);
         let mut left = BTreeSet::new();
         for (path, why) in list.unreadable {
@@ -282,6 +330,9 @@ impl Engine {
         }
         for copy in list.servers {
             let name = copy.entry.name;
+            if !wanted(Member::Server { name: name.clone() }) {
+                continue;
+            }
             let carried = copy.entry.link.map_err(|error| error.to_string());
             let carried = carried.and_then(|link| Ok(link.carried(&name)?));
             let (link, asked): (Link, _) = match carried {

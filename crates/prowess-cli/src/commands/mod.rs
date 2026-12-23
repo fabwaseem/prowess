@@ -80,7 +80,7 @@ pub fn run(command: Command, ui: &Ui) -> Result<Outcome, Failure> {
         Command::Label(args) => app.label(&args),
         Command::Setup { command } => app.setup(command),
         Command::Instructions { command, global } => app.instructions(command, global),
-        Command::Init { agent } => app.init(&agent),
+        Command::Init { agent, import } => app.init(&agent, import),
         Command::Install(args) => app.install(args),
         Command::Adopt {
             names,

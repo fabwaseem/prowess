@@ -5,6 +5,7 @@
 
 use crate::desk::{Answer, Desk, display, say};
 use crate::view::{ProjectView, WantedPlugin, WantedRow, WantedServer};
+use prowess_engine::FOREIGN_FILES;
 use std::path::{Path, PathBuf};
 
 const REMEMBERED: usize = 8;
@@ -52,6 +53,11 @@ impl Desk {
         });
         Ok(Some(ProjectView {
             plugins: plugins.collect(),
+            others: FOREIGN_FILES
+                .into_iter()
+                .filter(|name| context.base.join(name).is_file())
+                .map(String::from)
+                .collect(),
             file: display(&path),
             exists,
             policy: manifest.policy.is_some(),
@@ -67,9 +73,14 @@ impl Desk {
     }
 
     /// Writes `prowess.toml` from what is installed. Never replaces one.
-    /// Returns the servers that could not be listed.
-    pub fn start_project_file(&self) -> Answer<Vec<String>> {
+    /// Returns what could not be listed. With `import`, what other tools ask
+    /// for is in it as well.
+    pub fn start_project_file(&self, import: bool) -> Answer<Vec<String>> {
         let context = self.context()?;
+        if import {
+            let done = self.stoppable(|| self.engine.import_manifest(&context, &[]).map_err(say));
+            return Ok(done?.1.left_out);
+        }
         let done = self.engine.init_manifest(&context, &[]).map_err(say)?;
         Ok(done.1)
     }

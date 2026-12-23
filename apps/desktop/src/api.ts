@@ -97,7 +97,7 @@ export const api = {
   news: (id: number, name: string) => invoke<string[]>("news", { id, name }),
   compare: (id: number, name: string, path: string) => invoke<DiffLine[]>("compare", { id, name, path }),
   project: () => invoke<ProjectView | null>("project"),
-  startProjectFile: () => invoke<string[]>("start_project_file"),
+  startProjectFile: (withOthers: boolean) => invoke<string[]>("start_project_file", { import: withOthers }),
   recent: () => invoke<string[]>("recent"),
   openRecent: (path: string) => invoke<void>("open_recent", { path }),
   updates: () => invoke<Update[]>("updates"),
@@ -126,6 +126,7 @@ export const api = {
   addOwnAgent: (agent: OwnAgent) => invoke<void>("add_own_agent", { ...agent }),
   removeOwnAgent: (id: string) => invoke<void>("remove_own_agent", { id }),
   /** Nothing if the user chose no file. */
+  shareSet: (name: string) => invoke<SetupSaved | null>("share_set", { name }),
   saveSetup: () => invoke<SetupSaved | null>("save_setup"),
   setupFile: () => invoke<SetupPlanView | null>("setup_file"),
   setupFolder: () => invoke<SetupPlanView | null>("setup_folder"),

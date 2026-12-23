@@ -21,6 +21,7 @@ prowess-core.workspace = true
 prowess-plugins.workspace = true
 prowess-servers.workspace = true
 regex.workspace = true
+serde-saphyr.workspace = true
 prowess-source.workspace = true
 rusqlite.workspace = true
 semver.workspace = true

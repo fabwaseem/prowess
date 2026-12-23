@@ -150,6 +150,10 @@ impl Desk {
         self.engine.save_setup(to).map(Into::into).map_err(say)
     }
 
+    pub fn share_set(&self, name: &str, to: &Path) -> Answer<SetupSaved> {
+        self.engine.share_set(name, to).map(Into::into).map_err(say)
+    }
+
     /// From a file or folder that was chosen in a system dialog.
     pub fn plan_setup_from(&self, path: &Path) -> Answer<SetupPlanView> {
         self.plan_setup(&SourceSpec {

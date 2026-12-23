@@ -131,10 +131,17 @@ pub enum Command {
         command: SetupCommand,
     },
     /// Start a prowess.toml with the skills and MCP servers that are installed here
+    ///
+    /// With --import, also with what the apm.yml of Microsoft's APM or the
+    /// skills-lock.json of Vercel's skills in this folder asks for. Their files
+    /// stay as they are.
     Init {
         /// The agents this project installs for
         #[arg(short, long, value_delimiter = ',')]
         agent: Vec<String>,
+        /// Take over apm.yml and skills-lock.json
+        #[arg(long)]
+        import: bool,
     },
     /// Install skills from a source, or what prowess.toml or prowess.lock lists
     #[command(
@@ -615,6 +622,14 @@ pub enum SetCommand {
     },
     /// Forget a set; what is in it stays as it is
     Delete { name: String },
+    /// Write a set of your account into a folder or file for somebody else
+    ///
+    /// Whoever gets it runs `prowess setup load` and sees what is in it first.
+    /// Keys are left out. What exists only here is copied as it is.
+    #[command(after_help = "Example:
+  prowess set share writing writing-set      a folder, to put into a repository
+  prowess set share writing writing.tar.gz   one file")]
+    Share { name: String, to: PathBuf },
     /// Turn on everything in a set
     On {
         name: String,
