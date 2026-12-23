@@ -74,7 +74,7 @@ This has not happened. The author chose to go on, so 0.9 was built on such guess
 - Built, not released: **what they leave behind** (T5) and what agents remember (K5)
 - Built, not released: **hooks outside plugins** (K3)
 - Built, not released: **keys in the system's safe** (T3)
-- A second opinion from a model, off by default (T6)
+- Built, not released: **a second opinion** from a model, only when asked for (T6)
 - Built, not released: CycloneDX and SPDX (T11), `pre-commit` (T12)
 
 *Done when:* the published figures can be repeated by anyone, and no key has to stand in a file for the agents we tested.

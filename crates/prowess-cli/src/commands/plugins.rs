@@ -260,7 +260,7 @@ impl App<'_> {
         }
     }
 
-    fn find_plugin(&self, id: &str, agent: Option<&str>) -> Result<Plugin, Failure> {
+    pub(super) fn find_plugin(&self, id: &str, agent: Option<&str>) -> Result<Plugin, Failure> {
         let agents: Vec<String> = agent.map(String::from).into_iter().collect();
         let ids = match agent {
             Some(_) => self.agent_ids(&agents)?,

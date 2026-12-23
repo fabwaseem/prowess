@@ -1344,6 +1344,26 @@ test("what agents run by themselves is on the safety page", async () => {
   expect(within(part).getByText(/cannot be understood/)).toBeTruthy();
 });
 
+test("a model is asked only after it was shown what it would read", async () => {
+  const user = userEvent.setup();
+  answers.servers = servers;
+  answers.models = [{ id: "ollama:small", name: "small (Ollama)", local: true }, { id: "claude-code", name: "Claude Code", local: false }];
+  answers.question = { id: 9, files: ["how it is started or reached"], leftOut: [], size: 1200 };
+  answers.opinion = { verdict: "suspicious", summary: "It sends keys.", points: [["tool send", "takes keys"]] };
+  render(<App start="MCP servers" />);
+  await user.click(await screen.findByRole("button", { name: /^tracker/ }));
+  expect(asked("models")).toEqual([]);
+  await user.click(await screen.findByRole("button", { name: "Ask a model" }));
+  await user.click(await screen.findByRole("radio", { name: /Claude Code/ }));
+  await screen.findByText(/It would read 1 text, 2 KB/);
+  expect(asked("opinion")).toEqual([]);
+  await user.click(screen.getByRole("button", { name: "Ask" }));
+  expect(await screen.findByText(/It finds this suspicious/)).toBeTruthy();
+  expect(screen.getByText(/The opinion of Claude Code\. It can be wrong/)).toBeTruthy();
+  expect(asked("question").at(-1)).toEqual({ kind: "server", name: "tracker", agent: "codex", model: "claude-code" });
+  expect(asked("opinion")).toEqual([{ id: 9 }]);
+});
+
 test("keys of a server move into the safe, back, and out of it for good", async () => {
   const user = userEvent.setup();
   const row = servers.servers[0]!;

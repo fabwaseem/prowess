@@ -311,6 +311,12 @@ pub enum Command {
         #[arg(last = true, required = true)]
         program: Vec<std::ffi::OsString>,
     },
+    /// Ask a model what it thinks of an installed skill, server or plugin
+    ///
+    /// Without a name it lists who can be asked: Claude Code, and models of
+    /// Ollama on this computer. The model gets no tools. Its answer is an
+    /// opinion, and no check.
+    Opinion(OpinionArgs),
     /// Look for what is left of something after it was removed
     ///
     /// Searches memories, tasks, hooks, instructions, and what starts with the
@@ -869,6 +875,28 @@ unless you give them with --set, --env or --header.")]
     },
 }
 
+#[derive(Debug, Args)]
+pub struct OpinionArgs {
+    pub name: Option<String>,
+    /// It is an MCP server
+    #[arg(long, conflicts_with = "plugin")]
+    pub server: bool,
+    /// It is a plugin
+    #[arg(long)]
+    pub plugin: bool,
+    /// Whose, if several agents have different ones
+    #[arg(short, long)]
+    pub agent: Option<String>,
+    /// Who is asked, as listed without a name
+    #[arg(long, value_name = "MODEL")]
+    pub with: Option<String>,
+    /// Do not ask before it is sent
+    #[arg(short, long)]
+    pub yes: bool,
+    #[command(flatten)]
+    pub scope: ScopeArg,
+}
+
 #[derive(Debug, Subcommand)]
 pub enum PluginCommand {
     /// List the plugins of every agent, and what is in them
@@ -1031,6 +1059,7 @@ impl Command {
             Self::Set { .. } => "set",
             Self::Hooks { .. } => "hooks",
             Self::Memories { .. } => "memories",
+            Self::Opinion(_) => "opinion",
             Self::Traces { .. } => "traces",
             Self::WithKeys { .. } => "with-keys",
             Self::Bom { .. } => "bom",

@@ -34,31 +34,35 @@ export function ServerKeys({ name, copies, busy, run, changed }: Props) {
     });
   };
   return (
-    <div className={back ? "hint keys" : "hint warn keys"} role="note">
-      <span>
-        <code>{names.join(", ")}</code> {back ? "is in the system's safe." : "is in the agent's file as plain text."}
-      </span>
-      <button disabled={busy} onClick={() => setAsking(true)}>
-        {back ? "Write into the file" : "Move to the system's safe"}
-      </button>
+    <>
+      <div className={back ? "hint keys" : "hint warn keys"} role="note">
+        <span>
+          <code>{names.join(", ")}</code> {back ? "is in the system's safe." : "is in the agent's file as plain text."}
+        </span>
+        <button disabled={busy} onClick={() => setAsking(true)}>
+          {back ? "Write into the file" : "Move to the system's safe"}
+        </button>
+      </div>
       {asking && (
         <Dialog title={title} close={() => setAsking(false)}>
           {(close) => (
             <>
-              <ul className="plain">
-                {copies
-                  .filter((copy) => (back ? copy.safeKeys : copy.openKeys).length > 0)
-                  .map((copy) => (
-                    <li key={copy.agent + copy.path}>
-                      <code>{copy.path}</code>
-                    </li>
-                  ))}
-              </ul>
-              <p>
-                {back
-                  ? "Every program you run can read them there. They also stay in the safe until you delete them under Settings."
-                  : "The agent then starts Prowess, which gets the keys and starts the server with them. If you uninstall Prowess, write them back first. Older changes to this server that have a key in them can no longer be undone."}
-              </p>
+              <div className="plan">
+                <ul className="plain">
+                  {copies
+                    .filter((copy) => (back ? copy.safeKeys : copy.openKeys).length > 0)
+                    .map((copy) => (
+                      <li key={copy.agent + copy.path}>
+                        <code>{copy.path}</code>
+                      </li>
+                    ))}
+                </ul>
+                <p>
+                  {back
+                    ? "Every program you run can read them there. They also stay in the safe until you delete them under Settings."
+                    : "The agent then starts Prowess, which gets the keys and starts the server with them. If you uninstall Prowess, write them back first. Older changes to this server that have a key in them can no longer be undone."}
+                </p>
+              </div>
               <footer>
                 <button onClick={close}>Cancel</button>
                 <button className="primary" onClick={() => move(close)}>
@@ -69,6 +73,6 @@ export function ServerKeys({ name, copies, busy, run, changed }: Props) {
           )}
         </Dialog>
       )}
-    </div>
+    </>
   );
 }

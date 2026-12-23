@@ -635,6 +635,32 @@ scripts: Array<string>, findings: Array<FindingView>, };
 
 export type Hooks = { hooks: Array<HookView>, unreadable: Array<string>, };
 
+export type TopicKind = "skill" | "server" | "plugin";
+
+export type ModelView = { id: string, name: string, 
+/**
+ * What it reads does not leave this computer.
+ */
+local: boolean, };
+
+export type QuestionView = { id: number, files: Array<string>, 
+/**
+ * No text, or too much of it.
+ */
+leftOut: Array<string>, 
+/**
+ * In bytes.
+ */
+size: number, };
+
+export type VerdictView = "nothing" | "unsure" | "suspicious";
+
+export type OpinionView = { verdict: VerdictView, summary: string, 
+/**
+ * A file, and what is suspicious there.
+ */
+points: Array<[string, string]>, };
+
 export type KeptView = { agent: string, 
 /**
  * Something to do later, and not a memory.

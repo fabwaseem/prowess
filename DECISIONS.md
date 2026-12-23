@@ -78,6 +78,7 @@ Newest last. Changing one means adding an entry that replaces it.
 | D-072 | What starts with the computer is shown only if it has danger signs or speaks of what is looked for | Everything else in there is nobody's business, and a long list hides what matters | A bad program under a harmless name is not seen |
 | D-073 | A server with keys in the system's safe is started through `prowess with-keys`, and its real command stays in the agent's file | Agents cannot read the safe themselves, and policies, checks and people still see what is started. Only our own program is believed to do that | The server needs Prowess, and its keys have to be written back before Prowess is removed |
 | D-074 | Moving keys into the safe cannot be undone through the history, only with `--back`, and deletes older changes that have the key in them | Else the key stays in a file, only in another one | Those older changes can no longer be undone |
+| D-075 | A model is asked only by hand, reads without tools, and what it says never counts as a finding, for a policy or for `doctor` | The text it reads may be written to fool it, and it costs money or sends text online | Nobody is warned by a model by itself |
 
 ## Differences from the original brief
 

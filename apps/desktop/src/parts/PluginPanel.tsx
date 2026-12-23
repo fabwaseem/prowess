@@ -5,6 +5,7 @@ import { Cancel01Icon, CheckmarkCircle02Icon, Delete02Icon, FolderOpenIcon, Link
 import { api, bySeverity, type Mark, type Run } from "../api";
 import type { FindingView, PluginRow } from "../bindings";
 import type { AskPlugin as Ask } from "../usePluginPlan";
+import { Opinion } from "./Opinion";
 import { Findings } from "./Findings";
 import { Glyph } from "./Glyph";
 import { Icon } from "./Icon";
@@ -103,6 +104,7 @@ export function PluginPanel({ plugin, agent, findings, busy, run, ask, mark, clo
           No known danger signs. That does not prove it is safe.
         </p>
       )}
+      <Opinion kind="plugin" name={id} agent={plugin.agent} />
     </aside>
   );
 }

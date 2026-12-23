@@ -16,6 +16,7 @@ mod kept;
 mod labels;
 mod link;
 mod look;
+mod opinion;
 mod own;
 mod plugins;
 mod project;
@@ -728,6 +729,9 @@ fn main() {
             try_server,
             costs,
             hooks,
+            opinion::models,
+            opinion::question,
+            opinion::opinion,
             kept::kept,
             kept::kept_text,
             kept::traces,

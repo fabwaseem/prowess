@@ -57,8 +57,13 @@ pub struct KeptKeys {
     pub since: u64,
 }
 
-fn failed(error: &impl std::fmt::Display) -> EngineError {
-    EngineError::Safe(error.to_string())
+fn failed(error: &keyring::Error) -> EngineError {
+    EngineError::Safe(match error {
+        keyring::Error::NoDefaultStore => {
+            "none is running. On Linux, GNOME Keyring and KWallet are such safes".into()
+        }
+        error => error.to_string(),
+    })
 }
 
 /// A file instead of the safe, so that tests leave the real one alone. Not in
@@ -90,6 +95,7 @@ fn put(user: &str, value: &str) -> Result<(), EngineError> {
     if entry.get_password().map_err(|error| failed(&error))? == value {
         Ok(())
     } else {
+        delete(user)?;
         Err(EngineError::Safe("it gave back something else".into()))
     }
 }
@@ -246,16 +252,19 @@ impl Engine {
         }));
         // Written down first, so that nothing is ever in there unknown.
         self.write_kept_keys(&kept)?;
-        let put_all = || {
+        let mut stored = Vec::new();
+        let mut put_all = || {
             for (values, keys) in &places {
                 for (name, value) in values {
-                    put(&user(&keys.place, name), value)?;
+                    let user = user(&keys.place, name);
+                    put(&user, value)?;
+                    stored.push(user);
                 }
             }
             write(context, &plan.name, &links)
         };
         if let Err(error) = put_all() {
-            if places.iter().all(|(_, keys)| delete_all(keys).is_ok()) {
+            if stored.iter().all(|user| delete(user).is_ok()) {
                 kept.truncate(first);
                 self.write_kept_keys(&kept)?;
             }

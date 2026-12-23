@@ -14,6 +14,7 @@ import { type MouseEvent, useCallback, useEffect, useState } from "react";
 import { api, type Ask, plainSource, type Mark } from "../api";
 import type { AgentRow, Details, Relation, SkillRow, Update } from "../bindings";
 import { couldUse } from "../skillMenu";
+import { Opinion } from "./Opinion";
 import { Glyph } from "./Glyph";
 import { AgentIcon, Icon } from "./Icon";
 import { OwnWords, StarButton } from "./Labels";
@@ -153,6 +154,7 @@ export function SkillPanel({ skill, agents, update, busy, ask, menu, relations, 
       <OwnWords thing={{ kind: "skill", name, agent: null }} />
       <WorksWith relations={relations} what="server" show={showServer} find={findServer} />
       {details && <SkillBody key={details.files.length > 0 ? "files" : "none"} details={details} read={read} mark={mark} />}
+      <Opinion kind="skill" name={name} />
     </aside>
   );
 }

@@ -6,6 +6,7 @@ import type { AgentRow, FindingView, Relation, ServerAgent, ServerHolder, Server
 import { bySeverity, type Mark, type Run } from "../api";
 import type { AskServer as Ask } from "../useServerPlan";
 import type { Trials } from "../useTrials";
+import { Opinion } from "./Opinion";
 import { Findings } from "./Findings";
 import { Glyph } from "./Glyph";
 import { AgentIcon, Icon } from "./Icon";
@@ -162,6 +163,7 @@ export function ServerPanel({ server, agents, takers, busy, ask, trials, relatio
           No known danger signs in how it starts. That does not prove it is safe.
         </p>
       )}
+      <Opinion kind="server" name={name} agent={source?.agent} />
     </aside>
   );
 }

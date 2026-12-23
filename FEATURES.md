@@ -43,6 +43,8 @@
 - [x] Policies for an organisation and a project, with exceptions that expire (Phase 4)
 - [x] Packages of MCP servers that were reported as malicious, from OSV, also those of plugins. Tried with a real report. There is no such list for skills and plugins that is checked and names repositories
 - [x] Hooks outside of plugins: shown and checked, with the scripts they start. Written after the documentation of 15 agents, and not tried with each of them
+- [x] Keys of servers in the system's safe. Tried for real on Windows and with GNOME Keyring on Linux; on macOS only by the tests, with a stand-in
+- [x] A second opinion from a model. Tried for real with Claude Code; Ollama after its documentation, against a stand-in
 - [x] Memories and later tasks of agents, and a search for what is left of something that was removed. Tried with Claude Code; the others after their documentation. Not looked at: databases, scheduled tasks of the system, `crontab`
 - [x] `bom`: everything installed as CycloneDX 1.6 or SPDX 2.3. Checked with the validators of both
 - [x] Hooks for `pre-commit`. Tried with the real one

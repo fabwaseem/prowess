@@ -29,6 +29,10 @@ import type {
   Hooks,
   KeptView,
   SafeKeys,
+  ModelView,
+  OpinionView,
+  QuestionView,
+  TopicKind,
   TraceView,
   PluginSigns,
   Plugins,
@@ -178,6 +182,11 @@ export const api = {
   /** Can take a minute, if a program has to be downloaded first. */
   tryServer: (id: number, allowCritical: boolean) => invoke<TrialView>("try_server", { id, allowCritical }),
   moveKeys: (name: string, back: boolean) => invoke<void>("move_keys", { name, back }),
+  models: () => invoke<ModelView[]>("models"),
+  /** What a model would read. Sends nothing. */
+  question: (kind: TopicKind, name: string, agent: string | null, model: string) =>
+    invoke<QuestionView>("question", { kind, name, agent, model }),
+  opinion: (id: number) => invoke<OpinionView>("opinion", { id }),
   safeKeys: () => invoke<SafeKeys[]>("safe_keys"),
   forgetKeys: (place: string) => invoke<void>("forget_keys", { place }),
   undoServer: () => invoke<string>("undo_server"),

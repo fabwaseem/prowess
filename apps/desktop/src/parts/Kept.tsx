@@ -27,8 +27,8 @@ export function Kept({ overview }: { overview: Overview }) {
         <section className="agent-hooks" aria-label="What agents remember">
           <h2>What agents remember</h2>
           <p className="soft">
-            {count(kept.length, "file")} that agents wrote for themselves, the newest first. They read them again later, so something
-            wrong in one stays. To make an agent forget one, delete the file.
+            {count(kept.length, "file")} that agents wrote for themselves, the newest first. They read them again later, so something wrong
+            in one stays. To make an agent forget one, delete the file.
           </p>
           <ul className="risks">
             {sorted.slice(0, most).map((one) => (
@@ -101,8 +101,8 @@ function Traces() {
     <section className="agent-hooks" aria-label="What is left behind">
       <h2>What is left behind</h2>
       <p className="soft">
-        After you removed something suspicious, look for its name or website in memories, tasks, hooks, instructions, and what starts
-        with your computer or terminal.
+        After you removed something suspicious, look for its name or website in memories, tasks, hooks, instructions, and what starts with
+        your computer or terminal.
       </p>
       <form className="search" role="search" onSubmit={look}>
         <Icon of={Search01Icon} />

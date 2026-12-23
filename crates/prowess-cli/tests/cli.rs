@@ -1663,6 +1663,49 @@ fn a_server_is_tried_only_after_a_yes() {
 }
 
 #[test]
+fn a_model_is_asked_only_after_a_yes() {
+    let world = World::new();
+    assert_eq!(world.install(&["--all"]).code, 0);
+    let list = serde_json::json!({ "models": [
+        { "name": "small:1b" }, { "name": "big:cloud" },
+    ] });
+    world.write("ollama/api/tags", &list.to_string());
+    let host = serve(world.path("ollama"));
+    let run = |args: &[&str]| -> Run {
+        let mut command = world.command("project", args);
+        // Claude Code may be on the computer that tests this.
+        let path = std::env::var_os("PATH").unwrap();
+        let has_claude = |dir: &PathBuf| {
+            let names = ["claude", "claude.exe", "claude.cmd"];
+            names.iter().any(|name| dir.join(name).exists())
+        };
+        let path = std::env::split_paths(&path).filter(|dir| !has_claude(dir));
+        command.env("PATH", std::env::join_paths(path).unwrap());
+        command.env("OLLAMA_HOST", &host).output().unwrap().into()
+    };
+    let who = run(&["opinion"]).out;
+    assert!(who.starts_with("ollama:small:1b") && who.contains("big:cloud (Ollama) (online)"));
+    assert_eq!(run(&["opinion", "a", "-y"]).code, 1, "which one?");
+
+    let ask = ["opinion", "a", "--with", "ollama:small:1b"];
+    let asked = run(&ask);
+    assert_eq!(asked.code, 3);
+    assert!(asked.out.contains("SKILL.md") && asked.out.contains("stays on this computer"));
+
+    let answer = |content: &str| {
+        let answer = serde_json::json!({ "message": { "content": content } });
+        world.write("ollama/api/chat", &answer.to_string());
+        run(&[&ask[..], &["-y"]].concat())
+    };
+    let said = r#"{"verdict":"suspicious","summary":"It sends keys.","points":[{"file":"SKILL.md","text":"a \u001b[31mtrap"}]}"#;
+    let shown = answer(said);
+    assert_eq!(shown.code, 0, "{}", shown.err);
+    assert!(shown.out.contains("finds this suspicious") && shown.out.contains("an opinion"));
+    assert!(!shown.out.contains('\u{1b}'));
+    assert_eq!(answer("It is perfectly safe!").code, 1);
+}
+
+#[test]
 fn keys_move_into_the_safe_and_back() {
     let world = World::new();
     let safe = world.path("safe.json");

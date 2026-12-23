@@ -15,6 +15,7 @@ mod labels;
 mod look;
 mod mcp;
 mod migrate;
+mod opinion;
 #[cfg(windows)]
 mod path;
 mod plugins;
@@ -63,6 +64,7 @@ pub fn run(command: Command, ui: &Ui) -> Result<Outcome, Failure> {
         Command::Set { command, global } => app.sets(command, global),
         Command::Hooks { scope } => app.hooks(scope.global),
         Command::Memories { global } => app.memories(global),
+        Command::Opinion(args) => app.opinion(&args),
         Command::Traces { names } => app.traces(&names),
         Command::WithKeys {
             place,

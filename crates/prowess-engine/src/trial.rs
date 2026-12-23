@@ -116,7 +116,7 @@ impl TrialPlan {
     }
 }
 
-fn key(name: &str, link: &Link) -> String {
+pub(crate) fn key(name: &str, link: &Link) -> String {
     sha256_hex(format!("{name}\n{}", link.shown()).as_bytes())
 }
 
@@ -259,6 +259,12 @@ impl Engine {
 
     fn served_path(&self) -> PathBuf {
         self.home.join("served.json")
+    }
+
+    /// The texts of the tools at the last test, by the key of a server.
+    pub(crate) fn known_texts(&self, key: &str) -> Result<Texts, EngineError> {
+        let known = self.served()?.remove(key);
+        Ok(known.and_then(|known| known.tools).unwrap_or_default())
     }
 
     fn served(&self) -> Result<Memory, EngineError> {

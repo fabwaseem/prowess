@@ -175,6 +175,8 @@ pub enum EngineError {
     Safe(String),
     #[error("the system's safe has no `{0}` from Prowess")]
     KeyGone(String),
+    #[error("no opinion: {0}")]
+    Opinion(String),
     #[error("there is no `prowess` command that an agent could start")]
     NoStarter,
     #[error("`{0}` is not installed")]
@@ -261,6 +263,7 @@ impl EngineError {
             Self::NoTakers(_) => "conflict",
             Self::FileBusy(_) => "busy",
             Self::Safe(_) | Self::KeyGone(_) => "safe",
+            Self::Opinion(_) => "opinion",
             Self::NoStarter | Self::NoProgram(_) => "no-program",
             Self::RollbackFailed(..) => "rollback-failed",
             #[cfg(test)]
