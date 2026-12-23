@@ -1381,6 +1381,35 @@ test("a project gets recommendations with their reasons", async () => {
   expect(((await screen.findByRole("searchbox")) as HTMLInputElement).value).toBe("react-forms");
 });
 
+test("one's own skill is written, checked and tried", async () => {
+  const user = userEvent.setup();
+  const own = { ...overview.skills[0]!, name: "tone", source: null, version: null, condition: "unmanaged" };
+  answers.overview = { ...overview, skills: [own] };
+  const text = { path: "C:/x/tone/SKILL.md", text: "old", seen: "1", copied: false, earlier: null };
+  answers.own_text = text;
+  answers.check_text = { issues: [["it has no description", true]], findings: [], quality: [], start: 12, whole: 90 };
+  answers.save_text = { ...text, text: "old!", seen: "2" };
+  answers.plan_skill_test = { id: 4, questions: 2, choice: 7 };
+  answers.test_skill = [{ request: "Write a letter", should: true, right: false, started: false, others: ["mail"], failed: null }];
+  render(<App start="Skills" />);
+  await user.click((await screen.findAllByText("tone"))[0]!);
+  await user.click(await screen.findByRole("button", { name: "Edit" }));
+  await user.type(await screen.findByLabelText("Text of tone"), "!");
+  expect(await screen.findByText("it has no description")).toBeTruthy();
+  await user.click(screen.getByRole("tab", { name: "Test" }));
+  await user.type(screen.getByLabelText("Should start it"), "Write a letter");
+  await user.type(screen.getByLabelText("Should not start it"), "Hi");
+  await user.click(screen.getByRole("button", { name: "Try it with Claude Code" }));
+  expect(asked("plan_skill_test")).toEqual([
+    { name: "tone", text: "old!", cases: [{ request: "Write a letter", should: true }, { request: "Hi", should: false }] },
+  ]);
+  expect(asked("test_skill")).toEqual([]);
+  await user.click(await screen.findByRole("button", { name: "Ask" }));
+  expect(await screen.findByText(/Did not start, but mail did/)).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  expect(asked("save_text")).toEqual([{ name: "tone", text: "old!", seen: "1" }]);
+});
+
 test("a set becomes a plugin", async () => {
   const user = userEvent.setup();
   const skill = { kind: "skill", name: "tone", agent: null, on: true };

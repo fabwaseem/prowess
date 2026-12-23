@@ -34,6 +34,11 @@ import type {
   PluginRecipe,
   ModelView,
   OpinionView,
+  OwnTextView,
+  CheckedTextView,
+  CaseView,
+  TestPlanView,
+  TriedView,
   QuestionView,
   TopicKind,
   TraceView,
@@ -196,6 +201,13 @@ export const api = {
   /** What a model would read. Sends nothing. */
   question: (kind: TopicKind, name: string, agent: string | null, model: string) =>
     invoke<QuestionView>("question", { kind, name, agent, model }),
+  /** Fails if the skill is somebody else's. */
+  ownText: (name: string) => invoke<OwnTextView>("own_text", { name }),
+  checkText: (name: string, text: string) => invoke<CheckedTextView>("check_text", { name, text }),
+  saveText: (name: string, text: string, seen: string) => invoke<OwnTextView>("save_text", { name, text, seen }),
+  /** Asks nobody yet. */
+  planSkillTest: (name: string, text: string, cases: CaseView[]) => invoke<TestPlanView>("plan_skill_test", { name, text, cases }),
+  testSkill: (id: number) => invoke<TriedView[]>("test_skill", { id }),
   opinion: (id: number) => invoke<OpinionView>("opinion", { id }),
   safeKeys: () => invoke<SafeKeys[]>("safe_keys"),
   forgetKeys: (place: string) => invoke<void>("forget_keys", { place }),

@@ -32,6 +32,7 @@ mod topics;
 mod trial;
 mod update;
 mod view;
+mod writing;
 
 use cost::CostView;
 use desk::Desk;
@@ -778,6 +779,11 @@ fn main() {
             opinion::models,
             opinion::question,
             opinion::opinion,
+            writing::own_text,
+            writing::check_text,
+            writing::save_text,
+            writing::plan_skill_test,
+            writing::test_skill,
             kept::kept,
             kept::kept_text,
             kept::traces,

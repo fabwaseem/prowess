@@ -387,6 +387,55 @@ fn only_folders_that_were_chosen_can_be_sources() {
 }
 
 #[test]
+fn only_ones_own_skills_are_written() {
+    let world = World::new();
+    let desk = &world.desk;
+    let plan = world.install("a").unwrap();
+    desk.apply(plan.id, false, &[]).unwrap();
+    assert!(desk.own_text("a").unwrap_err().contains("next update"));
+
+    // One that nobody manages is written where it is.
+    let own = world.dir.path().join("project/.claude/skills/mine");
+    std::fs::create_dir_all(&own).unwrap();
+    let file = own.join("SKILL.md");
+    let old = "---\nname: mine\ndescription: Does it.\n---\r\nOne\r\n";
+    std::fs::write(&file, old).unwrap();
+    let text = desk.own_text("mine").unwrap();
+    assert!(!text.copied && text.earlier.is_none());
+    let broken = desk.check_text("mine", "no head").unwrap();
+    assert!(broken.issues.iter().any(|(_, bad)| *bad));
+    let new = "---\nname: mine\ndescription: Does it.\n---\nTwo\n";
+    assert!(desk.save_text("mine", new, "another").is_err());
+    let saved = desk.save_text("mine", new, &text.seen).unwrap();
+    assert_eq!(saved.earlier.as_deref(), Some(old));
+    let there = std::fs::read_to_string(&file).unwrap();
+    assert!(there.ends_with("Two\r\n"), "keeps its line ends");
+    assert!(desk.save_text("mine", old, &text.seen).is_err(), "is old");
+
+    // One from a folder is written there, and the copy follows by an update.
+    let parent = world.dir.path().join("folder");
+    let (folder, offers) = desk.create(&parent, "notes", "Writes notes.").unwrap();
+    let plan = desk.plan(Request::Install {
+        source: offers[0].source.clone(),
+        skills: vec!["notes".into()],
+        agents: vec!["claude-code".into()],
+    });
+    desk.apply(plan.unwrap().id, false, &[]).unwrap();
+    let text = desk.own_text("notes").unwrap();
+    assert!(text.copied);
+    let new = text.text.replace("Writes notes.", "Writes short notes.");
+    desk.save_text("notes", &new, &text.seen).unwrap();
+    let written = std::fs::read_to_string(folder.join("SKILL.md")).unwrap();
+    assert!(written.contains("short notes"));
+    let plan = desk
+        .plan(Request::Update {
+            names: vec!["notes".into()],
+        })
+        .unwrap();
+    assert_eq!(plan.items.len(), 1);
+}
+
+#[test]
 fn a_server_goes_from_pasted_text_to_two_agents_and_back() {
     let world = World::new();
     let desk = &world.desk;

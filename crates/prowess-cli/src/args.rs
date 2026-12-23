@@ -478,6 +478,19 @@ pub enum Command {
         #[arg(long = "in", value_name = "FOLDER", default_value = ".")]
         parent: PathBuf,
     },
+    /// Try whether a skill starts when it should, and not when it should not
+    ///
+    /// Asks Claude Code, which gets the names and descriptions of the skills it
+    /// has here and nothing else: no skill is run. It goes online and counts
+    /// towards your use.
+    #[command(after_help = "Example:
+  prowess test invoices --should \"Check this invoice\" --should-not \"Write a poem\"")]
+    Test(TestArgs),
+    /// Publish a new version of the skills in this git repository
+    ///
+    /// Checks every skill, writes what is new since the last version, and
+    /// tags it. Nothing is sent without --push.
+    Publish(PublishArgs),
     /// Prepare a folder of skills for a website, so that others can install them from it
     Pack {
         /// The folder with the skills
@@ -915,6 +928,45 @@ pub struct OpinionArgs {
     pub scope: ScopeArg,
 }
 
+#[derive(Debug, Args)]
+pub struct TestArgs {
+    pub name: String,
+    /// A request that should start it. Can be given several times
+    #[arg(long, value_name = "REQUEST")]
+    pub should: Vec<String>,
+    /// A request that should not start it. Can be given several times
+    #[arg(long, value_name = "REQUEST")]
+    pub should_not: Vec<String>,
+    /// A JSON file with requests, as `skill-creator` writes it:
+    /// `[{"query": "…", "should_trigger": true}]`
+    #[arg(long, value_name = "FILE")]
+    pub from: Option<PathBuf>,
+    /// Ask each of them this often
+    #[arg(long, default_value_t = 1, value_parser = clap::value_parser!(u8).range(1..=10))]
+    pub times: u8,
+    /// Do not ask before it is sent
+    #[arg(short, long)]
+    pub yes: bool,
+    #[command(flatten)]
+    pub scope: ScopeArg,
+}
+
+#[derive(Debug, Args)]
+pub struct PublishArgs {
+    /// `patch`, `minor`, `major`, or a version such as 1.2.0
+    #[arg(default_value = "patch")]
+    pub version: String,
+    /// Also send the tag to the remote
+    #[arg(long)]
+    pub push: bool,
+    /// Only show what would be published
+    #[arg(long)]
+    pub dry_run: bool,
+    /// Do not ask for confirmation
+    #[arg(short, long)]
+    pub yes: bool,
+}
+
 #[derive(Debug, Subcommand)]
 pub enum PluginCommand {
     /// Make a plugin from skills and MCP servers that are installed here
@@ -1104,6 +1156,8 @@ impl Command {
             Self::Set { .. } => "set",
             Self::Hooks { .. } => "hooks",
             Self::Memories { .. } => "memories",
+            Self::Test(_) => "test",
+            Self::Publish(_) => "publish",
             Self::Opinion(_) => "opinion",
             Self::Traces { .. } => "traces",
             Self::WithKeys { .. } => "with-keys",

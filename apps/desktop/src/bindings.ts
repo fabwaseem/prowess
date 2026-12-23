@@ -669,6 +669,40 @@ export type OpinionView = { verdict: VerdictView, summary: string,
  */
 points: Array<[string, string]>, };
 
+export type OwnTextView = { path: string, text: string, 
+/**
+ * To notice that another program has changed it meanwhile.
+ */
+seen: string, 
+/**
+ * The agents have a copy, which has to be updated.
+ */
+copied: boolean, earlier: string | null, };
+
+export type CheckedTextView = { 
+/**
+ * What is wrong, and whether agents may refuse it for that.
+ */
+issues: Array<[string, boolean]>, findings: Array<FindingView>, quality: Array<Trait>, 
+/**
+ * Tokens at the start of every conversation.
+ */
+start: number, 
+/**
+ * Tokens once an agent uses it.
+ */
+whole: number, };
+
+export type CaseView = { request: string, should: boolean, };
+
+export type TestPlanView = { id: number, questions: number, 
+/**
+ * Skills that Claude Code has the choice between.
+ */
+choice: number, };
+
+export type TriedView = { request: string, should: boolean, right: boolean, started: boolean, others: Array<string>, failed: string | null, };
+
 export type PluginRecipe = { name: string, description: string, skills: Array<string>, servers: Array<string>, author: string, license: string, };
 
 export type MadePlugin = { 

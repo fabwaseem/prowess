@@ -54,6 +54,8 @@ pub(crate) struct State {
     pub pending_trial: Option<(u32, TrialPlan)>,
     /// What would be sent to a model.
     pub pending_question: Option<(u32, prowess_engine::Question)>,
+    /// The same for trying whether a skill starts.
+    pub pending_test: Option<(u32, prowess_engine::SkillTest)>,
     /// The server of the MCP registry that was looked at last.
     pub offers: Vec<prowess_servers::Offer>,
     pub pending_plugins: Vec<(u32, PluginPlan, ScopeContext)>,

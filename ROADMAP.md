@@ -84,9 +84,9 @@ This has not happened. The author chose to go on, so 0.9 was built on such guess
 *Make something good once, for every agent.*
 
 - Built, not released: **make an Agent Plugin** (A1)
-- **Test a skill** with your own agent (A2)
+- Built, not released: **test a skill** with your own agent (A2), so far only Claude Code
 - Built, not released: notes about what is new (A5), overlapping skills (S4), a quality score (F1)
-- Writing in the app (A3), publishing (A4)
+- Built, not released: writing in the app (A3), publishing (A4)
 - Built, not released: recommendations (F3), shared sets (F4), importers for `apm.yml` and `skills-lock.json` (M11)
 
 *Done when:* a skill goes from an empty folder to a tested plugin that two different agents load.

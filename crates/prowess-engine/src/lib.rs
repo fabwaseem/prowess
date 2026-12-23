@@ -39,6 +39,7 @@ mod plan;
 mod plugins;
 mod policy;
 mod popular;
+mod publish;
 mod recommend;
 mod related;
 mod report;
@@ -48,6 +49,7 @@ mod servers;
 mod sets;
 mod settings;
 mod setup;
+mod skill_test;
 mod stack;
 mod suggest;
 #[cfg(test)]
@@ -58,6 +60,7 @@ mod trial;
 mod upkeep;
 mod wanted;
 mod wanted_plugins;
+mod writing;
 
 pub use accepted::{Accepted, mark};
 pub use adopt::Adopted;
@@ -90,6 +93,7 @@ pub use plan::{Action, FileChanges, Plan, PlanItem, Problem, ProblemKind, Target
 pub use plugins::{PluginChange, PluginDone, PluginOffer, PluginOffers, PluginPlan};
 pub use policy::{Policies, Subject, Violation, now};
 pub use popular::{Popular, PopularSkill};
+pub use publish::{Change, NewVersion, Release};
 pub use recommend::{Recommendations, Recommended};
 pub use related::{Companion, Relation, Why};
 pub use resolve::{Reason, Requirement};
@@ -99,6 +103,7 @@ pub use servers::{
 };
 pub use sets::{Member, MemberState, SetChange, SetPlan, SetState, Switched, ToolSet};
 pub use setup::{Missing, SavedSetup, SetupPlan};
+pub use skill_test::{Case, MOST_QUESTIONS, SkillTest, Tried};
 pub use stack::{Technology, technologies};
 pub use suggest::{Suggestion, Wanted, WishKind};
 pub use tool_change::ToolChange;
@@ -107,3 +112,4 @@ pub use trial::{CheckedSkill, SkillChange, TrialPlan, TrialReport};
 pub use upkeep::{CheckedServer, UpkeepReport};
 pub use wanted::{ServerDrift, WantedServers};
 pub use wanted_plugins::{Listed, WantedPlugins};
+pub use writing::{CheckedText, OwnText};

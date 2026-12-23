@@ -487,6 +487,15 @@ pub struct FindingView {
     pub advice: String,
 }
 
+impl From<prowess_core::Trait> for Trait {
+    fn from(one: prowess_core::Trait) -> Self {
+        Self {
+            good: one.good,
+            text: one.text.into(),
+        }
+    }
+}
+
 /// A serde name such as `take-away`, as plain text.
 fn word(value: &impl Serialize) -> String {
     match serde_json::to_value(value) {
@@ -707,6 +716,7 @@ mod tests {
     use crate::kept::{KeptView, TraceView};
     use crate::opinion::{ModelView, OpinionView, QuestionView, TopicKind, VerdictView};
     use crate::trial::{ServedSkillView, ToolChangeView, ToolView, TrialPlanView, TrialView};
+    use crate::writing::{CaseView, CheckedTextView, OwnTextView, TestPlanView, TriedView};
 
     /// Fails when the file is out of date. `UPDATE_BINDINGS=1` rewrites it.
     #[test]
@@ -785,6 +795,11 @@ mod tests {
             QuestionView::decl(&config),
             VerdictView::decl(&config),
             OpinionView::decl(&config),
+            OwnTextView::decl(&config),
+            CheckedTextView::decl(&config),
+            CaseView::decl(&config),
+            TestPlanView::decl(&config),
+            TriedView::decl(&config),
             crate::own::PluginRecipe::decl(&config),
             crate::own::MadePlugin::decl(&config),
             Trait::decl(&config),

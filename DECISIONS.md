@@ -80,6 +80,9 @@ Newest last. Changing one means adding an entry that replaces it.
 | D-074 | Moving keys into the safe cannot be undone through the history, only with `--back`, and deletes older changes that have the key in them | Else the key stays in a file, only in another one | Those older changes can no longer be undone |
 | D-075 | A model is asked only by hand, reads without tools, and what it says never counts as a finding, for a policy or for `doctor` | The text it reads may be written to fool it, and it costs money or sends text online | Nobody is warned by a model by itself |
 | D-076 | Quality is a list of things that are so or not so, with a count, and stands beside the findings | One number hides its reasons and would be read as trust | Two skills with the same count can be very different |
+| D-077 | Files of other tools, such as `apm.yml`, are only translated into `prowess.toml`, once and when asked | Two files that both say what is wanted would drift apart | Changes to the other file later have to be taken over again |
+| D-078 | A skill is tested with stand-ins: files with its name and description, and one line of text | Claude Code runs commands that stand in a skill as soon as it starts, and a test must run nothing. An agent chooses by the description anyway | It says whether a skill starts, not whether it does its work well |
+| D-079 | Only skills of one's own are edited in the app | The next update would undo a change to somebody else's | For those, a copy has to be made first |
 
 ## Differences from the original brief
 

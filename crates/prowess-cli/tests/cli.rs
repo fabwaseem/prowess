@@ -2166,6 +2166,97 @@ fn a_set_is_shared_with_somebody_who_has_other_agents() {
 }
 
 #[test]
+fn a_new_version_is_checked_noted_and_tagged() {
+    let world = World::new();
+    let publish = |args: &[&str]| -> Run {
+        let args = [&["publish", "--json"], args].concat();
+        world.command("repo", &args).output().unwrap().into()
+    };
+    let nothing_new = publish(&["-y"]);
+    assert!(
+        nothing_new
+            .out
+            .contains("no skill has changed since v1.0.0")
+    );
+    world.git(&["config", "user.name", "Test"]);
+    world.git(&["config", "user.email", "test@example.com"]);
+    world.skill("a", "two");
+    assert!(publish(&["-y"]).out.contains("not committed yet"));
+    world.git(&["add", "-A"]);
+    world.git(&["commit", "-q", "-m", "Explain two"]);
+    assert_eq!(publish(&["minor"]).code, 3, "asks first");
+    assert_eq!(publish(&["1.0.0", "-y"]).code, 1);
+    assert_eq!(publish(&["next", "-y"]).code, 2);
+    assert_eq!(publish(&["--push", "-y"]).code, 1, "there is no remote");
+
+    let far = world.path("far");
+    world.git(&["init", "-q", "--bare", far.to_str().unwrap()]);
+    world.git(&["remote", "add", "origin", far.to_str().unwrap()]);
+    let done = publish(&["minor", "--push", "-y"]);
+    assert_eq!(done.code, 0, "{}{}", done.out, done.err);
+    let done: Value = serde_json::from_str(&done.out).unwrap();
+    let release = &done["data"]["release"];
+    assert_eq!(release["tag"], "v1.1.0");
+    assert_eq!(release["changes"], serde_json::json!({ "a": "changed" }));
+    assert_eq!(release["notes"], "a:\n- Explain two\n");
+    let there = std::process::Command::new("git")
+        .arg("--git-dir")
+        .arg(&far)
+        .args(["tag", "-l", "--format=%(contents)"])
+        .output()
+        .unwrap();
+    assert!(String::from_utf8_lossy(&there.stdout).contains("Explain two"));
+
+    // A skill that is not fit stops it.
+    world.write("repo/skills/bad/SKILL.md", "no head\n");
+    world.git(&["add", "-A"]);
+    world.git(&["commit", "-q", "-m", "Bad"]);
+    assert_eq!(publish(&["-y"]).code, 1);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_skill_is_tried_with_requests() {
+    use std::os::unix::fs::PermissionsExt;
+    let world = World::new();
+    assert_eq!(world.install(&["--all"]).code, 0);
+    // Starts `a` for invoices and `b` for poems, and shows what it was given.
+    let script = r#"#!/bin/sh
+read -r said
+cp -r .claude "$HOME/given"
+case "$said" in
+  *invoice*) skill=a ;;
+  *poem*) skill=b ;;
+  *) echo '{"type":"assistant","message":{"content":[{"type":"text","text":"Hello."}]}}'
+     echo '{"type":"result","is_error":false}'; exit 0 ;;
+esac
+echo '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Skill","input":{"skill":"'$skill'"}}]}}'
+"#;
+    world.write("bin/claude", script);
+    let program = world.path("bin/claude");
+    fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
+    let run = |args: &[&str]| -> Run {
+        let mut command = world.command("project", &[&["test", "a", "--json"], args].concat());
+        let path = std::env::var("PATH").unwrap();
+        let path = format!("{}:{path}", world.path("bin").display());
+        command.env("PATH", path).output().unwrap().into()
+    };
+    let good = ["--should", "Check this invoice", "--should-not", "Hi"];
+    assert_eq!(run(&good).code, 3, "asks first");
+    let done = run(&[&good[..], &["-y"]].concat());
+    assert_eq!(done.code, 0, "{}{}", done.out, done.err);
+    let given = read(&world.path("home/given/skills/a/SKILL.md"));
+    assert!(
+        given.contains("Does a thing") && !given.contains("one"),
+        "{given}"
+    );
+    let wrong = run(&["--should", "Write a poem", "-y"]);
+    assert_eq!(wrong.code, 1);
+    assert!(wrong.out.contains("\"others\":[\"b\"]"), "{}", wrong.out);
+    assert_eq!(run(&["-y"]).code, 1, "nothing to try");
+}
+
+#[test]
 fn what_is_installed_is_searched_inside_and_labelled() {
     let world = World::new();
     world.skill(

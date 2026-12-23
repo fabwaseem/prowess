@@ -359,13 +359,7 @@ fn describe(files: &FileSet, findings: Vec<FindingView>) -> Details {
             })
             .collect(),
         findings,
-        quality: quality(files, None)
-            .into_iter()
-            .map(|one| Trait {
-                good: one.good,
-                text: one.text.into(),
-            })
-            .collect(),
+        quality: quality(files, None).into_iter().map(Trait::from).collect(),
     }
 }
 

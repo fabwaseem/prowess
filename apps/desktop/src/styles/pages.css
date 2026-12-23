@@ -575,3 +575,18 @@ div.nothing { display: grid; justify-items: center; gap: 12px; }
 .recommended h3 { margin: 14px 0 6px; font-size: 13.5px; }
 .recommended h3 span { font-weight: 400; }
 .recommended .wanted small { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.editor { display: flex; flex-direction: column; height: min(66vh, 640px); overflow: hidden; }
+.editor .tabs { flex: none; }
+.editor-parts { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 236px; gap: 20px; min-height: 0; }
+.editor-parts > * { min-height: 0; overflow: auto; }
+.editor-parts textarea.mono { display: block; width: 100%; height: 100%; padding: 12px 14px; font-size: 12.5px; line-height: 1.6; resize: none; }
+.editor-parts aside { font-size: 12.5px; }
+.editor-parts aside ul.plain { margin: 12px 0 0; }
+.editor-parts aside details { margin-top: 12px; }
+footer .path { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.skill-test { display: grid; gap: 12px; justify-items: start; padding: 0 2px 2px; }
+.skill-test label { display: grid; gap: 5px; width: 100%; font-weight: 600; }
+.skill-test textarea { width: 100%; font-weight: 400; }
+.skill-test .hint { margin: 0; }
+.skill-test .hint button { display: block; margin-top: 10px; }
+.skill-test .quality { margin: 4px 0 0; }

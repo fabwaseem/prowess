@@ -21,9 +21,11 @@ mod path;
 mod plugins;
 mod policy;
 mod project;
+mod publish;
 mod servers;
 mod sets;
 mod setup;
+mod skill_test;
 mod sources;
 mod start;
 mod suggestions;
@@ -64,6 +66,8 @@ pub fn run(command: Command, ui: &Ui) -> Result<Outcome, Failure> {
         Command::Set { command, global } => app.sets(command, global),
         Command::Hooks { scope } => app.hooks(scope.global),
         Command::Memories { global } => app.memories(global),
+        Command::Test(args) => app.test_skill(&args),
+        Command::Publish(args) => app.publish(&args),
         Command::Opinion(args) => app.opinion(&args),
         Command::Traces { names } => app.traces(&names),
         Command::WithKeys {

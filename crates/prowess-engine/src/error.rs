@@ -181,6 +181,12 @@ pub enum EngineError {
     KeyGone(String),
     #[error("no opinion: {0}")]
     Opinion(String),
+    #[error("cannot be published: {0}")]
+    Publish(String),
+    #[error("the skill cannot be tested: {0}")]
+    SkillTest(String),
+    #[error("{0} comes from {1}; the next update would undo what you write")]
+    NotYours(String, String),
     #[error("there is no `prowess` command that an agent could start")]
     NoStarter,
     #[error("`{0}` is not installed")]
@@ -270,6 +276,9 @@ impl EngineError {
             Self::FileBusy(_) => "busy",
             Self::Safe(_) | Self::KeyGone(_) => "safe",
             Self::Opinion(_) => "opinion",
+            Self::Publish(_) => "publish",
+            Self::SkillTest(_) => "skill-test",
+            Self::NotYours(..) => "not-yours",
             Self::NoStarter | Self::NoProgram(_) => "no-program",
             Self::RollbackFailed(..) => "rollback-failed",
             #[cfg(test)]

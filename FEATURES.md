@@ -45,6 +45,9 @@
 - [x] Hooks outside of plugins: shown and checked, with the scripts they start. Written after the documentation of 15 agents, and not tried with each of them
 - [x] Take over `apm.yml` and `skills-lock.json`. Tried with an `apm.yml` for real packages
 - [x] Recommendations for a project across skills, servers and plugins
+- [x] Write a skill in the app, with a check while typing
+- [x] Test whether a skill starts when it should. Tried with Claude Code
+- [x] Publish a new version: check, notes and tag in one command
 - [x] Share a set with somebody who has other agents
 - [x] How a skill is made, skills that compete, and what is new in an update
 - [x] Make a plugin from skills and servers. Tried: Claude Code installs it, and it fits the published schemas of Agent Plugins 1.1

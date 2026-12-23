@@ -5,6 +5,7 @@ import {
   Cancel01Icon,
   Delete02Icon,
   Add01Icon,
+  PencilEdit02Icon,
   MoreHorizontalIcon,
   PauseIcon,
   PlayIcon,
@@ -19,6 +20,7 @@ import { Glyph } from "./Glyph";
 import { AgentIcon, Icon } from "./Icon";
 import { OwnWords, StarButton } from "./Labels";
 import { SkillBody } from "./SkillBody";
+import { SkillEditor } from "./SkillEditor";
 import { WorksWith } from "./WorksWith";
 
 interface Props {
@@ -36,14 +38,18 @@ interface Props {
   showServer: (name: string) => void;
   findServer: (name: string) => void;
   mark: Mark;
+  /** Its instructions were changed here. */
+  written: (name: string, copied: boolean) => void;
   close: () => void;
 }
 
-export function SkillPanel({ skill, agents, update, busy, ask, menu, relations, why, looking, showServer, findServer, mark, close }: Props) {
+export function SkillPanel({ skill, agents, update, busy, ask, menu, relations, why, looking, showServer, findServer, mark, written, close }: Props) {
   const { name, condition } = skill;
   const [details, setDetails] = useState<Details>();
   const [problem, setProblem] = useState<string>();
   const [whole, setWhole] = useState(false);
+  const [writing, setWriting] = useState(false);
+  const isOwn = condition !== "disabled" && (!skill.source || skill.source.startsWith("path:"));
 
   // `skill` is a new object after every change, so this follows along.
   useEffect(() => {
@@ -118,6 +124,12 @@ export function SkillPanel({ skill, agents, update, busy, ask, menu, relations, 
             </button>
           </>
         )}
+        {isOwn && (
+          <button disabled={busy} onClick={() => setWriting(true)}>
+            <Icon of={PencilEdit02Icon} size={16} />
+            Edit
+          </button>
+        )}
         <button className="danger" disabled={busy} onClick={() => ask({ kind: "remove", names })}>
           <Icon of={Delete02Icon} size={16} />
           Remove
@@ -155,6 +167,7 @@ export function SkillPanel({ skill, agents, update, busy, ask, menu, relations, 
       <WorksWith relations={relations} what="server" show={showServer} find={findServer} />
       {details && <SkillBody key={details.files.length > 0 ? "files" : "none"} details={details} read={read} mark={mark} />}
       <Opinion kind="skill" name={name} />
+      {writing && <SkillEditor name={name} saved={(copied) => written(name, copied)} close={() => setWriting(false)} />}
     </aside>
   );
 }

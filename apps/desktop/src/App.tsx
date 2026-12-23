@@ -489,6 +489,9 @@ export function App({ start = "Home" }: { start?: Page }) {
               showServer={showServer}
               findServer={findServer}
               mark={mark}
+              written={(name, copied) =>
+                copied ? ask({ kind: "update", names: [name] }) : void run("Reading it again", async () => (await reload(), "Saved. Agents read it when they start again."))
+              }
               close={() => setSelected(undefined)}
             />
           </>

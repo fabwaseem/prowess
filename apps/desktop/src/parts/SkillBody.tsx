@@ -95,7 +95,7 @@ export function SkillBody({ details, read, early, mark }: Props) {
 }
 
 /** Things that anyone can check in the files. */
-function Quality({ of }: { of: Trait[] }) {
+export function Quality({ of }: { of: Trait[] }) {
   if (of.length === 0) return null;
   return (
     <section className="quality">
