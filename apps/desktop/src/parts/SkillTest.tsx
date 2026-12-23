@@ -36,7 +36,10 @@ export function SkillTest({ name, text }: { name: string; text: string }) {
   };
   const look = () =>
     attempt(async () => {
-      const cases = [...lines(should).map((request) => ({ request, should: true })), ...lines(not).map((request) => ({ request, should: false }))];
+      const cases = [
+        ...lines(should).map((request) => ({ request, should: true })),
+        ...lines(not).map((request) => ({ request, should: false })),
+      ];
       setPlan(await api.planSkillTest(name, text, cases));
     });
   const send = (id: number) =>
@@ -59,8 +62,8 @@ export function SkillTest({ name, text }: { name: string; text: string }) {
       {problem && <p className="hint bad">{problem}</p>}
       {plan ? (
         <div className="hint" role="group" aria-label="What is asked">
-          Claude Code is asked {count(plan.questions, "question")}, with {count(plan.choice, "skill")} to choose from. It gets their names and descriptions, and no
-          skill is run. This goes online and counts towards your use.
+          Claude Code is asked {count(plan.questions, "question")}, with {count(plan.choice, "skill")} to choose from. It gets their names
+          and descriptions, and no skill is run. This goes online and counts towards your use.
           <button className="primary" onClick={() => send(plan.id)}>
             Ask
           </button>

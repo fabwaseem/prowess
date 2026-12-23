@@ -88,7 +88,13 @@ export function SkillEditor({ name, saved, close }: Props) {
               <div className="editor-parts">
                 <div role="tabpanel" aria-label={tab}>
                   {tab === "Write" && (
-                    <textarea className="mono" aria-label={`Text of ${name}`} spellCheck={false} value={text} onChange={(event) => type(event.target.value)} />
+                    <textarea
+                      className="mono"
+                      aria-label={`Text of ${name}`}
+                      spellCheck={false}
+                      value={text}
+                      onChange={(event) => type(event.target.value)}
+                    />
                   )}
                   {tab === "Preview" && <Markdown text={text} />}
                   {tab === "Test" && <SkillTest name={name} text={text} />}
@@ -105,7 +111,10 @@ export function SkillEditor({ name, saved, close }: Props) {
               <button onClick={() => type(own.text)}>Discard</button>
             ) : (
               own?.earlier && (
-                <button title="Shows what it said before the last change. Nothing is written until you save." onClick={() => type(own.earlier!)}>
+                <button
+                  title="Shows what it said before the last change. Nothing is written until you save."
+                  onClick={() => type(own.earlier!)}
+                >
                   Earlier version
                 </button>
               )

@@ -24,7 +24,10 @@ export function Recommended({ run, busy, look }: Props) {
       <h2>What fits this project</h2>
       {!found ? (
         <>
-          <p className="soft">Looks at which packages the project uses, and for skills, servers and plugins with their names. Nothing about the project leaves this computer.</p>
+          <p className="soft">
+            Looks at which packages the project uses, and for skills, servers and plugins with their names. Nothing about the project leaves
+            this computer.
+          </p>
           <button disabled={busy} onClick={() => void run("Looking for what fits", async () => setFound(await api.recommend()))}>
             <Icon of={SparklesIcon} size={16} />
             Find something
