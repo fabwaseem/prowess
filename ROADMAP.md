@@ -16,7 +16,7 @@ Prowess is local-first and open source. It needs no account, no background servi
 | Danger signs before installing, and undo | No sets to switch between |
 | Which copy each agent really uses | No way to move to another computer |
 | Lockfile, policies and CI | Not signed, and in no package manager |
-| 30 agents | No users yet, so nothing here is confirmed by them |
+| 31 agents | No users yet, so nothing here is confirmed by them |
 
 ## The order
 
@@ -30,7 +30,8 @@ Each version has one subject and is useful alone. IDs point to the [list](docs/r
 - Built, not released: **Try a server:** does it start, what tools does it have, why does it fail (S2). S1 and S3 need this
 - Built, not released: **Context cost** for each skill, server and plugin, and what to turn off (S1)
 - Built, not released: **A first start** that shows what was found and what to do next (P4)
-- **Claude Desktop** (X1), and moving from Gemini CLI to Antigravity (M5)
+- Built, not released: **Claude Desktop** (X1)
+- Moving from Gemini CLI to Antigravity (M5)
 - Abandoned servers (T7), many at once (M8), trending (F2), `.zip` files (M10), stopping a download (P8), a report for bugs (P11)
 - Agents can suggest servers and plugins, with a skill that teaches them how (G1, G2)
 - Weekly checks with the real agents (X3)

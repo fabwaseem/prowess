@@ -4,6 +4,7 @@
 import amp from "@lobehub/icons-static-svg/icons/amp.svg?raw";
 import antigravity from "@lobehub/icons-static-svg/icons/antigravity.svg?raw";
 import claude from "@lobehub/icons-static-svg/icons/claude.svg?raw";
+import claudecode from "@lobehub/icons-static-svg/icons/claudecode.svg?raw";
 import cline from "@lobehub/icons-static-svg/icons/cline.svg?raw";
 import codex from "@lobehub/icons-static-svg/icons/codex.svg?raw";
 import cursor from "@lobehub/icons-static-svg/icons/cursor.svg?raw";
@@ -37,7 +38,8 @@ import zed from "./zed.svg?raw";
 export const LOGOS: Record<string, string> = {
   amp,
   antigravity,
-  "claude-code": claude,
+  "claude-code": claudecode,
+  "claude-desktop": claude,
   cline,
   codex,
   cursor,

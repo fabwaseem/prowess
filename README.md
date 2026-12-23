@@ -153,13 +153,13 @@ Add `--global` for all your projects. What you have already shows up by itself: 
 
 ## Supported agents
 
-30 agents, each with its skills, and all but Roo Code with their MCP servers. The app shows only those installed on your computer.
+31 agents. All but Claude Desktop have skills here, and all but Roo Code their MCP servers. The app shows only those installed on your computer.
 
 | | Agents |
 |---|---|
 | **Tested** | [Claude Code](https://code.claude.com/docs), [OpenAI Codex](https://github.com/openai/codex), [GitHub Copilot](https://github.com/features/copilot/cli), [Gemini CLI](https://github.com/google-gemini/gemini-cli), [OpenCode](https://opencode.ai), [Cline](https://cline.bot), Kilo Code, Goose, OpenClaw, Grok Build, Qoder |
 | **MCP servers tested, skills follow the documentation** | Factory Droid, Qwen Code, Pi, Augment |
-| **Follow the documentation** | Cursor, Windsurf, Antigravity, Kiro, Amp, JetBrains Junie, Hermes Agent, OpenHands, Kimi Code, Mistral Vibe, Crush, Zed, Warp, Trae, Roo Code |
+| **Follow the documentation** | Claude Desktop (MCP servers only), Cursor, Windsurf, Antigravity, Kiro, Amp, JetBrains Junie, Hermes Agent, OpenHands, Kimi Code, Mistral Vibe, Crush, Zed, Warp, Trae, Roo Code |
 | **Plugins too** | Claude Code, Codex, Copilot, Gemini CLI, Qwen Code, Qoder, Grok Build, Factory Droid; shown only for OpenCode |
 
 *Tested* means that the real program listed what Prowess had installed. Versions, folders, methods and gaps are in [COMPATIBILITY.md](COMPATIBILITY.md).
@@ -209,7 +209,7 @@ prowess server try notes                                      # does it work, an
 prowess server undo
 ```
 
-Prowess shows which files it will change, leaves everything else in them as it is, and warns about servers without a fixed version or with a key in plain text. `server try` starts a server only after your yes, uses none of its tools, and also checks the skills that it brings. All this works with 29 agents, among them Claude Code, Codex, GitHub Copilot, OpenCode, Cline and Cursor; [COMPATIBILITY.md](COMPATIBILITY.md#mcp-servers) says which of them were tested.
+Prowess shows which files it will change, leaves everything else in them as it is, and warns about servers without a fixed version or with a key in plain text. `server try` starts a server only after your yes, uses none of its tools, and also checks the skills that it brings. All this works with 30 agents, among them Claude Code, Codex, GitHub Copilot, OpenCode, Cline and Cursor; [COMPATIBILITY.md](COMPATIBILITY.md#mcp-servers) says which of them were tested.
 
 ### See what fills the context
 

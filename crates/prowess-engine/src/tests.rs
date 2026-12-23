@@ -789,3 +789,64 @@ fn a_server_is_counted_once_it_was_tested() {
     );
     assert_eq!(cost_of(&web(), "claude-code", "web").start, None);
 }
+
+#[test]
+fn claude_desktop_gets_programs_but_no_websites_and_no_skills() {
+    let world = World::new();
+    let folder = if cfg!(windows) {
+        "home/AppData/Roaming/Claude"
+    } else if cfg!(target_os = "macos") {
+        "home/Library/Application Support/Claude"
+    } else {
+        "home/.config/Claude"
+    };
+    let file = format!("{folder}/claude_desktop_config.json");
+    let before = "{\n  \"mcpServers\": {\n    \"old\": {\n      \"command\": \"old\"\n    }\n  },\n  \"preferences\": {\n    \"theme\": \"dark\"\n  }\n}\n";
+    world.write(&file, before);
+    let user = world.engine.user();
+    let agents = [find("claude-desktop").unwrap()];
+    let put = |link: prowess_servers::Link| {
+        let action = ServerAction::Put {
+            link,
+            replace: false,
+        };
+        world.engine.plan_server(&user, "new", action, &agents)
+    };
+    let program = |key: &str| prowess_servers::Link::Local {
+        command: "npx".into(),
+        args: vec!["-y".into(), "x@1.0.0".into()],
+        env: BTreeMap::from([("KEY".into(), prowess_servers::Value::new(key))]),
+        cwd: None,
+    };
+    let plan = put(program("plain")).unwrap();
+    assert!(
+        plan.notes
+            .iter()
+            .any(|note| note.contains("Quit it completely")),
+        "{:?}",
+        plan.notes
+    );
+    world.engine.apply_server(&user, &plan, false).unwrap();
+    let after: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(world.path(&file)).unwrap()).unwrap();
+    assert_eq!(after["preferences"]["theme"], "dark");
+    assert_eq!(after["mcpServers"]["old"]["command"], "old");
+    let new =
+        serde_json::json!({"command": "npx", "args": ["-y", "x@1.0.0"], "env": {"KEY": "plain"}});
+    assert_eq!(after["mcpServers"]["new"], new);
+
+    let refused = |plan: Result<ServerPlan, EngineError>| plan.unwrap_err().to_string();
+    assert!(refused(put(program("${KEY}"))).contains("does not read variables"));
+    let website = prowess_servers::Link::Http {
+        url: "https://x.example/mcp".into(),
+        headers: BTreeMap::new(),
+    };
+    assert!(refused(put(website)).contains("under Connectors"));
+
+    world.write("source/skills/a/SKILL.md", &format!("---\nname: a\n{BODY}"));
+    let error = world.plan(&user, &["claude-desktop"], false).unwrap_err();
+    assert!(
+        matches!(error, EngineError::NoSkillFolder("Claude Desktop")),
+        "{error}"
+    );
+}

@@ -54,7 +54,8 @@ pub struct Agent {
     pub aliases: &'static [&'static str],
     pub evidence: Evidence,
     pub reference: &'static str,
-    /// Every directory the agent reads, its native one first.
+    /// Every directory the agent reads, its native one first. Empty if it
+    /// reads skills from no folder at all.
     pub project_dirs: &'static [&'static str],
     pub user_dirs: &'static [&'static str],
     pub precedence: Precedence,
@@ -77,6 +78,11 @@ impl Agent {
             Scope::Project => self.project_dirs,
             Scope::User => self.user_dirs,
         }
+    }
+
+    /// Whether a skill on this computer can reach it.
+    pub fn takes_skills(&self) -> bool {
+        !self.user_dirs.is_empty()
     }
 }
 

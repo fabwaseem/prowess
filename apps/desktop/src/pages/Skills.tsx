@@ -13,7 +13,7 @@ import {
   Search01Icon,
 } from "@hugeicons/core-free-icons";
 import { type KeyboardEvent, type MouseEvent, useCallback, useRef, useState } from "react";
-import { type Ask, count } from "../api";
+import { type Ask, count, takesSkills } from "../api";
 import type { Condition, Overview, Scanned, SkillRow, Update } from "../bindings";
 import { Empty } from "../parts/Empty";
 import { Icon } from "../parts/Icon";
@@ -95,7 +95,7 @@ export function Skills({ overview, filter, setFilter, test, scan, updates, withS
     show(name);
   };
 
-  const found = overview.agents.filter((agent) => agent.found);
+  const found = overview.agents.filter((agent) => agent.found && takesSkills(agent));
   // A skill that has gone since it was ticked must not be acted on.
   const picked = skills.filter((skill) => chosen.has(skill.name));
   const named = (fits: (condition: Condition) => boolean) =>

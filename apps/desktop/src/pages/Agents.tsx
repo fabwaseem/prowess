@@ -3,10 +3,10 @@
 
 import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
 import { Fragment, useId, useState } from "react";
-import { count, type Run } from "../api";
+import { count, takesSkills, type Run } from "../api";
 import type { AgentRow, Overview, Plugins, Servers } from "../bindings";
 import { Connect } from "../parts/Connect";
-import { Unknown, pluginsOf } from "../parts/PluginCount";
+import { NO_SKILLS, Unknown, pluginsOf } from "../parts/PluginCount";
 import { AgentIcon, Icon } from "../parts/Icon";
 
 interface Props {
@@ -46,7 +46,7 @@ export function Agents({ overview, servers, plugins, busy, run, choose, showSkil
             key={agent.id}
             agent={agent}
             sizes={[
-              skills.filter((skill) => skill.visibleTo.includes(agent.id)).length,
+              takesSkills(agent) ? skills.filter((skill) => skill.visibleTo.includes(agent.id)).length : null,
               servers?.servers.filter((server) => server.copies.some((copy) => copy.agent === agent.id)).length,
               plugins && pluginsOf(plugins, agent.id),
             ]}
@@ -124,7 +124,7 @@ function Row({ agent, sizes, open, toggle, on, fixed, set, showSkills }: RowProp
         </th>
         {sizes.map((size, at) => (
           <td key={at} data-none={!size || undefined}>
-            {size === null ? <Unknown /> : size?.toLocaleString()}
+            {size === null ? <Unknown why={at === 0 ? NO_SKILLS : undefined} /> : size?.toLocaleString()}
           </td>
         ))}
         <td>
@@ -147,6 +147,7 @@ function Row({ agent, sizes, open, toggle, on, fixed, set, showSkills }: RowProp
             <dl>
               <dt>Skill folders</dt>
               <dd>
+                {folders.length === 0 && NO_SKILLS}
                 {folders.map((folder) => (
                   <code key={folder}>{folder}</code>
                 ))}

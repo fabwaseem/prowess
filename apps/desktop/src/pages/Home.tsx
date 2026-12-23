@@ -4,9 +4,9 @@
 import { Alert02Icon, BulbIcon, FileEditIcon, Refresh01Icon, ShieldCheckIcon } from "@hugeicons/core-free-icons";
 import type { IconSvgElement } from "@hugeicons/react";
 import type { ReactNode } from "react";
-import { type Ask, count, folderName, plainSource } from "../api";
+import { type Ask, count, folderName, plainSource, takesSkills } from "../api";
 import type { Overview, Plugins, Servers, Update } from "../bindings";
-import { Unknown, pluginsOf } from "../parts/PluginCount";
+import { NO_SKILLS, Unknown, pluginsOf } from "../parts/PluginCount";
 import { AgentIcon, Icon } from "../parts/Icon";
 import { PAGE_ICONS } from "../parts/Sidebar";
 import { MAC } from "../parts/TitleBar";
@@ -138,17 +138,20 @@ export function Home({ overview, servers, plugins, risky, test, updates, busy, a
                 </tr>
               </thead>
               <tbody>
-                {agents.map(({ id, name }) => (
+                {agents.map((agent) => {
+                  const { id, name } = agent;
+                  return (
                   <tr key={id}>
                     <th scope="row">
                       <AgentIcon id={id} size={18} />
                       {name}
                     </th>
-                    <td>{skills.filter((skill) => skill.visibleTo.includes(id)).length.toLocaleString()}</td>
+                    <td>{takesSkills(agent) ? skills.filter((skill) => skill.visibleTo.includes(id)).length.toLocaleString() : <Unknown why={NO_SKILLS} />}</td>
                     <td>{servers?.servers.filter((server) => server.copies.some((copy) => copy.agent === id)).length.toLocaleString()}</td>
                     <td>{plugins && (pluginsOf(plugins, id)?.toLocaleString() ?? <Unknown />)}</td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           )}

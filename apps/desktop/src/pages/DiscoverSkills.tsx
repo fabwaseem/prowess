@@ -8,7 +8,7 @@ import {
   GithubIcon,
 } from "@hugeicons/core-free-icons";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { api, type Ask, count, plainSource, type Run } from "../api";
+import { api, type Ask, count, plainSource, type Run, takesSkills } from "../api";
 import type { Offer, Order, Overview, Source } from "../bindings";
 import { CreateDialog } from "../parts/CreateDialog";
 import { DiscoverPage, Limits, SortBy } from "../parts/DiscoverPage";
@@ -59,7 +59,7 @@ export function DiscoverSkills({ overview, busy, run, ask, words, setWords }: Pr
   /** What one place has, while it is looked at. */
   const [place, setPlace] = useState<{ title: string; offers: Offer[] }>();
   const [creating, setCreating] = useState(false);
-  const [agents, setAgents] = useState<string[]>(overview.defaultAgents);
+  const [agents, setAgents] = useState<string[]>(() => overview.agents.filter((agent) => takesSkills(agent) && overview.defaultAgents.includes(agent.id)).map(({ id }) => id));
 
   const loadSources = useCallback(async () => setSources(await api.sources()), []);
   useEffect(() => {
@@ -108,7 +108,7 @@ export function DiscoverSkills({ overview, busy, run, ask, words, setWords }: Pr
   const install = (offer: Offer) =>
     ask({ kind: "install", source: offer.source, skills: [offer.path || offer.name], agents });
 
-  const choices = overview.agents.filter((agent) => agent.found || agents.includes(agent.id));
+  const choices = overview.agents.filter((agent) => takesSkills(agent) && (agent.found || agents.includes(agent.id)));
   const grid = { overview, busy, canInstall: agents.length > 0, install };
   const pickAgents = <InstallFor agents={choices} chosen={agents} choose={setAgents} />;
   if (place || listing) {

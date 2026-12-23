@@ -311,7 +311,8 @@ impl Engine {
     ) -> Result<Plan, EngineError> {
         let lock = context.lockfile()?;
         let drift = manifest.drift(&lock, context);
-        let agents = self.agents_for(context)?;
+        let mut agents = self.agents_for(context)?;
+        agents.retain(|agent| agent.takes_skills());
         if agents.is_empty() && !drift.changed.is_empty() {
             return Err(EngineError::NoAgents);
         }

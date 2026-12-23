@@ -331,6 +331,12 @@ impl Style {
     /// Whether the agent can start this one as it is meant.
     fn check(&self, link: &Link) -> Result<(), String> {
         let place = match link {
+            Link::Http { .. } | Link::Sse { .. } if !self.remote => {
+                return Err(
+                    "its file takes only programs. Add a website in its settings, under Connectors"
+                        .into(),
+                );
+            }
             Link::Local { cwd: Some(_), .. } if !self.cwd => {
                 return Err("it cannot start a server in a folder of its own".into());
             }
@@ -519,8 +525,12 @@ mod tests {
                 let entry = match store.words.write(&link) {
                     Ok(entry) => entry,
                     Err(why) => {
-                        // Only because of the variables.
                         let style = store.words.style();
+                        if !style.remote && !matches!(link, Link::Local { .. }) {
+                            assert!(why.contains("only programs"), "{}: {why}", store.agent);
+                            continue;
+                        }
+                        // Else only because of the variables.
                         assert_eq!(style.variables, Variables::Never, "{}: {why}", store.agent);
                         assert!(!link.variables().is_empty(), "{}: {why}", store.agent);
                         continue;

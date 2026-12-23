@@ -39,6 +39,10 @@ impl App<'_> {
         let mut names = args.skills;
         names.extend(spec.skill.clone());
         let agents = self.choose_agents(&args.agent, &context)?;
+        let named = agents.iter().filter(|_| !args.agent.is_empty());
+        if let Some(agent) = named.copied().find(|agent| !agent.takes_skills()) {
+            return Err(EngineError::NoSkillFolder(agent.name).into());
+        }
         self.ui.progress(format!("Fetching {}…", clean(source)));
         let fetched = self.engine.fetch(&spec, &self.cwd)?;
         let selection = match (args.all, names.is_empty()) {

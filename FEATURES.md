@@ -56,7 +56,7 @@
 
 ## MCP servers
 
-- [x] List, add, share, replace, remove, switch on and off, and undo, for 29 agents. Not every agent can switch a server off
+- [x] List, add, share, replace, remove, switch on and off, and undo, for 30 agents. Not every agent can switch a server off
 - [x] From the official registry, a command, an address, or pasted settings of any agent
 - [x] The registry as a list, by GitHub stars where the publisher owns the repository
 - [x] Keys as environment variables; warnings about open versions, shells, plain keys and unencrypted addresses
@@ -82,7 +82,7 @@
 
 ## Agents
 
-- [x] 30 agents in the table, detected by their program, app or extension
+- [x] 31 agents in the table, detected by their program, app or extension
 - [x] Skills checked against the real programs of eleven agents
 - [x] Default agents for the user or for a project: `agents --set-default`
 - [ ] The other agents checked the same way. Some need an account

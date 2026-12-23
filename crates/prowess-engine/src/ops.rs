@@ -240,9 +240,7 @@ impl Engine {
         agents: &[&'static Agent],
         force: bool,
     ) -> Result<Plan, EngineError> {
-        if agents.is_empty() {
-            return Err(EngineError::NoAgents);
-        }
+        let agents = with_folders(agents)?;
         let names: Vec<&str> = chosen.iter().filter_map(|c| c.name()).collect();
         let mut planner = Planner::new(context, format!("install {}", names.join(" ")), force)?;
         let paths = chosen.iter().map(|candidate| candidate.path.as_str());
@@ -773,6 +771,17 @@ fn failed(entry: &LockEntry, error: &str) -> EngineError {
         action: format!("get `{}` from {}", entry.name, entry.source),
         detail: error.into(),
     })
+}
+
+/// Those that skills on this computer can reach.
+fn with_folders(agents: &[&'static Agent]) -> Result<Vec<&'static Agent>, EngineError> {
+    let takers = agents.iter().copied().filter(|agent| agent.takes_skills());
+    let takers: Vec<_> = takers.collect();
+    match agents.first() {
+        None => Err(EngineError::NoAgents),
+        Some(agent) if takers.is_empty() => Err(EngineError::NoSkillFolder(agent.name)),
+        Some(_) => Ok(takers),
+    }
 }
 
 /// Runs `work` on every item with a fixed number of threads, keeping order.

@@ -84,7 +84,7 @@ An agent is offered if its program, its desktop app or its editor extension is o
 
 | Capability | Status |
 |---|---|
-| `SKILL.md` per the Agent Skills specification | Native in every supported agent |
+| `SKILL.md` per the Agent Skills specification | Native in every supported agent; Claude Desktop reads it only from your account |
 | Extra vendor frontmatter (`context`, `hooks`, `paths` …) | Preserved byte for byte, not interpreted |
 | `allowed-tools` | Preserved; experimental in the specification, enforcement varies |
 | Metadata conversion between agents | Not needed for the agents above; not implemented |
@@ -97,6 +97,7 @@ An agent is offered if its program, its desktop app or its editor extension is o
 | Agent | Account | Project | Off without removing | Checked |
 |---|---|---|---|---|
 | Claude Code | `~/.claude.json` | `.mcp.json`, and its own entry for the project | No | 2.1.337, Windows |
+| Claude Desktop | its own `claude_desktop_config.json` | — | No | By [documentation](https://modelcontextprotocol.io/docs/develop/connect-local-servers) only; on Windows with a copy of a real file |
 | OpenCode | `~/.config/opencode/opencode.json` | `opencode.json` | Yes | 2.3.2, Windows |
 | OpenAI Codex | `~/.codex/config.toml` | `.codex/config.toml` | Yes | 0.179.0, Debian |
 | GitHub Copilot | `~/.copilot/mcp-config.json` | `.github/mcp.json`, `.mcp.json` | No | 1.0.129, Debian |
@@ -128,6 +129,7 @@ An agent is offered if its program, its desktop app or its editor extension is o
 
 *Checked* on 2026-12-23 means that the real program listed or connected to a server that Prowess had added, with its variables. `scripts/verify-servers.sh` repeats this in a container for Codex, Copilot, Gemini and Cline. `scripts/verify-more-agents.sh` does the same for Droid, Qwen Code, Kilo Code, OpenClaw, Pi, Qoder, Augment and Grok. Roo Code is archived, so servers are not offered for it.
 
+- **Claude Desktop:** the file takes only programs, and the app reads it only when it starts. Websites are added in its settings, under Connectors. It keeps skills in your account, and extensions (`.mcpb`) in a place of its own; Prowess manages neither. Variables are not replaced as far as its documentation says, so a server that needs one is refused. The Code tab of the app also loads these servers, but the `claude` command does not. For the Windows package, a copy that Windows keeps for it alone counts first, if there is one. That comes from reports of users, not from the documentation.
 - **Qwen Code:** its documentation says that `disabled` turns a server off. The program starts it anyway, so Prowess offers no switch.
 - **Kilo Code:** replaces variables only in your own settings, not in those of a project. Prowess says so when it matters.
 - **OpenClaw:** replaces only variables with a name in large letters.

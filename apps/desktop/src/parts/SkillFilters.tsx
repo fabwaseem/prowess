@@ -3,6 +3,7 @@
 
 import { Alert02Icon, FileEditIcon, LibraryIcon, PackageReceiveIcon, PauseIcon, Refresh01Icon } from "@hugeicons/core-free-icons";
 import type { IconSvgElement } from "@hugeicons/react";
+import { takesSkills } from "../api";
 import type { ReactNode } from "react";
 import type { Overview } from "../bindings";
 import { type Filter, FILTERS, type Test } from "../place";
@@ -27,7 +28,7 @@ interface Props {
 
 /** Which of the skills are listed: by their state, or by who can use them. */
 export function SkillFilters({ overview, filter, test, choose }: Props) {
-  const agents = overview.agents.filter((agent) => agent.found);
+  const agents = overview.agents.filter((agent) => agent.found && takesSkills(agent));
   const having = (id: Filter) => overview.skills.filter((skill) => test(skill, id)).length;
   const button = (id: Filter, name: string, icon: ReactNode) => {
     const many = having(id);

@@ -56,6 +56,8 @@ pub enum EngineError {
     InvalidSkill { path: String, reason: String },
     #[error("no supported agent was found on this computer")]
     NoAgents,
+    #[error("{0} keeps its skills in your account, so none can be installed for it from here")]
+    NoSkillFolder(&'static str),
     #[error("`{0}` is not installed here")]
     NotInstalled(String),
     #[error("`{name}` is needed by {}", by.join(", "))]
@@ -193,7 +195,7 @@ impl EngineError {
             Self::ProjectIsHome | Self::EscapesProject(_) => "project",
             Self::NoSkills(_) | Self::NoSuchSkill { .. } | Self::NoSuchSource(_) => "not-found",
             Self::Ambiguous { .. } | Self::ChoiceNeeded { .. } => "choice-needed",
-            Self::NoAgents => "no-agents",
+            Self::NoAgents | Self::NoSkillFolder(_) => "no-agents",
             Self::NotInstalled(_) => "not-installed",
             Self::Disabled(_) => "disabled",
             Self::Needed { .. } => "needed",
@@ -264,6 +266,9 @@ impl EngineError {
             Self::OutOfDate(_) => "run `prowess install` and commit prowess.lock".into(),
             Self::Disabled(name) => format!("`prowess enable {name}` puts it back"),
             Self::Settings { .. } => "correct the file or delete it".into(),
+            Self::NoSkillFolder(_) => {
+                "add it in the settings of that app, or name another agent".into()
+            }
             Self::NoAgents => "name one with --agent; `prowess agents` lists them".into(),
             Self::Problems(problems) if problems.iter().all(|p| p.kind.can_force()) => {
                 "use --force to replace; a backup is kept for `prowess rollback`".into()

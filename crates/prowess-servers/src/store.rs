@@ -50,6 +50,28 @@ pub static STORES: &[Store] = &[
         switch: Switch::None,
     },
     Store {
+        agent: "claude-desktop",
+        user: UserFile {
+            moved_by: if cfg!(windows) {
+                &[("APPDATA", "Claude/claude_desktop_config.json")]
+            } else if cfg!(target_os = "macos") {
+                &[]
+            } else {
+                &[("XDG_CONFIG_HOME", "Claude/claude_desktop_config.json")]
+            },
+            usual: if cfg!(windows) {
+                &["AppData/Roaming/Claude/claude_desktop_config.json"]
+            } else if cfg!(target_os = "macos") {
+                &["Library/Application Support/Claude/claude_desktop_config.json"]
+            } else {
+                &[".config/Claude/claude_desktop_config.json"]
+            },
+        },
+        project: &[],
+        words: Words::ClaudeDesktop,
+        switch: Switch::None,
+    },
+    Store {
         agent: "codex",
         user: UserFile {
             moved_by: &[("CODEX_HOME", "config.toml")],
@@ -398,6 +420,8 @@ pub static STORES: &[Store] = &[
     },
 ];
 
+const CLAUDE_PACKAGE: &str = "AppData/Local/Packages/Claude_pzs8sxrjxfjjc/LocalCache/Roaming/Claude/claude_desktop_config.json";
+
 /// Every variable that an [`Environment`] has to know about.
 pub fn variables() -> impl Iterator<Item = &'static str> {
     let of = |store: &'static Store| store.user.moved_by.iter().map(|(name, _)| *name);
@@ -410,6 +434,12 @@ pub fn store(agent: &str) -> Option<&'static Store> {
 
 impl Store {
     pub fn user_file(&self, env: &Environment) -> PathBuf {
+        // Windows can keep a copy for the package alone, and shows it only
+        // that one. Whoever edits the usual file then changes nothing.
+        let own = env.home.join(CLAUDE_PACKAGE);
+        if self.agent == "claude-desktop" && own.exists() {
+            return own;
+        }
         for (variable, file) in self.user.moved_by {
             let known = if *variable == "CLAUDE_CONFIG_DIR" {
                 env.claude_config_dir.as_ref()
@@ -451,6 +481,14 @@ impl Store {
         }
     }
 
+    /// What the user has to do before the agent notices a change, if that is
+    /// more than to start a new conversation.
+    pub fn afterwards(&self) -> Option<&'static str> {
+        (self.agent == "claude-desktop").then_some(
+            "Claude Desktop reads its servers only when it starts. Quit it completely, not only its window, and open it again",
+        )
+    }
+
     /// Other programs change this file at any time and agree on a lock beside
     /// it.
     pub fn has_lock(&self) -> bool {
@@ -490,5 +528,23 @@ mod tests {
             .insert("CLINE_MCP_SETTINGS_PATH", "/a/b.json".into());
         let cline = store("cline").expect("known");
         assert_eq!(cline.user_file(&env), Path::new("/a/b.json"));
+    }
+
+    #[test]
+    fn the_copy_of_the_windows_package_counts_if_there_is_one() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let mut env = Environment {
+            home: dir.path().into(),
+            ..Environment::default()
+        };
+        let claude = store("claude-desktop").expect("known");
+        let usual = claude.user_file(&env);
+        assert!(usual.ends_with("Claude/claude_desktop_config.json"));
+        let own = env.home.join(CLAUDE_PACKAGE);
+        assert_ne!(usual, own);
+        std::fs::create_dir_all(own.parent().expect("a parent")).expect("a folder");
+        std::fs::write(&own, "{}").expect("written");
+        env.moved.insert("APPDATA", dir.path().join("else"));
+        assert_eq!(claude.user_file(&env), own);
     }
 }

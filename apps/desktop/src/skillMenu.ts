@@ -12,14 +12,14 @@ import {
   PlayIcon,
   Refresh01Icon,
 } from "@hugeicons/core-free-icons";
-import { api, type Ask, type Run } from "./api";
+import { api, type Ask, type Run, takesSkills } from "./api";
 import type { AgentRow, SkillRow } from "./bindings";
 import type { MenuItem } from "./parts/Menu";
 
 /** Agents on this computer that could be given a skill but do not see it. */
 export const couldUse = (skill: SkillRow, agents: AgentRow[]) =>
   skill.source && skill.condition !== "disabled" && skill.condition !== "unmanaged" && skill.neededBy.length === 0
-    ? agents.filter((agent) => agent.found && !skill.visibleTo.includes(agent.id))
+    ? agents.filter((agent) => agent.found && takesSkills(agent) && !skill.visibleTo.includes(agent.id))
     : [];
 
 interface Hands {

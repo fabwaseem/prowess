@@ -383,7 +383,7 @@ fn look_up_commands() {
             .as_array()
             .unwrap()
             .len(),
-        30
+        31
     );
     assert_eq!(world.run(&["doctor"]).code, 0);
     assert_eq!(world.run(&["validate", ".claude/skills/a"]).code, 0);

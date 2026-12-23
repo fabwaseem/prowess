@@ -8,6 +8,8 @@
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Words {
     Claude,
+    /// Only programs. Websites are connectors of the account.
+    ClaudeDesktop,
     Copilot,
     Gemini,
     /// Variables have keys of their own.
@@ -89,6 +91,8 @@ pub(crate) struct Style {
     pub old_by_default: bool,
     pub variables: Variables,
     pub sign: Sign,
+    /// Its file can name websites, not only programs.
+    pub remote: bool,
     /// It can start a program in a folder of its own.
     pub cwd: bool,
     /// The name is repeated inside the entry.
@@ -113,6 +117,7 @@ const COMMON: Style = Style {
     old_by_default: false,
     variables: Variables::Everywhere,
     sign: Sign::Braces,
+    remote: true,
     cwd: true,
     named: false,
     own: &[],
@@ -136,6 +141,12 @@ static CLAUDE: Style = Style {
     local: kind("type", "stdio"),
     cwd: false,
     ..TYPED
+};
+static CLAUDE_DESKTOP: Style = Style {
+    variables: Variables::Never,
+    remote: false,
+    cwd: false,
+    ..COMMON
 };
 static COPILOT: Style = Style {
     local: kind("type", "stdio"),
@@ -292,6 +303,7 @@ impl Words {
     pub fn style(self) -> &'static Style {
         match self {
             Self::Claude => &CLAUDE,
+            Self::ClaudeDesktop => &CLAUDE_DESKTOP,
             Self::Copilot => &COPILOT,
             Self::Gemini => &GEMINI,
             Self::Codex => &CODEX,

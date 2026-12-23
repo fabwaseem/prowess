@@ -445,6 +445,11 @@ impl Engine {
             plan.unset = unset.map(String::from).collect();
             plan.link = Some(link.clone());
         }
+        for step in &plan.steps {
+            let stores = step.agents.iter().filter_map(|agent| store(agent));
+            let notes = stores.filter_map(Store::afterwards).map(String::from);
+            plan.notes.extend(notes);
+        }
         if plan.steps.is_empty() && !plan.skipped.is_empty() {
             let reason = |skipped: Skipped| format!("{}: {}", skipped.agent, skipped.reason);
             let reasons = plan.skipped.into_iter().map(reason);

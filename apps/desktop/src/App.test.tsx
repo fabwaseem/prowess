@@ -107,6 +107,25 @@ test("shows which agent can see a skill", async () => {
   expect(within(mine).queryByRole("button", { name: /^Give/ })).toBeNull();
 });
 
+test("an app without a folder for skills is not offered any, but has servers", async () => {
+  const user = userEvent.setup();
+  const desk = { ...agent("claude-desktop", "Claude Desktop", true), folders: [] };
+  answers.overview = { ...overview, agents: [...overview.agents, desk], defaultAgents: ["claude-code", "claude-desktop"] };
+  answers.servers = { ...servers, agents: [...servers.agents, { id: "claude-desktop", canDisable: false }] };
+  render(<App start="Skills" />);
+  expect(await screen.findByLabelText("Give pdf to Codex")).toBeTruthy();
+  expect(screen.queryByText("Claude Desktop")).toBeNull();
+  expect(screen.queryByLabelText("Give pdf to Claude Desktop")).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Discover skills" }));
+  expect(await screen.findByRole("heading", { level: 1 })).toBeTruthy();
+  expect(screen.queryByText("Claude Desktop")).toBeNull();
+  await user.click(screen.getByRole("button", { name: /^MCP servers/ }));
+  expect(await screen.findByLabelText("Give tracker to Claude Desktop")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Agents" }));
+  const row = screen.getByRole("button", { name: "Claude Desktop" }).closest("tr")!;
+  expect(within(row).getAllByRole("img", { name: "not managed" }).length).toBeGreaterThan(0);
+});
+
 test("changes nothing until the plan is confirmed", async () => {
   const user = userEvent.setup();
   render(<App start="Skills" />);

@@ -11,13 +11,20 @@ const SHARED: &str = ".agents/skills";
 /// Ties go to the set that shows the skill to agents the fewest extra times,
 /// then to the one using the shared `.agents/skills`, then to native
 /// directories, then alphabetically, so the answer never changes between runs.
+///
+/// Agents that read no directory are left out.
 pub fn place(agents: &[&Agent], scope: Scope, existing: &[String]) -> Vec<String> {
+    let agents: Vec<&Agent> = agents
+        .iter()
+        .copied()
+        .filter(|a| a.takes_skills())
+        .collect();
     let covered =
         |agent: &Agent, dirs: &[&str]| agent.dirs(scope).iter().any(|dir| dirs.contains(dir));
     let mut kept: Vec<&str> = existing.iter().map(String::as_str).collect();
     // Who reads only one directory needs it, whatever the others get. That
     // leaves few to choose for, also with every agent there is.
-    for agent in agents {
+    for agent in &agents {
         if let [only] = agent.dirs(scope)
             && !kept.contains(only)
         {
@@ -144,7 +151,7 @@ mod tests {
         let all: Vec<_> = AGENTS.iter().collect();
         for scope in [Scope::Project, Scope::User] {
             let dirs = place(&all, scope, &[]);
-            for agent in &all {
+            for agent in all.iter().filter(|agent| agent.takes_skills()) {
                 assert!(
                     agent
                         .dirs(scope)

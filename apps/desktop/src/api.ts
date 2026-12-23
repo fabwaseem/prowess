@@ -3,6 +3,7 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import type {
+  AgentRow,
   CostView,
   Adopted,
   AppInfo,
@@ -138,5 +139,8 @@ export const isSerious = (finding: FindingView) =>
   !finding.accepted && (finding.severity === "critical" || finding.severity === "high");
 
 export type Mark = (ids: string[], safe: boolean) => void;
+
+/** Some keep their skills in the account, where Prowess cannot put any. */
+export const takesSkills = (agent: AgentRow) => agent.folders.length > 0;
 
 export const folderName = (path: string) => path.split(/[\\/]/).filter(Boolean).pop() ?? path;

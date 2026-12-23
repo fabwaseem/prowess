@@ -17,6 +17,21 @@ const HERMES_SKILLS: &str = if cfg!(windows) {
     ".hermes/skills"
 };
 
+/// The installer of its own, the package of Windows, and the Mac app. Windows
+/// makes the second folder with the package and deletes it with it.
+const CLAUDE_APPS: &[&str] = &[
+    "AnthropicClaude",
+    "Microsoft/WindowsApps/Claude_pzs8sxrjxfjjc",
+    "Claude.app",
+];
+const CLAUDE_SETTINGS: &str = if cfg!(windows) {
+    "AppData/Roaming/Claude"
+} else if cfg!(target_os = "macos") {
+    "Library/Application Support/Claude"
+} else {
+    ".config/Claude"
+};
+
 pub static AGENTS: &[Agent] = &[
     Agent {
         id: "claude-code",
@@ -29,8 +44,27 @@ pub static AGENTS: &[Agent] = &[
         precedence: Precedence::UserWins,
         executables: &["claude"],
         config_dirs: &[".claude"],
-        apps: &["AnthropicClaude", "Claude.app"],
+        apps: CLAUDE_APPS,
         extensions: &["anthropic.claude-code"],
+    },
+    // Its skills are in the user's account, so there is no folder for them.
+    Agent {
+        id: "claude-desktop",
+        name: "Claude Desktop",
+        aliases: &[],
+        evidence: Evidence::Documented,
+        reference: "https://modelcontextprotocol.io/docs/develop/connect-local-servers",
+        project_dirs: &[],
+        user_dirs: &[],
+        precedence: Precedence::Unknown,
+        executables: if cfg!(target_os = "linux") {
+            &["claude-desktop"]
+        } else {
+            &[]
+        },
+        config_dirs: &[CLAUDE_SETTINGS],
+        apps: CLAUDE_APPS,
+        extensions: &[],
     },
     Agent {
         id: "codex",
@@ -533,7 +567,7 @@ mod tests {
             }
             assert!(agent.reference.starts_with("https://"), "{}", agent.id);
             for scope in [Scope::Project, Scope::User] {
-                assert!(!agent.dirs(scope).is_empty());
+                assert_eq!(!agent.dirs(scope).is_empty(), agent.takes_skills());
                 for dir in agent.dirs(scope) {
                     assert!(dir.ends_with("/skills") && !dir.starts_with('/'));
                     assert!(!dir.contains(".."));
@@ -541,5 +575,8 @@ mod tests {
             }
         }
         assert_eq!(find("claude").map(|agent| agent.id), Some("claude-code"));
+        let without = AGENTS.iter().filter(|agent| !agent.takes_skills());
+        let without: Vec<_> = without.map(|agent| agent.id).collect();
+        assert_eq!(without, ["claude-desktop"]);
     }
 }
