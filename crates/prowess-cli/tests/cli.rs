@@ -1609,6 +1609,106 @@ fn plugins_are_listed_and_switched() {
     assert!(plugins.all(|plugin| plugin["enabled"] == false));
 }
 
+#[test]
+fn a_set_is_turned_on_and_off_as_one() {
+    let world = World::new();
+    let state = || {
+        let servers =
+            world.json(&["server", "list", "-g"], 0)["scopes"][0]["list"]["servers"].clone();
+        let server = servers.as_array().unwrap().iter();
+        let on = |name: &str| {
+            let mut fitting = server.clone().filter(|one| one["name"] == name);
+            fitting.next().unwrap()["enabled"].as_bool().unwrap()
+        };
+        let skill = |name: &str| world.path(&format!("home/.agents/skills/{name}")).exists();
+        [skill("a"), skill("b"), on("notes"), on("tracker")]
+    };
+    let install = [
+        "install",
+        &world.url(),
+        "--all",
+        "-g",
+        "-a",
+        "codex",
+        "--yes",
+    ];
+    let run = world.run(&install);
+    assert_eq!(run.code, 0, "{}", run.err);
+    for name in ["notes", "tracker"] {
+        let add = [
+            "server", "add", name, "-g", "-a", "codex", "--yes", "--", "npx", "-y", "x@1.0.0",
+        ];
+        assert_eq!(world.run(&add).code, 0);
+    }
+    assert_eq!(world.run(&["set", "create", "none", "-g"]).code, 2);
+    let unknown = ["set", "create", "x", "-g", "--skills", "nope"];
+    assert_eq!(world.json(&unknown, 1)["code"], "not-installed");
+    let make = |name: &str, skill: &str, server: &str| {
+        let args = [
+            "set",
+            "create",
+            name,
+            "-g",
+            "--skills",
+            skill,
+            "--servers",
+            server,
+        ];
+        assert_eq!(world.run(&args).code, 0);
+    };
+    make("Writing", "a", "notes");
+    make("Work", "b", "tracker");
+    assert_eq!(
+        world.json(&["set", "create", "work", "-g", "--skills", "a"], 1)["code"],
+        "exists"
+    );
+    // A project has its own.
+    assert_eq!(world.json(&["set"], 0)["sets"], serde_json::json!([]));
+
+    let only = ["set", "only", "writing", "-g"];
+    assert_eq!(world.run(&only).code, 3, "a person has to agree");
+    assert_eq!(state(), [true; 4]);
+    let dry = world.json(&[&only[..], &["--dry-run"]].concat(), 0);
+    assert_eq!(dry["changes"].as_array().unwrap().len(), 2, "{dry}");
+    assert_eq!(state(), [true; 4]);
+    assert_eq!(world.run(&[&only[..], &["--yes"]].concat()).code, 0);
+    assert_eq!(state(), [true, false, true, false]);
+    assert_eq!(world.run(&["set", "only", "work", "-g", "--yes"]).code, 0);
+    assert_eq!(state(), [false, true, false, true]);
+    let shown = world.run(&["set", "list", "-g"]).out;
+    assert!(
+        shown.contains("Work on") && shown.contains("Writing off"),
+        "{shown}"
+    );
+    assert_eq!(world.run(&["set", "on", "writing", "-g", "--yes"]).code, 0);
+    assert_eq!(state(), [true; 4]);
+
+    // What is gone is said, and the rest works.
+    assert_eq!(world.run(&["remove", "a", "-g", "--yes"]).code, 0);
+    let off = world.json(&["set", "off", "writing", "-g", "--yes"], 0);
+    assert!(
+        off["left"][0].as_str().unwrap().contains("not installed"),
+        "{off}"
+    );
+    assert_eq!(state(), [false, true, false, true]);
+    assert_eq!(
+        world
+            .run(&["set", "take", "writing", "-g", "--skills", "a"])
+            .code,
+        0
+    );
+    assert_eq!(world.run(&["set", "delete", "writing", "-g"]).code, 0);
+    assert_eq!(
+        world.json(&["set", "on", "writing", "-g"], 1)["code"],
+        "not-found"
+    );
+    assert_eq!(
+        state(),
+        [false, true, false, true],
+        "forgetting changes nothing"
+    );
+}
+
 /// Our own skill tells agents what to run, so every command in it has to exist.
 #[test]
 fn the_skill_for_agents_is_right() {

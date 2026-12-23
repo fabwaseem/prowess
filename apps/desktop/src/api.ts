@@ -40,6 +40,10 @@ import type {
   Shelf,
   Source,
   Update,
+  MemberView,
+  SetPlanView,
+  SetSwitch,
+  Sets,
 } from "./bindings";
 
 export const api = {
@@ -82,6 +86,12 @@ export const api = {
   sources: () => invoke<Source[]>("sources"),
   lookAt: (source: string) => invoke<Offer[]>("look_at", { source }),
   /** Nothing if the user chose no folder. */
+  sets: () => invoke<Sets>("sets"),
+  /** `before` is the name of the one to change. */
+  saveSet: (before: string | null, name: string, members: MemberView[]) => invoke<void>("save_set", { before, name, members }),
+  deleteSet: (name: string) => invoke<void>("delete_set", { name }),
+  planSet: (name: string, how: SetSwitch) => invoke<SetPlanView>("plan_set", { name, switch: how }),
+  applySet: (id: number, allowCritical: boolean) => invoke<void>("apply_set", { id, allowCritical }),
   /** What helps to understand a bug, without anything private. */
   report: () => invoke<string>("report"),
   openBugForm: () => invoke<void>("open_bug_form"),

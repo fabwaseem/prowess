@@ -68,6 +68,21 @@ pub enum Command {
     Start,
     /// Show what helps to understand a bug, without names, folders or anything private
     Report,
+    /// Turn skills, MCP servers and plugins on and off together
+    ///
+    /// A set is a name for some of what you have. `only` turns one set on, and
+    /// off what just the other sets have. Whatever is in no set stays as it is.
+    #[command(after_help = "Examples:
+  prowess set create writing --skills docx,pdf --servers notion
+  prowess set create now --current
+  prowess set only writing --global")]
+    Set {
+        #[command(subcommand)]
+        command: Option<SetCommand>,
+        /// Use your user account instead of the current project
+        #[arg(short, long, global = true)]
+        global: bool,
+    },
     /// Start a prowess.toml with the skills and MCP servers that are installed here
     Init {
         /// The agents this project installs for
@@ -435,6 +450,64 @@ pub enum SourceCommand {
 }
 
 #[derive(Debug, Subcommand)]
+pub enum SetCommand {
+    /// List the sets, and what is on
+    List,
+    /// Make a set of things that are installed
+    Create {
+        name: String,
+        #[command(flatten)]
+        members: SetMembers,
+        /// Everything that is turned on now
+        #[arg(long)]
+        current: bool,
+    },
+    /// Put more into a set
+    Add {
+        name: String,
+        #[command(flatten)]
+        members: SetMembers,
+    },
+    /// Take something out of a set; it stays installed
+    Take {
+        name: String,
+        #[command(flatten)]
+        members: SetMembers,
+    },
+    /// Forget a set; what is in it stays as it is
+    Delete { name: String },
+    /// Turn on everything in a set
+    On {
+        name: String,
+        #[command(flatten)]
+        approval: ApprovalArgs,
+    },
+    /// Turn off everything in a set
+    Off {
+        name: String,
+        #[command(flatten)]
+        approval: ApprovalArgs,
+    },
+    /// Turn this set on, and off what only other sets have
+    Only {
+        name: String,
+        #[command(flatten)]
+        approval: ApprovalArgs,
+    },
+}
+
+#[derive(Debug, Args)]
+pub struct SetMembers {
+    #[arg(long, value_delimiter = ',')]
+    pub skills: Vec<String>,
+    #[arg(long, value_delimiter = ',')]
+    pub servers: Vec<String>,
+    /// As in `plugin list`, with or without the marketplace
+    #[arg(long, value_delimiter = ',')]
+    pub plugins: Vec<String>,
+}
+
+#[derive(Debug, Subcommand)]
 pub enum SuggestionCommand {
     /// Install what was suggested, after showing the plan
     Accept {
@@ -721,6 +794,7 @@ impl Command {
         match self {
             Self::Start => "start",
             Self::Report => "report",
+            Self::Set { .. } => "set",
             Self::Init { .. } => "init",
             Self::Tree { .. } => "tree",
             Self::Why { .. } => "why",

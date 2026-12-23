@@ -663,3 +663,49 @@ kind: string, reach: string, source: string | null, revision: string | null, par
  * What Prowess will run, in words.
  */
 commands: Array<string>, refused: Array<string>, critical: boolean, };
+
+export type MemberView = { 
+/**
+ * `skill`, `server` or `plugin`.
+ */
+kind: string, name: string, 
+/**
+ * For a plugin, whose it is.
+ */
+agent: string | null, 
+/**
+ * `null` if it is not installed here any more.
+ */
+on: boolean | null, };
+
+export type SetView = { name: string, 
+/**
+ * `null` if only a part is on, or nothing of it is installed.
+ */
+on: boolean | null, members: Array<MemberView>, };
+
+export type Sets = { sets: Array<SetView>, 
+/**
+ * What can be put into one.
+ */
+choices: Array<MemberView>, };
+
+export type SetSwitch = "on" | "off" | "only";
+
+export type SetPlanView = { id: number, name: string, 
+/**
+ * First what goes off, then what goes on.
+ */
+changes: Array<MemberView>, 
+/**
+ * What stays as it is although it should not, and why.
+ */
+left: Array<string>, 
+/**
+ * Skills with critical findings that would be turned on.
+ */
+critical: Array<string>, 
+/**
+ * Rules that forbid it.
+ */
+refused: Array<string>, };

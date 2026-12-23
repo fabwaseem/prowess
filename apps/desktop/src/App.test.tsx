@@ -394,6 +394,29 @@ test("a file with skills can be opened, and a long download stopped", async () =
   expect(await screen.findByText("Stopped. Nothing was changed.")).toBeTruthy();
 });
 
+test("a set is switched to only after what changes was shown", async () => {
+  const user = userEvent.setup();
+  const skill = { kind: "skill", name: "pdf", agent: null, on: true };
+  const plugin = { kind: "plugin", name: "kit@market", agent: "claude-code", on: false };
+  answers.sets = { sets: [{ name: "Writing", on: null, members: [skill, plugin, { ...skill, name: "old", on: null }] }], choices: [skill, plugin] };
+  answers.plan_set = { id: 9, name: "Writing", changes: [{ ...plugin, on: true }], left: ["old is not installed here"], critical: [], refused: [] };
+  render(<App start="Sets" />);
+  expect(await screen.findByText("Partly on")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Only Writing" }));
+  const dialog = await screen.findByRole("dialog");
+  expect(within(dialog).getByText("Turns on")).toBeTruthy();
+  expect(within(dialog).getByText("old is not installed here")).toBeTruthy();
+  expect(asked("apply_set").length).toBe(0);
+  await user.click(within(dialog).getByRole("button", { name: "Switch" }));
+  await vi.waitFor(() => expect(asked("apply_set")).toEqual([{ id: 9, allowCritical: false }]));
+
+  await user.click(await screen.findByRole("button", { name: "New set" }));
+  await user.type(screen.getByLabelText("Name"), "Work");
+  await user.click(screen.getByLabelText(/^kit/));
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  await vi.waitFor(() => expect(asked("save_set")).toEqual([{ before: null, name: "Work", members: [plugin] }]));
+});
+
 test("a report is shown before it is copied, and nothing is sent", async () => {
   const user = userEvent.setup();
   answers.report = "Prowess 0.1.0, desktop app";

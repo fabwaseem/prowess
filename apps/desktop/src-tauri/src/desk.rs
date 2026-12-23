@@ -16,7 +16,7 @@ use prowess_agents::{Agent, Evidence, detect, find};
 use prowess_core::FileSet;
 use prowess_engine::{
     Catalog, Copies, Engine, EngineError, Plan, PluginPlan, ScopeContext, Selection, ServerPlan,
-    TargetState, TrialPlan, WantedServers,
+    SetPlan, TargetState, TrialPlan, WantedServers,
 };
 use prowess_source::{Candidate, Origin, SourceSpec, Stop};
 use std::collections::{BTreeMap, BTreeSet};
@@ -54,6 +54,7 @@ pub(crate) struct State {
     /// The server of the MCP registry that was looked at last.
     pub offers: Vec<prowess_servers::Offer>,
     pub pending_plugins: Vec<(u32, PluginPlan, ScopeContext)>,
+    pub pending_set: Option<(u32, SetPlan, ScopeContext)>,
     /// Every plugin that can be installed, once somebody looked.
     pub plugin_shelves: Option<Arc<PluginShelves>>,
     /// The files of the skill that was looked at last.
@@ -125,6 +126,7 @@ impl Desk {
         state.pending_servers.clear();
         state.pending_trial = None;
         state.pending_plugins.clear();
+        state.pending_set = None;
         Ok(())
     }
 
@@ -401,6 +403,7 @@ impl Desk {
         state.pending = None;
         state.pending_servers.clear();
         state.pending_plugins.clear();
+        state.pending_set = None;
     }
 }
 

@@ -6,6 +6,7 @@ import {
   Clock04Icon,
   FileValidationIcon,
   Home01Icon,
+  Layers01Icon,
   LibraryIcon,
   Plug01Icon,
   Pulse01Icon,
@@ -27,6 +28,7 @@ export const PAGE_ICONS: Record<Page, IconSvgElement> = {
   "Discover skills": LibraryIcon,
   "Discover MCP servers": Plug01Icon,
   "Discover plugins": PuzzleIcon,
+  Sets: Layers01Icon,
   Agents: Robot01Icon,
   Project: FileValidationIcon,
   Context: ChartRingIcon,
@@ -46,7 +48,7 @@ const GROUPS: { heading?: string; pages: Partial<Record<Page, string>> }[] = [
   },
   {
     heading: "Manage",
-    pages: { Agents: "Agents", Project: "Project", Context: "Context", Safety: "Safety", Health: "Health", History: "History" },
+    pages: { Sets: "Sets", Agents: "Agents", Project: "Project", Context: "Context", Safety: "Safety", Health: "Health", History: "History" },
   },
 ];
 

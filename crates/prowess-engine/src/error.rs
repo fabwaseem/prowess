@@ -127,6 +127,12 @@ pub enum EngineError {
     NoSuchSuggestion(String),
     #[error("`{0}` is already installed from there")]
     AlreadyInstalled(String),
+    #[error("there is no set called `{0}` here")]
+    NoSuchSet(String),
+    #[error("there is already a set called `{0}` here")]
+    SetExists(String),
+    #[error("`{0}` is not a name for a set; use 1 to 40 characters")]
+    BadSetName(String),
     #[error(transparent)]
     Plugin(#[from] PluginError),
     #[error(transparent)]
@@ -211,11 +217,11 @@ impl EngineError {
             Self::Stale(_) => "stale",
             Self::NoHistory | Self::NoSuchChange(_) | Self::ChangedSince { .. } => "history",
             Self::Catalog { .. } | Self::CatalogTooNew(_) => "catalog",
-            Self::Exists(_) | Self::NotOurs(_) => "exists",
-            Self::BadName(_) => "usage",
+            Self::Exists(_) | Self::NotOurs(_) | Self::SetExists(_) => "exists",
+            Self::BadName(_) | Self::BadSetName(_) => "usage",
             Self::NotReady(_) => "invalid-skill",
             Self::TooManySuggestions(_) => "too-many",
-            Self::NoSuchSuggestion(_) => "not-found",
+            Self::NoSuchSuggestion(_) | Self::NoSuchSet(_) => "not-found",
             Self::AlreadyInstalled(_) => "installed",
             Self::Server(ServerError::NotFound(_)) | Self::NoSuchServer(_) => "not-found",
             Self::Server(ServerError::Missing(_) | ServerError::NotAChoice { .. })

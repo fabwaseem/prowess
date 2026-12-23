@@ -32,6 +32,7 @@ mod report;
 mod resolve;
 mod server_list;
 mod servers;
+mod sets;
 mod settings;
 mod stack;
 mod suggest;
@@ -66,6 +67,7 @@ pub use server_list::{ListedServer, ServerListing};
 pub use servers::{
     ServerAction, ServerCopy, ServerList, ServerPlan, ServerRecord, ServerStep, Skipped, StepKind,
 };
+pub use sets::{Member, MemberState, SetChange, SetPlan, SetState, Switched, ToolSet};
 pub use stack::{Technology, technologies};
 pub use suggest::{Suggestion, Wanted, WishKind};
 pub use transaction::{HistoryItem, HistoryRecord};

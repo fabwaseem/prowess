@@ -26,6 +26,7 @@ import { PluginsPage } from "./pages/Plugins";
 import { ProjectPage } from "./pages/Project";
 import { ServersPage } from "./pages/Servers";
 import { Safety } from "./pages/Safety";
+import { Sets } from "./pages/Sets";
 import { Settings } from "./pages/Settings";
 import { Skills } from "./pages/Skills";
 import { Welcome } from "./pages/Welcome";
@@ -441,6 +442,7 @@ export function App({ start = "Home" }: { start?: Page }) {
               ? <PluginsPage key={`${overview.project} ${startPlugin}`} overview={overview} found={plugins} allSigns={signs} busy={!!busy} run={run} mark={mark} start={startPlugin} discover={() => open("Discover plugins")} changed={installed.pluginsChanged} />
               : <p className="nothing">Reading the plugins of your agents…</p>
           )}
+          {overview && page === "Sets" && <Sets key={overview.project} overview={overview} reads={reads} busy={!!busy} run={run} changed={reload} />}
           {overview && page === "Agents" && <Agents overview={overview} servers={servers} plugins={plugins} busy={!!busy} run={run} ask={ask} choose={chooseAgents} showSkills={(id) => go({ page: "Skills", filter: `agent:${id}` })} />}
           {overview && page === "Context" && (
             <Context key={overview.project} overview={overview} reads={reads} show={visit} showServer={showServer} showPlugin={showPlugin} />

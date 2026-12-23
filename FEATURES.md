@@ -103,6 +103,7 @@ See [COMPATIBILITY.md](COMPATIBILITY.md).
 
 ## Later
 
+- [x] Sets: skills, MCP servers and plugins under one name, turned on and off together, for the account or a project
 - [~] Desktop application, with equal pages for skills, MCP servers and plugins: see, inspect, compare, find, install, update, share between agents, disable, remove and undo; taking over skills by itself; projects; suggestions from agents; own skills. Packages exist from 0.2.0 on; see [what is missing](docs/roadmap/phase-6.md) (Phase 6)
 - [x] MCP server with which an agent searches for skills, servers and plugins and suggests them, and a person decides. The connection was checked with Claude Code 2.1.337 (Phase 7)
 - [x] `create` a skill, and `pack` a folder of them for any website (Phase 5)

@@ -15,6 +15,7 @@ mod plugins;
 mod policy;
 mod project;
 mod servers;
+mod sets;
 mod sources;
 mod start;
 mod suggestions;
@@ -52,6 +53,7 @@ pub fn run(command: Command, ui: &Ui) -> Result<Outcome, Failure> {
     match command {
         Command::Start => app.first_look(),
         Command::Report => app.report(),
+        Command::Set { command, global } => app.sets(command, global),
         Command::Init { agent } => app.init(&agent),
         Command::Install(args) => app.install(args),
         Command::Adopt {

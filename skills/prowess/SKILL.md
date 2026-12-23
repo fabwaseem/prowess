@@ -35,6 +35,7 @@ Add `--json` to any of them to get an answer that is easy to read: `ok`, `data` 
 | Add an MCP server from the registry | `prowess server show <name>`, `prowess server add <name> --dry-run` |
 | Share or remove a server | `prowess server share <name> --agent <agents> --dry-run`, `prowess server remove <name> --dry-run` |
 | Install a plugin | `prowess plugin install <name> --agent <agent> --dry-run` |
+| Turn a set of things on, and the other sets off | `prowess set list`, `prowess set only <name> --dry-run` |
 | Check for danger signs | `prowess audit` |
 | Find what is broken | `prowess doctor` |
 | See what fills the context | `prowess context` |

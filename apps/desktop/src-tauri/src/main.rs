@@ -17,6 +17,7 @@ mod project;
 mod related;
 mod server_shelf;
 mod servers;
+mod sets;
 #[cfg(test)]
 mod tests;
 mod topics;
@@ -30,6 +31,7 @@ use plugins::{PluginPlanView, PluginQuery, PluginRequest, PluginShelf, PluginSig
 use prowess_engine::Engine;
 use server_shelf::{ServerQuery, ServerShelf};
 use servers::{ServerDraft, ServerOffer, ServerPlanView, ServerRequest, Servers, UpkeepView};
+use sets::{MemberView, SetPlanView, SetSwitch, Sets};
 use std::path::PathBuf;
 use tauri::path::BaseDirectory;
 use tauri::{AppHandle, Manager, State, Theme, WebviewWindow};
@@ -326,6 +328,36 @@ fn whole_server_list(desk: State<'_, Desk>) -> Answer<()> {
 }
 
 #[tauri::command(async)]
+fn sets(desk: State<'_, Desk>) -> Answer<Sets> {
+    desk.sets()
+}
+
+#[tauri::command(async)]
+fn save_set(
+    desk: State<'_, Desk>,
+    before: Option<String>,
+    name: String,
+    members: Vec<MemberView>,
+) -> Answer<()> {
+    desk.save_set(before.as_deref(), &name, members)
+}
+
+#[tauri::command(async)]
+fn delete_set(desk: State<'_, Desk>, name: String) -> Answer<()> {
+    desk.delete_set(&name)
+}
+
+#[tauri::command(async)]
+fn plan_set(desk: State<'_, Desk>, name: String, switch: SetSwitch) -> Answer<SetPlanView> {
+    desk.plan_set(&name, switch)
+}
+
+#[tauri::command(async)]
+fn apply_set(desk: State<'_, Desk>, id: u32, allow_critical: bool) -> Answer<()> {
+    desk.apply_set(id, allow_critical)
+}
+
+#[tauri::command(async)]
 fn report(app: AppHandle, desk: State<'_, Desk>) -> Answer<String> {
     desk.report(&app.package_info().version.to_string())
 }
@@ -491,6 +523,11 @@ fn main() {
             look_in_file,
             stop,
             report,
+            sets,
+            save_set,
+            delete_set,
+            plan_set,
+            apply_set,
             open_bug_form,
             create_skill,
             review,

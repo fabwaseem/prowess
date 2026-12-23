@@ -650,6 +650,7 @@ mod tests {
         Neglected, ServerAgent, ServerDraft, ServerField, ServerHolder, ServerOffer,
         ServerPlanView, ServerRequest, ServerRow, ServerStepView, ServerWay, Servers, UpkeepView,
     };
+    use crate::sets::{MemberView, SetPlanView, SetSwitch, SetView, Sets};
 
     use crate::cost::{CostView, PartView};
     use crate::trial::{ServedSkillView, ToolView, TrialPlanView, TrialView};
@@ -724,6 +725,11 @@ mod tests {
             PluginCard::decl(&config),
             PluginRequest::decl(&config),
             PluginPlanView::decl(&config),
+            MemberView::decl(&config),
+            SetView::decl(&config),
+            Sets::decl(&config),
+            SetSwitch::decl(&config),
+            SetPlanView::decl(&config),
         ];
         let mut text = String::from(
             "// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>\n\
