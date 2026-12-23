@@ -10,7 +10,7 @@ use crate::look::visible;
 use crate::view::{Change, Companion, FindingView};
 use prowess_agents::Agent;
 use prowess_engine::{
-    Accepted, Copies, ServerAction, ServerCopy, ServerPlan, ServerRecord, StepKind,
+    Accepted, Copies, KeysTo, ServerAction, ServerCopy, ServerPlan, ServerRecord, StepKind,
 };
 use prowess_servers::{Finding, Link, Offer, Status, Upkeep, understand};
 use serde::{Deserialize, Serialize};
@@ -44,9 +44,22 @@ pub struct ServerHolder {
     pub path: String,
     /// Only for the user, although it is in a project.
     pub private: bool,
+    /// Names of keys that are in the file as plain text and can be moved.
+    pub open_keys: Vec<String>,
+    /// Names of keys that are in the system's safe.
+    pub safe_keys: Vec<String>,
     pub findings: Vec<FindingView>,
     /// Why nobody looks after it any more, if that was found.
     pub neglected: Option<Neglected>,
+}
+
+/// Keys that Prowess has put into the system's safe, by name.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct SafeKeys {
+    pub place: String,
+    pub server: String,
+    pub names: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, TS)]
@@ -245,6 +258,7 @@ impl From<&ServerRecord> for Change {
 }
 
 pub(crate) fn values(link: &Link) -> Vec<(String, String)> {
+    let kept = link.guarded().map_or_else(Vec::new, |keys| keys.names);
     let named = match link {
         Link::Local { env, .. } => env,
         Link::Http { headers, .. } | Link::Sse { headers, .. } => headers,
@@ -252,7 +266,9 @@ pub(crate) fn values(link: &Link) -> Vec<(String, String)> {
     let shown = named
         .iter()
         .map(|(name, value)| (name.clone(), value.shown()));
-    shown.collect()
+    let kept = kept.into_iter();
+    let kept = kept.map(|name| (name, "in the system's safe".into()));
+    shown.chain(kept).collect()
 }
 
 pub(crate) fn is_local(link: &Link) -> bool {
@@ -279,7 +295,7 @@ impl ServerHolder {
         Self {
             agent: copy.agent.into(),
             what: match link {
-                Ok(link) => link.shown(),
+                Ok(link) => link.itself().shown(),
                 Err(reason) => format!("Prowess does not understand it: {reason}"),
             },
             local: link.is_ok_and(is_local),
@@ -288,6 +304,14 @@ impl ServerHolder {
             enabled: copy.entry.enabled,
             path: display(&copy.path),
             private: copy.private,
+            open_keys: match link {
+                Ok(link) if link.guarded().is_none() => link.open_keys(),
+                _ => Vec::new(),
+            },
+            safe_keys: link
+                .ok()
+                .and_then(Link::guarded)
+                .map_or_else(Vec::new, |keys| keys.names),
             findings: server_findings(copy, accepted),
             neglected: upkeep.and_then(|upkeep| {
                 Some(Neglected {
@@ -516,6 +540,33 @@ impl Desk {
             .remove_together(&context, Some(skills.map_err(say)?), &servers)
             .map(drop)
             .map_err(say)
+    }
+
+    /// Moves the keys of a server into the system's safe, or back into the
+    /// files of all its agents.
+    pub fn move_keys(&self, name: &str, back: bool) -> Answer<()> {
+        let context = self.context()?;
+        let to = if back { KeysTo::File } else { KeysTo::Safe };
+        let agents = prowess_agents::agents();
+        let _changing = self.no_changes();
+        let plan = self.engine.plan_keys(&context, name, to, &agents);
+        self.engine
+            .apply_keys(&context, &plan.map_err(say)?)
+            .map_err(say)
+    }
+
+    pub fn safe_keys(&self) -> Answer<Vec<SafeKeys>> {
+        let kept = self.engine.kept_keys().map_err(say)?.into_iter();
+        let view = |keys: prowess_engine::KeptKeys| SafeKeys {
+            server: visible(&keys.server),
+            names: keys.names,
+            place: keys.place,
+        };
+        Ok(kept.map(view).collect())
+    }
+
+    pub fn forget_keys(&self, place: &str) -> Answer<()> {
+        self.engine.forget_keys(place).map(drop).map_err(say)
     }
 
     /// Undoes the last change to servers. Returns what it was.

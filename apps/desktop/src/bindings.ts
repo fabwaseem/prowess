@@ -402,7 +402,15 @@ values: Array<[string, string]>, enabled: boolean, path: string,
 /**
  * Only for the user, although it is in a project.
  */
-private: boolean, findings: Array<FindingView>, 
+private: boolean, 
+/**
+ * Names of keys that are in the file as plain text and can be moved.
+ */
+openKeys: Array<string>, 
+/**
+ * Names of keys that are in the system's safe.
+ */
+safeKeys: Array<string>, findings: Array<FindingView>, 
 /**
  * Why nobody looks after it any more, if that was found.
  */
@@ -644,6 +652,8 @@ of: string | null, size: number,
  * In seconds since 1970.
  */
 changed: number | null, findings: Array<FindingView>, };
+
+export type SafeKeys = { place: string, server: string, names: Array<string>, };
 
 export type TraceView = { 
 /**

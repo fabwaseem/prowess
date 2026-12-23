@@ -9,6 +9,7 @@ mod carry;
 mod check;
 mod entry;
 mod file;
+mod guard;
 mod identity;
 mod paste;
 mod registry;
@@ -23,6 +24,7 @@ mod yaml;
 pub use check::{Finding, check, covered};
 pub use entry::Entry;
 pub use file::{File, Raw};
+pub use guard::{Guarded, WITH_KEYS, own_programs};
 pub use paste::{Draft, understand};
 pub use registry::{Field, Offer, Registry, Status, Way, WayKind, short_name};
 pub use store::{STORES, Store, store, stores, variables};
@@ -134,7 +136,8 @@ impl Link {
     /// A short name for one that has none: `linear` for
     /// `https://mcp.linear.app/mcp`, `server-x` for `npx -y @a/server-x@1`.
     pub fn suggested_name(&self) -> Option<String> {
-        let name = match self {
+        let link = self.itself();
+        let name = match &*link {
             Self::Local { args, .. } => {
                 let package = args.iter().find(|arg| !arg.starts_with('-'))?;
                 let last = package.rsplit(['/', '\\']).next()?;

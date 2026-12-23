@@ -38,7 +38,9 @@ use plugins::{PluginPlanView, PluginQuery, PluginRequest, PluginShelf, PluginSig
 use prowess_agents::OwnAgent;
 use prowess_engine::Engine;
 use server_shelf::{ServerQuery, ServerShelf};
-use servers::{ServerDraft, ServerOffer, ServerPlanView, ServerRequest, Servers, UpkeepView};
+use servers::{
+    SafeKeys, ServerDraft, ServerOffer, ServerPlanView, ServerRequest, Servers, UpkeepView,
+};
 use sets::{MemberView, SetPlanView, SetSwitch, Sets};
 use setup::{SetupPlanView, SetupSaved};
 use std::path::PathBuf;
@@ -533,6 +535,21 @@ fn apply_server(
 }
 
 #[tauri::command(async)]
+fn move_keys(desk: State<'_, Desk>, name: &str, back: bool) -> Answer<()> {
+    desk.move_keys(name, back)
+}
+
+#[tauri::command(async)]
+fn safe_keys(desk: State<'_, Desk>) -> Answer<Vec<SafeKeys>> {
+    desk.safe_keys()
+}
+
+#[tauri::command(async)]
+fn forget_keys(desk: State<'_, Desk>, place: &str) -> Answer<()> {
+    desk.forget_keys(place)
+}
+
+#[tauri::command(async)]
 fn undo_server(desk: State<'_, Desk>) -> Answer<String> {
     desk.undo_server()
 }
@@ -704,6 +721,9 @@ fn main() {
             plan_servers,
             apply_server,
             undo_server,
+            move_keys,
+            safe_keys,
+            forget_keys,
             plan_trial,
             try_server,
             costs,

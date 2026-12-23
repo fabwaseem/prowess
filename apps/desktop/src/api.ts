@@ -28,6 +28,7 @@ import type {
   PluginShelf,
   Hooks,
   KeptView,
+  SafeKeys,
   TraceView,
   PluginSigns,
   Plugins,
@@ -176,6 +177,9 @@ export const api = {
   planTrial: (name: string, agent: string, path: string) => invoke<TrialPlanView>("plan_trial", { name, agent, path }),
   /** Can take a minute, if a program has to be downloaded first. */
   tryServer: (id: number, allowCritical: boolean) => invoke<TrialView>("try_server", { id, allowCritical }),
+  moveKeys: (name: string, back: boolean) => invoke<void>("move_keys", { name, back }),
+  safeKeys: () => invoke<SafeKeys[]>("safe_keys"),
+  forgetKeys: (place: string) => invoke<void>("forget_keys", { place }),
   undoServer: () => invoke<string>("undo_server"),
   plugins: () => invoke<Plugins>("plugins"),
   /** Reads every file of every plugin. */

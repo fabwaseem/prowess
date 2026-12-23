@@ -68,7 +68,7 @@ impl Link {
             let pair = |(name, value): (&String, &Value)| (name.clone(), value.expose().to_owned());
             values.iter().map(pair).collect::<InlineTable>().into()
         };
-        match self {
+        match &*self.itself() {
             Self::Http { url, headers } if headers.is_empty() => return Some(value(url)),
             Self::Http { url, headers } | Self::Sse { url, headers } => {
                 put("url", url.into());

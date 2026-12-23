@@ -24,6 +24,21 @@ use toml_edit::{ArrayOfTables, DocumentMut, Item, Table, TableLike};
 #[serde(transparent)]
 pub struct Raw(Json);
 
+impl Raw {
+    /// Whether any of these is one of its values, or a part of one.
+    pub fn has_text(&self, wanted: &[&str]) -> bool {
+        fn any(value: &Json, wanted: &[&str]) -> bool {
+            match value {
+                Json::String(text) => wanted.iter().any(|one| text.contains(one)),
+                Json::Array(all) => all.iter().any(|value| any(value, wanted)),
+                Json::Object(all) => all.values().any(|value| any(value, wanted)),
+                _ => false,
+            }
+        }
+        any(&self.0, wanted)
+    }
+}
+
 impl fmt::Debug for Raw {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("Raw(..)")
@@ -137,6 +152,31 @@ impl File {
         if self.is_newer_opencode() {
             // It reads this shape as well.
             entry["disabled"] = false.into();
+        }
+        self.set(name, Some(entry))
+    }
+
+    /// Changes how it is reached, and leaves every other setting alone.
+    pub fn relink(&self, name: &str, link: &Link) -> Result<Self, ServerError> {
+        let gone = || ServerError::NoSuchServer(name.into());
+        let mut entry = self.raw(name).ok_or_else(gone)?.0;
+        let entries = self.entries().into_iter();
+        let old = entries
+            .filter(|entry| entry.name == name)
+            .find_map(|entry| entry.link.ok());
+        let write = |link: &Link| self.store.words.write(link).map_err(ServerError::Cannot);
+        let (old, new) = (write(&old.ok_or_else(gone)?)?, write(link)?);
+        let (Json::Object(entry_map), Json::Object(old), Json::Object(new)) =
+            (&mut entry, old, new)
+        else {
+            return Err(gone());
+        };
+        entry_map.retain(|key, _| !old.contains_key(key) || new.contains_key(key));
+        for (key, value) in new {
+            // Such as whether it is on.
+            if old.get(&key) != Some(&value) {
+                entry_map.insert(key, value);
+            }
         }
         self.set(name, Some(entry))
     }

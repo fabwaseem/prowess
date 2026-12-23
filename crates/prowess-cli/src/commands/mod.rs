@@ -10,6 +10,7 @@ mod discover;
 mod hooks;
 mod instructions;
 mod kept;
+mod keys;
 mod labels;
 mod look;
 mod mcp;
@@ -63,6 +64,11 @@ pub fn run(command: Command, ui: &Ui) -> Result<Outcome, Failure> {
         Command::Hooks { scope } => app.hooks(scope.global),
         Command::Memories { global } => app.memories(global),
         Command::Traces { names } => app.traces(&names),
+        Command::WithKeys {
+            place,
+            names,
+            program,
+        } => app.with_keys(&place, &names, &program),
         Command::Bom {
             format,
             out,

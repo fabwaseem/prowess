@@ -3,13 +3,14 @@
 
 import { Add01Icon, Cancel01Icon, CheckmarkCircle02Icon, Delete02Icon } from "@hugeicons/core-free-icons";
 import type { AgentRow, FindingView, Relation, ServerAgent, ServerHolder, ServerRow } from "../bindings";
-import { bySeverity, type Mark } from "../api";
+import { bySeverity, type Mark, type Run } from "../api";
 import type { AskServer as Ask } from "../useServerPlan";
 import type { Trials } from "../useTrials";
 import { Findings } from "./Findings";
 import { Glyph } from "./Glyph";
 import { AgentIcon, Icon } from "./Icon";
 import { OwnWords, StarButton } from "./Labels";
+import { ServerKeys } from "./ServerKeys";
 import { ServerTrial } from "./ServerTrial";
 import { ServerWhat } from "./ServerWhat";
 import { WorksWith } from "./WorksWith";
@@ -25,6 +26,8 @@ interface Props {
   showSkill: (name: string) => void;
   mark: Mark;
   close: () => void;
+  run: Run;
+  changed: () => Promise<void>;
 }
 
 /** Copies that run the same thing, so that it is said only once. */
@@ -40,7 +43,7 @@ function alike(copies: ServerHolder[]) {
 const unique = (findings: FindingView[]) =>
   [...new Map(findings.map((finding) => [finding.id ?? finding.title + finding.advice, finding])).values()].sort(bySeverity);
 
-export function ServerPanel({ server, agents, takers, busy, ask, trials, relations, mark, showSkill, close }: Props) {
+export function ServerPanel({ server, agents, takers, busy, ask, trials, relations, mark, showSkill, close, run, changed }: Props) {
   const { name, copies } = server;
   const nameOf = (id: string) => agents.find((agent) => agent.id === id)?.name ?? id;
   const source = copies.find((copy) => copy.understood);
@@ -84,6 +87,7 @@ export function ServerPanel({ server, agents, takers, busy, ask, trials, relatio
 
       <OwnWords thing={{ kind: "server", name, agent: null }} />
       {server.differs && <p className="hint">The agents have different servers under this name.</p>}
+      <ServerKeys name={name} copies={copies} busy={busy} run={run} changed={changed} />
       {groups.map((group) => (
         <section key={group.map((copy) => copy.path).join()} className="server-group">
           <ServerWhat what={group[0]!.what} values={group[0]!.values} />

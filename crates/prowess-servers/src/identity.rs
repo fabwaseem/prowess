@@ -31,7 +31,8 @@ const REDIRECTS: &[&str] = &[
 impl Link {
     /// In lower case, without versions, and without keys.
     pub fn identity(&self) -> String {
-        let (command, args, env) = match self {
+        let link = self.itself();
+        let (command, args, env) = match &*link {
             Self::Http { url, .. } | Self::Sse { url, .. } => {
                 return covered(url).to_lowercase();
             }

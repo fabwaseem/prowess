@@ -61,6 +61,13 @@ impl App<'_> {
                 agent,
                 change,
             } => self.change_servers(&names, &ServerAction::Enable, &agent, &change),
+            ServerCommand::Protect {
+                names,
+                agent,
+                back,
+                change,
+            } => self.protect_servers(&names, back, &agent, &change),
+            ServerCommand::Keys { forget, yes } => self.kept_keys(forget.as_deref(), yes),
             ServerCommand::History { scope } => {
                 let records = self.engine.server_history(&self.scope(scope.global)?)?;
                 if records.is_empty() {
@@ -116,6 +123,9 @@ impl App<'_> {
             }
             for (copy, agents) in shown {
                 let link = match &copy.entry.link {
+                    Ok(link) if link.guarded().is_some() => {
+                        format!("{}  (keys in the system's safe)", link.itself().shown())
+                    }
                     Ok(link) => link.shown(),
                     Err(reason) => format!("not understood: {reason}"),
                 };

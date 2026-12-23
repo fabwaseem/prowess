@@ -302,6 +302,15 @@ pub enum Command {
         #[arg(short, long)]
         global: bool,
     },
+    /// Start a server with keys from the system's safe, as agents do
+    #[command(name = "with-keys", hide = true)]
+    WithKeys {
+        place: String,
+        #[arg(required = true)]
+        names: Vec<String>,
+        #[arg(last = true, required = true)]
+        program: Vec<std::ffi::OsString>,
+    },
     /// Look for what is left of something after it was removed
     ///
     /// Searches memories, tasks, hooks, instructions, and what starts with the
@@ -821,6 +830,31 @@ unless you give them with --set, --env or --header.")]
         #[command(flatten)]
         change: ChangeArgs,
     },
+    /// Move the keys of servers out of the agents' files into the system's safe
+    ///
+    /// The agent then starts Prowess, which gets the keys from the safe and
+    /// starts the server with them. For servers that run on this computer.
+    Protect {
+        #[arg(required = true)]
+        names: Vec<String>,
+        /// Only for these agents
+        #[arg(short, long, value_delimiter = ',')]
+        agent: Vec<String>,
+        /// Write the keys into the files again
+        #[arg(long)]
+        back: bool,
+        #[command(flatten)]
+        change: ChangeArgs,
+    },
+    /// List what Prowess has put into the system's safe, without the keys
+    Keys {
+        /// Delete these from the safe, by the name that this command shows
+        #[arg(long, value_name = "PLACE")]
+        forget: Option<String>,
+        /// Do not ask
+        #[arg(short, long)]
+        yes: bool,
+    },
     /// List the changes to servers that can be undone
     History {
         #[command(flatten)]
@@ -998,6 +1032,7 @@ impl Command {
             Self::Hooks { .. } => "hooks",
             Self::Memories { .. } => "memories",
             Self::Traces { .. } => "traces",
+            Self::WithKeys { .. } => "with-keys",
             Self::Bom { .. } => "bom",
             Self::Grep { .. } => "grep",
             Self::Label(_) => "label",

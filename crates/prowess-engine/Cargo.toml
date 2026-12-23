@@ -14,6 +14,7 @@ description = "Plans, transactions, lockfile, history and catalogue"
 workspace = true
 
 [dependencies]
+keyring = "4.2.0"
 prowess-agents.workspace = true
 prowess-audit.workspace = true
 prowess-core.workspace = true

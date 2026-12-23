@@ -748,6 +748,7 @@ mod tests {
             HookView::decl(&config),
             Hooks::decl(&config),
             KeptView::decl(&config),
+            crate::servers::SafeKeys::decl(&config),
             TraceView::decl(&config),
             TrialPlanView::decl(&config),
             TrialView::decl(&config),

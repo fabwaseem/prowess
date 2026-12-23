@@ -20,6 +20,7 @@ mod hooks;
 mod instructions;
 mod inventory;
 mod kept;
+mod keys;
 mod known;
 mod labels;
 mod links;
@@ -69,6 +70,7 @@ pub use instructions::{
 };
 pub use inventory::{Installed, Inventory, TargetState, TargetStatus, Unmanaged};
 pub use kept::Kept;
+pub use keys::{KeptKeys, KeysPlan, KeysStep, KeysTo};
 pub use labels::{Label, Labels};
 pub use lockfile::{LockEntry, Lockfile};
 pub use manifest::{Drift, Manifest};

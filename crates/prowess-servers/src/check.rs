@@ -4,6 +4,7 @@
 //! What can be said about a server without starting it. Like the audit of
 //! skills, this finds signs, and their absence proves nothing.
 
+use crate::guard::is_open_key;
 use crate::{Entry, Link, Value};
 use prowess_audit::Severity;
 use prowess_source::is_loopback;
@@ -72,7 +73,8 @@ pub fn check(entry: &Entry) -> Vec<Finding> {
             advice.into(),
         );
     }
-    match &entry.link {
+    let link = entry.link.as_ref().map(Link::itself);
+    match link.as_deref() {
         Err(_) => {}
         Ok(Link::Local {
             command, args, env, ..
@@ -105,11 +107,9 @@ fn keys<'a>(
     add: &mut impl FnMut(Severity, Sign, String),
 ) {
     for (name, value) in values {
-        let open = value.variables().is_empty() && !value.expose().is_empty();
-        let telling = TELLING.is_match(name) && value.expose().len() >= 8;
-        if open && (telling || KEY.is_match(value.expose())) {
+        if is_open_key(name, value) {
             let advice = format!(
-                "`{name}` can be read by every program you run. Keep it in an environment variable, if the agent can read those"
+                "`{name}` can be read by every program you run. Keep it in the system's safe or, if the agent can read those, in an environment variable"
             );
             add(
                 Severity::Medium,

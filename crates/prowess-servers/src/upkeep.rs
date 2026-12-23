@@ -52,7 +52,8 @@ impl fmt::Display for Release {
 impl Link {
     /// `None` for everything that is not plainly a package of npm or PyPI.
     pub fn release(&self) -> Option<Release> {
-        let Self::Local { args, .. } = self else {
+        let link = self.itself();
+        let Self::Local { args, .. } = &*link else {
             return None;
         };
         let identity = self.identity();

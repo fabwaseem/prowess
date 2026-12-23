@@ -171,6 +171,14 @@ pub enum EngineError {
     NoTakers(Vec<String>),
     #[error("{} is being changed by another program", .0.display())]
     FileBusy(PathBuf),
+    #[error("the system's safe for passwords cannot be used: {0}")]
+    Safe(String),
+    #[error("the system's safe has no `{0}` from Prowess")]
+    KeyGone(String),
+    #[error("there is no `prowess` command that an agent could start")]
+    NoStarter,
+    #[error("`{0}` is not installed")]
+    NoProgram(String),
     #[error("{0}, and undoing it also failed: {1}")]
     RollbackFailed(Box<EngineError>, Box<EngineError>),
     #[cfg(test)]
@@ -252,6 +260,8 @@ impl EngineError {
             Self::ServerLeft(..) | Self::ServerFailed(..) => "server-left",
             Self::NoTakers(_) => "conflict",
             Self::FileBusy(_) => "busy",
+            Self::Safe(_) | Self::KeyGone(_) => "safe",
+            Self::NoStarter | Self::NoProgram(_) => "no-program",
             Self::RollbackFailed(..) => "rollback-failed",
             #[cfg(test)]
             Self::Injected { .. } => "injected",
@@ -300,6 +310,7 @@ impl EngineError {
                 "the source changed or was tampered with; compare it before trusting it".into()
             }
             Self::Stale(_) | Self::Busy(_) | Self::FileBusy(_) => "run the command again".into(),
+            Self::NoStarter => "install the command line of Prowess first".into(),
             Self::NoTakers(_) => "name other agents, or use --force to replace".into(),
             Self::ChangedSince { .. } => "undo the later change first".into(),
             Self::Catalog { path, .. } => {

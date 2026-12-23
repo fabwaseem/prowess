@@ -1663,6 +1663,95 @@ fn a_server_is_tried_only_after_a_yes() {
 }
 
 #[test]
+fn keys_move_into_the_safe_and_back() {
+    let world = World::new();
+    let safe = world.path("safe.json");
+    let run = |args: &[&str]| -> Run {
+        let mut command = world.command("project", args);
+        command.env("PROWESS_TEST_SAFE", &safe);
+        command.output().unwrap().into()
+    };
+    let secret = "very-secret-1234";
+    let command = "alias.x=!echo \"$NOTES_TOKEN $LEVEL\"";
+    let entry = |token: &str| {
+        serde_json::json!({ "command": "git", "args": ["-c", command, "x"], "timeout": 7,
+            "env": { "NOTES_TOKEN": token, "LEVEL": "info" } })
+    };
+    let file = serde_json::json!({ "mcpServers": {
+        "notes": entry(secret),
+        "web": { "type": "http", "url": "https://a.example", "headers": { "Authorization": "Bearer abcdefgh1234" } },
+    } });
+    let config = world.path("home/.claude.json");
+    fs::write(&config, file.to_string()).unwrap();
+    let read = || -> Value { serde_json::from_slice(&fs::read(&config).unwrap()).unwrap() };
+
+    // A change from before, which has the key in it.
+    let given = run(&[
+        "server", "share", "notes", "--from", "claude", "-a", "cursor", "-g", "-y",
+    ]);
+    assert_eq!(given.code, 0, "{}", given.err);
+    let removed = run(&["server", "remove", "notes", "-a", "cursor", "-g", "-y"]);
+    assert_eq!(removed.code, 0, "{}", removed.err);
+    let records =
+        || fs::read_dir(world.path("state/state/user/servers")).map_or(0, Iterator::count);
+
+    let protect = ["server", "protect", "notes", "-g"];
+    assert_eq!(run(&protect).code, 3);
+    let nothing = run(&["server", "protect", "web", "-g", "-y"]);
+    assert!(nothing.out.contains("Nothing to do"), "{}", nothing.out);
+    let done = run(&[&protect[..], &["-y"]].concat());
+    assert_eq!(done.code, 0, "{}", done.err);
+    assert!(!done.out.contains(secret) && done.out.contains("NOTES_TOKEN"));
+
+    let notes = read()["mcpServers"]["notes"].clone();
+    assert!(!notes.to_string().contains(secret));
+    assert_eq!(notes["timeout"], 7);
+    assert_eq!(notes["env"], serde_json::json!({ "LEVEL": "info" }));
+    assert!(fs::read_to_string(&safe).unwrap().contains(secret));
+    let left = walk(&world.path("state"));
+    assert!(left.iter().all(|text| !text.contains(secret)));
+    assert_eq!(records(), 1, "only the change without a key is left");
+
+    // As the agent starts it.
+    let args = notes["args"].as_array().unwrap().iter();
+    let args: Vec<&str> = args.map(|arg| arg.as_str().unwrap()).collect();
+    let started = Command::new(notes["command"].as_str().unwrap())
+        .args(&args)
+        .env("PROWESS_TEST_SAFE", &safe)
+        .env("LEVEL", "info")
+        .output()
+        .unwrap();
+    let said = String::from_utf8_lossy(&started.stdout);
+    assert_eq!(said.trim(), format!("{secret} info"));
+
+    let list = run(&["server", "list", "-g"]);
+    assert!(!list.out.contains("plain text") || list.out.contains("web"));
+    let back = run(&[&protect[..], &["--back", "-y"]].concat());
+    assert_eq!(back.code, 0, "{}", back.err);
+    assert_eq!(read()["mcpServers"]["notes"], entry(secret));
+
+    let kept = run(&["server", "keys"]).out;
+    let place = kept.split_whitespace().next().unwrap();
+    assert_eq!(run(&["server", "keys", "--forget", place, "-y"]).code, 0);
+    assert!(!fs::read_to_string(&safe).unwrap().contains(secret));
+    let gone = run(&["with-keys", place, "NOTES_TOKEN", "--", "git", "--version"]);
+    assert_eq!((gone.code, gone.out.as_str()), (1, ""));
+}
+
+/// The text of every file in a folder.
+fn walk(folder: &Path) -> Vec<String> {
+    let mut texts = Vec::new();
+    for entry in fs::read_dir(folder).unwrap().flatten() {
+        if entry.path().is_dir() {
+            texts.extend(walk(&entry.path()));
+        } else {
+            texts.push(String::from_utf8_lossy(&fs::read(entry.path()).unwrap()).into_owned());
+        }
+    }
+    texts
+}
+
+#[test]
 fn a_team_shares_its_servers() {
     let world = World::new();
     let list = |extra: &str| {

@@ -76,6 +76,8 @@ Newest last. Changing one means adding an entry that replaces it.
 | D-070 | A list of parts has the host of a server, not its address | The rest of an address can be a key, and such a list is made to be passed on | Two servers on one host look alike but for their names |
 | D-071 | Only OSV says what is malicious. We read other lists, and use none of them for repositories | The one with most repositories says itself that it did not check them, and that an entry accuses nobody. A wrong warning about a person's work is worse than none | A known bad skill is found by its danger signs or not at all |
 | D-072 | What starts with the computer is shown only if it has danger signs or speaks of what is looked for | Everything else in there is nobody's business, and a long list hides what matters | A bad program under a harmless name is not seen |
+| D-073 | A server with keys in the system's safe is started through `prowess with-keys`, and its real command stays in the agent's file | Agents cannot read the safe themselves, and policies, checks and people still see what is started. Only our own program is believed to do that | The server needs Prowess, and its keys have to be written back before Prowess is removed |
+| D-074 | Moving keys into the safe cannot be undone through the history, only with `--back`, and deletes older changes that have the key in them | Else the key stays in a file, only in another one | Those older changes can no longer be undone |
 
 ## Differences from the original brief
 

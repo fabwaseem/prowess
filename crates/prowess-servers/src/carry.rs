@@ -18,7 +18,7 @@ impl Link {
     pub fn carried(&self, name: &str) -> Result<(Self, BTreeSet<String>), &'static str> {
         const PRIVATE: &str = "it has what looks like a key in its command or address";
         let mut asked = BTreeSet::new();
-        let mut link = self.clone();
+        let mut link = self.itself().into_owned();
         match &mut link {
             Self::Local {
                 command,

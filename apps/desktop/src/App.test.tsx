@@ -77,7 +77,7 @@ beforeEach(() => {
     this.dispatchEvent(new Event("close"));
   };
   calls = [];
-  answers = { overview, plan, details, sources: [], health: [], rules: { active: false, broken: [] }, updates: [], scan: [scanned], recent: [], project: null, dress_window: false, relations: [], glance: null, servers: { servers: [], agents: [], unreadable: [], last: null }, plugins: { plugins: [], agents: [], unreadable: [] }, plugin_signs: [], adopt_exact: { taken: [], left: [] }, costs: [], hooks: { hooks: [], unreadable: [] }, kept: [], discover: shelf([]), app_info: { version: "0.1.0", updates: false, command: "prowess" } };
+  answers = { overview, plan, details, sources: [], health: [], rules: { active: false, broken: [] }, updates: [], scan: [scanned], recent: [], project: null, dress_window: false, relations: [], glance: null, servers: { servers: [], agents: [], unreadable: [], last: null }, plugins: { plugins: [], agents: [], unreadable: [] }, plugin_signs: [], adopt_exact: { taken: [], left: [] }, costs: [], hooks: { hooks: [], unreadable: [] }, kept: [], safe_keys: [], discover: shelf([]), app_info: { version: "0.1.0", updates: false, command: "prowess" } };
   localStorage.clear();
   // Most tests are about someone who has used it before.
   localStorage.setItem("first-start", "done");
@@ -546,7 +546,7 @@ const servers = {
       copies: [
         {
           agent: "codex", what: "npx -y tracker", local: true, understood: true, values: [["KEY", "$KEY"]],
-          enabled: true, path: "C:/x/config.toml", private: false, findings: [], neglected: null,
+          enabled: true, path: "C:/x/config.toml", private: false, findings: [], neglected: null, openKeys: [], safeKeys: [],
         },
       ],
     },
@@ -1342,6 +1342,32 @@ test("what agents run by themselves is on the safety page", async () => {
   expect(first.querySelector("details")!.open).toBe(true);
   expect(second.querySelector("details")!.open).toBe(false);
   expect(within(part).getByText(/cannot be understood/)).toBeTruthy();
+});
+
+test("keys of a server move into the safe, back, and out of it for good", async () => {
+  const user = userEvent.setup();
+  const row = servers.servers[0]!;
+  const withKeys = (more: object) => ({ ...servers, servers: [{ ...row, copies: [{ ...row.copies[0]!, ...more }] }] });
+  answers.servers = withKeys({ openKeys: ["TOKEN"] });
+  answers.move_keys = null;
+  const { unmount } = render(<App start="MCP servers" />);
+  await user.click(await screen.findByRole("button", { name: /^tracker/ }));
+  await user.click(await screen.findByRole("button", { name: "Move to the system's safe" }));
+  expect(asked("move_keys")).toEqual([]);
+  answers.servers = withKeys({ safeKeys: ["TOKEN"] });
+  await user.click(screen.getByRole("button", { name: "Move them" }));
+  await user.click(await screen.findByRole("button", { name: "Write into the file" }));
+  await user.click(screen.getByRole("button", { name: "Write them into the files" }));
+  expect(asked("move_keys")).toEqual([{ name: "tracker", back: false }, { name: "tracker", back: true }]);
+  unmount();
+
+  answers.safe_keys = [{ place: "tracker-1", server: "tracker", names: ["TOKEN"] }];
+  answers.forget_keys = null;
+  render(<App start="Settings" />);
+  await user.click(await screen.findByRole("button", { name: "Delete" }));
+  expect(asked("forget_keys")).toEqual([]);
+  await user.click(screen.getByRole("button", { name: "Delete for good" }));
+  expect(asked("forget_keys")).toEqual([{ place: "tracker-1" }]);
 });
 
 test("what agents remember can be read, and what is left behind is looked for", async () => {

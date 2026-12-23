@@ -199,6 +199,8 @@ export function ServersPage({ overview, found, busy, run, relations, mark, start
         <>
           <Splitter />
           <ServerPanel
+            run={run}
+            changed={changed}
             mark={mark}
             key={server.name}
             server={server}

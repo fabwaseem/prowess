@@ -4,6 +4,7 @@
 import { type ReactNode, useId, useState } from "react";
 import { api, type Run } from "../api";
 import { Dialog } from "../parts/Dialog";
+import { SafeKeys } from "../parts/SafeKeys";
 import { Setup } from "../parts/Setup";
 import type { Adoption } from "../useAdoption";
 import type { Updates } from "../useUpdates";
@@ -133,6 +134,15 @@ export function Settings({ run, busy, changed, updates, showNew, adoption }: Pro
           )}
         </Setup>
       </Group>
+
+      <SafeKeys run={run} busy={busy}>
+        {(list) => (
+          <Group title="Keys in the system's safe">
+            <Setting title="Keys of MCP servers" text="A server that uses one of these stops working when you delete it." />
+            {list}
+          </Group>
+        )}
+      </SafeKeys>
 
       <Group title="Privacy and safety">
         <Setting title="You confirm every change" text="Skills, MCP servers and plugins change only after you have seen what will happen." />

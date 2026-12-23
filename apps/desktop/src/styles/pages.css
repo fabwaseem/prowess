@@ -203,6 +203,11 @@
 .kept-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .traces li { padding: 10px 2px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 .traces p { margin-top: 4px; }
+.hint.keys { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.hint.keys code { overflow-wrap: anywhere; }
+.hint.keys > button { flex: none; }
+.kept-keys { list-style: none; margin: 0; padding: 0 16px 8px; }
+.kept-keys li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; }
 .hook-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 5px 14px; font-size: 12.5px; }
 .hook-facts dt { color: var(--soft); }
 .hook-facts dd { margin: 0; overflow-wrap: anywhere; user-select: text; }

@@ -138,8 +138,8 @@ struct Change {
 
 /// Where a list of servers is.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-struct Place {
-    path: PathBuf,
+pub(crate) struct Place {
+    pub path: PathBuf,
     store: String,
     /// The project that Claude Code keeps it for.
     private: Option<String>,
@@ -150,8 +150,12 @@ impl Place {
         store(&self.store).ok_or_else(|| EngineError::NoSuchServer(self.store.clone()))
     }
 
+    pub fn is_private(&self) -> bool {
+        self.private.is_some()
+    }
+
     /// `None` if there is no list there. A missing file is an empty list.
-    fn read(&self) -> Result<Option<File>, EngineError> {
+    pub fn read(&self) -> Result<Option<File>, EngineError> {
         let text = match fs::read_to_string(&self.path) {
             Ok(text) => text,
             Err(error) if error.kind() == ErrorKind::NotFound => String::new(),
@@ -174,7 +178,7 @@ impl Place {
 
     /// Changes one server if it still is as `before` says, and returns what
     /// it is now.
-    fn change(
+    pub fn change(
         &self,
         name: &str,
         before: Option<&Raw>,
@@ -282,6 +286,31 @@ impl Engine {
         let takes = |store: &&Store| context.scope == Scope::User || !store.project.is_empty();
         let agent = |store: &Store| (store.agent, store.can_disable());
         stores().into_iter().filter(takes).map(agent).collect()
+    }
+
+    pub(crate) fn server_places(
+        &self,
+        context: &ScopeContext,
+        agent: &str,
+    ) -> Result<Vec<Place>, EngineError> {
+        store(agent).map_or_else(|| Ok(Vec::new()), |store| places(context, store))
+    }
+
+    /// Changes that have one of these keys in them cannot be undone any more.
+    pub(crate) fn forget_changes_with(
+        &self,
+        context: &ScopeContext,
+        secret: &[&str],
+    ) -> Result<(), EngineError> {
+        for id in ids(context)? {
+            let changes = kept(context, id)?.changes;
+            let mut before = changes.iter().filter_map(|change| change.before.as_ref());
+            if before.any(|raw| raw.has_text(secret)) {
+                let path = record_path(context, id);
+                fs::remove_file(&path).at("delete", &path)?;
+            }
+        }
+        Ok(())
     }
 
     /// Every server of every agent. Starts none of them.
