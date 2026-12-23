@@ -61,8 +61,9 @@ jobs:
     strategy:
       matrix:
         include:
-          - { os: ubuntu-latest, target: x86_64-unknown-linux-gnu }
-          - { os: ubuntu-24.04-arm, target: aarch64-unknown-linux-gnu }
+          # Old ones, as a program needs at least the glibc it was built with.
+          - { os: ubuntu-22.04, target: x86_64-unknown-linux-gnu }
+          - { os: ubuntu-22.04-arm, target: aarch64-unknown-linux-gnu }
           - { os: macos-latest, target: aarch64-apple-darwin }
           - { os: windows-latest, target: x86_64-pc-windows-msvc }
           - { os: windows-11-arm, target: aarch64-pc-windows-msvc }
@@ -154,3 +155,31 @@ jobs:
           trial=(); case "$TAG" in *-*) trial=(--prerelease) ;; esac
           # Nobody sees it before every file is there. This also makes the tag.
           gh release create "$TAG" --target "$COMMIT" "${trial[@]}" --title "$TAG" --notes-file notes.md dist/*
+
+  # Homebrew and Scoop read these files from the main branch.
+  lists:
+    needs: [version, publish]
+    if: ${{ !contains(needs.version.outputs.tag, '-') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: write
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - run: |
+          gh release download "$TAG" -p SHA256SUMS -O "$RUNNER_TEMP/sums"
+          node scripts/lists/lists.mjs "${TAG#v}" "$RUNNER_TEMP/sums"
+          git add bucket Formula
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Offer $TAG to Homebrew and Scoop"
+          git push
+          # A push by a workflow starts no other one.
+          gh workflow run lists.yml --ref main

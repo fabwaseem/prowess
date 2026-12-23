@@ -73,7 +73,21 @@ Prowess needs [`git`](https://git-scm.com/downloads).
 
 ### Command line
 
-It comes with the desktop app below. For the command line alone, download the file for your system from the [latest release](https://github.com/fabwaseem/prowess/releases/latest), unpack it, and put `prowess` in a folder on your `PATH`.
+It comes with the desktop app below. For the command line alone, on macOS (Apple silicon) and Linux with [Homebrew](https://brew.sh):
+
+```sh
+brew tap fabwaseem/prowess https://github.com/fabwaseem/prowess
+brew install fabwaseem/prowess/prowess
+```
+
+On Windows with [Scoop](https://scoop.sh):
+
+```sh
+scoop bucket add prowess https://github.com/fabwaseem/prowess
+scoop install prowess/prowess
+```
+
+Or download the file for your system from the [latest release](https://github.com/fabwaseem/prowess/releases/latest), unpack it, and put `prowess` in a folder on your `PATH`.
 
 | System | File |
 |---|---|

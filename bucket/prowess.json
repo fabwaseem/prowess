@@ -1,0 +1,14 @@
+{
+    "version": "0.7.0",
+    "description": "Skills, MCP servers and plugins for all your AI agents",
+    "homepage": "https://prowess.fabwaseem.com",
+    "license": "AGPL-3.0-only",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/fabwaseem/prowess/releases/download/v0.7.0/prowess-v0.7.0-x86_64-pc-windows-msvc.zip",
+            "hash": "e4684ae3a3b4c1ed455b534551bb9a5071011bac71fb63bf1b3821196b4058f8",
+            "extract_dir": "prowess-v0.7.0-x86_64-pc-windows-msvc"
+        }
+    },
+    "bin": "prowess.exe"
+}

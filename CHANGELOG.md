@@ -27,6 +27,11 @@ Format: [Keep a Changelog](https://keepachangelog.com). Versioning: [SemVer](htt
 - **More computers.** The app and the command line for Windows on ARM, and the app as `.rpm` for Fedora.
 - **Documentation on the website**, at [prowess.fabwaseem.com/docs](https://prowess.fabwaseem.com/docs): first steps, how to write, test and publish a skill, and every command with its options.
 - **`prowess.toml` is stable.** A file of today keeps its meaning in every later version. If that ever has to change, it says `format = 2`, and a version that does not know it stops instead of guessing.
+- **Homebrew and Scoop.** Both install the command line from this repository, see the README.
+
+### Fixed
+- The command line for Linux did not start on Ubuntu 22.04 and Debian 12, because it was built on a newer system. The one inside the desktop app was not affected.
+- Some buttons told a screen reader something else than what is written on them. Every page is now checked for this in the tests.
 
 ## [0.9.0] - 2026-12-24
 

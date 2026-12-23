@@ -95,8 +95,9 @@ This has not happened. The author chose to go on, so 0.9 was built on such guess
 
 *Nothing new, everything solid.*
 
-- **Signed** for Windows and macOS (P1), and in WinGet, Homebrew and Scoop where they accept us (P2)
-- **Checked by hand** on macOS and Linux (P7), with screen readers (P6)
+- **Signed** for Windows and macOS (P1), and in WinGet and the main lists of Homebrew and Scoop, where they accept us (P2)
+- Built, not released: Homebrew and Scoop install from this repository (P2)
+- **Checked by hand** on macOS and Linux (P7), with screen readers (P6). Every page is checked for them in the tests, but nobody has used one with it yet
 - Built, not released: **a stable `prowess.toml`**, with the promise that the lockfile and `--json` have had since 0.1: a version of its own, and no silent breaks
 - Built, not released: Windows on ARM and `.rpm` (P3), a documentation website (P10)
 - Intel Macs (P3), other languages (P5)

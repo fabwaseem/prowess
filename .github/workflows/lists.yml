@@ -1,0 +1,48 @@
+# Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+# SPDX-License-Identifier: AGPL-3.0-only
+
+name: Homebrew and Scoop
+
+# Installs the released command line with both, as somebody else would.
+on:
+  workflow_dispatch:
+  push:
+    paths: [.github/workflows/lists.yml, bucket/**, Formula/**]
+
+permissions:
+  contents: read
+
+jobs:
+  homebrew:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+          brew tap fabwaseem/prowess "$GITHUB_WORKSPACE"
+          brew install fabwaseem/prowess/prowess
+          brew test fabwaseem/prowess/prowess
+          brew audit --formula fabwaseem/prowess/prowess
+
+  scoop:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          Invoke-RestMethod https://get.scoop.sh -OutFile "$env:RUNNER_TEMP\scoop.ps1"
+          & "$env:RUNNER_TEMP\scoop.ps1" -RunAsAdmin
+          $env:PATH = "$HOME\scoop\shims;$env:PATH"
+          scoop bucket add prowess $env:GITHUB_WORKSPACE
+          scoop install prowess/prowess
+          $said = prowess --version
+          $wanted = (Get-Content bucket/prowess.json | ConvertFrom-Json).version
+          if ($said -ne "prowess $wanted") { throw "it says: $said" }
