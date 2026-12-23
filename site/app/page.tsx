@@ -16,6 +16,7 @@ import { Questions } from "../components/Questions";
 import { Reach } from "../components/Reach";
 import { Safety } from "../components/Safety";
 import { Terminal } from "../components/Terminal";
+import { AGENTS } from "../lib/agents";
 import { ADDRESS } from "../lib/address";
 import { FOUNDER } from "../lib/founder";
 import { REPOSITORY, changesOf, fileSizes, latestRelease } from "../lib/release";
@@ -53,7 +54,7 @@ export default async function Page() {
           <div className="wrap">
             <div className={css.words}>
               <h1 id="hero-title">Package manager for AI coding agents</h1>
-              <p className="lead">Find, install and update skills, MCP servers and plugins for Claude Code, Codex, Copilot, Cursor and 26 more. Try it right here.</p>
+              <p className="lead">Find, install and update skills, MCP servers and plugins for Claude Code, Codex, Copilot, Cursor and 33 more. Try it right here.</p>
               <div className={css.actions}>
                 <DownloadButton />
                 <a className="button" href={REPOSITORY}>See the source code</a>
@@ -112,8 +113,8 @@ export default async function Page() {
         <section id="agents" className="section" aria-labelledby="agents-title">
           <div className="wrap">
             <div className="head">
-              <h2 id="agents-title">Works with 30 coding agents</h2>
-              <p className="lead">Skills work for all of them, and MCP servers for all but Roo Code.</p>
+              <h2 id="agents-title">Works with {AGENTS.length} coding agents</h2>
+              <p className="lead">Skills work for all but Claude Desktop, and MCP servers for all but Roo Code, DeepSeek Harness and ZCode. You can describe any other agent yourself.</p>
             </div>
             <Agents />
           </div>

@@ -13,7 +13,7 @@ const sans = localFont({ src: "./fonts/mona-sans.woff2", variable: "--sans", wei
 const mono = localFont({ src: "./fonts/jetbrains-mono.woff2", variable: "--mono", weight: "100 800", preload: false });
 
 const title = "Prowess: package manager for AI coding agents";
-const description = "Find, install, update and check skills, MCP servers and plugins for Claude Code, Codex, Copilot, Cursor and 26 more agents. A free desktop app and command line for Windows, macOS and Linux.";
+const description = "Find, install, update and check skills, MCP servers and plugins for Claude Code, Codex, Copilot, Cursor and 33 more agents. A free desktop app and command line for Windows, macOS and Linux.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(ADDRESS),

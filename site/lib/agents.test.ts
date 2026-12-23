@@ -23,8 +23,8 @@ test("a server goes into the settings of each agent", () => {
   assert.deepEqual(filesFor("server", "docs", ["codex", "cursor"]), ["~/.codex/config.toml", "~/.cursor/mcp.json"]);
 });
 
-test("30 agents, each once and with a logo", () => {
-  assert.equal(new Set(AGENTS.map(({ id }) => id)).size, 30);
+test("37 agents, each once and with a logo", () => {
+  assert.equal(new Set(AGENTS.map(({ id }) => id)).size, 37);
   assert.equal(AGENTS.filter(({ plugins }) => plugins).length, 8);
   for (const { id } of AGENTS) assert.ok(existsSync(new URL(`../public/logos/${id}.svg`, import.meta.url)), id);
   for (const id of SHOWN) assert.ok(AGENTS.some((agent) => agent.id === id), id);

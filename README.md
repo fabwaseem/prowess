@@ -6,7 +6,7 @@
 
 **One place for everything your AI agents use: skills, MCP servers and plugins.**
 
-Find, install, update, check and remove them for Claude Code, OpenAI Codex, GitHub Copilot, Gemini CLI, OpenCode, Cursor and 24 more agents, from one desktop app or the command line.
+Find, install, update, check and remove them for Claude Code, OpenAI Codex, GitHub Copilot, Gemini CLI, OpenCode, Cursor and 31 more agents, from one desktop app or the command line.
 
 [![Website](https://img.shields.io/badge/website-prowess.fabwaseem.com-17324d)](https://prowess.fabwaseem.com)
 [![Release](https://img.shields.io/github/v/release/fabwaseem/prowess?color=c77700)](https://github.com/fabwaseem/prowess/releases)

@@ -16,7 +16,7 @@ After 0.9.0:
 |---|---|
 | Skills, MCP servers and plugins as equals in one app | Nothing on GitHub that comments on a pull request |
 | Danger signs before installing, and undo | No list that says where each thing came from |
-| Which copy each agent really uses | Danger signs in tools of MCP servers are not looked for |
+| Which copy each agent really uses | Tools of MCP servers can change after you agreed to them, unnoticed |
 | Lockfile, policies and CI | Not signed, and in no package manager |
 | Tests, context cost, sets, instructions and a move to another computer, for 37 agents | No users yet, so nothing here is confirmed by them |
 

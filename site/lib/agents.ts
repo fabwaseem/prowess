@@ -35,6 +35,13 @@ export const AGENTS: Agent[] = [
   { id: "warp", name: "Warp" },
   { id: "trae", name: "Trae" },
   { id: "roo", name: "Roo Code" },
+  { id: "codebuddy", name: "CodeBuddy" },
+  { id: "minimax", name: "MiniMax Code" },
+  { id: "oh-my-pi", name: "Oh My Pi" },
+  { id: "mimo", name: "MiMo Code" },
+  { id: "deepseek", name: "DeepSeek Harness" },
+  { id: "zcode", name: "ZCode" },
+  { id: "claude-desktop", name: "Claude Desktop" },
 ];
 
 export const nameOf = (id: string) => AGENTS.find((agent) => agent.id === id)?.name ?? id;
