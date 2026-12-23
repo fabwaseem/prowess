@@ -66,6 +66,7 @@ Newest last. Changing one means adding an entry that replaces it.
 | D-060 | The newest agents are checked weekly and apart from CI, which keeps fixed versions | A change of theirs should not stop a change of ours, but has to be noticed | Up to a week passes before we notice |
 | D-061 | A set is only a list of names. Whether it is on is seen from what is in it, and *only* turns off what other sets have | A stored state would be wrong as soon as an agent or a person turns one thing on. What is in no set was never put up for switching | A set can be partly on |
 | D-062 | `prowess.toml` names plugins, without a version and without an entry in the lockfile. `--prune` does not touch them | The agent installs a plugin from its marketplace and offers no way to ask for a certain version. A pin that nobody keeps would be a false promise | Two people can get different versions of one plugin |
+| D-063 | Which files with instructions an agent reads is a table from its documentation. In a project, agents that can refer to another file get one line, `@AGENTS.md`. Others, and everything for the user, get a copy | One text in one place is what people want, but only some agents can be sent on. Nothing that says something else is replaced | Copies can drift. The page offers to change those that still say the same |
 
 ## Differences from the original brief
 

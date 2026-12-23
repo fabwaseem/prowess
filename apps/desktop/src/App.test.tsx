@@ -1069,6 +1069,35 @@ test("a plugin that the project lists is installed only after it was shown", asy
   expect(asked("apply_plugin")).toEqual([]);
 });
 
+test("instructions are saved to every file that says the same, and shared after a look", async () => {
+  const user = userEvent.setup();
+  const file = { path: "", bytes: 5, same: "s1", passedOver: [], tooLongFor: [], rule: false };
+  answers.guides = {
+    files: [{ ...file, name: "AGENTS.md", readers: ["codex"] }, { ...file, name: "CLAUDE.md", readers: ["claude-code"] }],
+    agents: [], changes: [{ id: 3, time: 1_798_000_000, files: ["AGENTS.md"] }],
+  };
+  answers.guide_text = { name: "AGENTS.md", text: "Tabs.", seen: "s1" };
+  render(<App start="Instructions" />);
+  const text = await screen.findByRole("textbox", { name: "Text of AGENTS.md" });
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Save" }).disabled).toBe(true);
+  await user.type(text, "!");
+  expect(screen.getByLabelText(/Also change CLAUDE.md/)).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  expect(asked("save_guide")).toEqual([{ name: "AGENTS.md", text: "Tabs.!", seen: "s1", also: ["CLAUDE.md"] }]);
+
+  answers.plan_guide = { id: 9, from: "AGENTS.md", fine: [], left: [], shares: [{ agent: "claude-code", file: "CLAUDE.md", kind: "refer" }] };
+  const share = screen.getByRole<HTMLButtonElement>("button", { name: "Share with all agents" });
+  await waitFor(() => expect(share.disabled).toBe(false));
+  await user.click(share);
+  const dialog = await screen.findByRole("dialog");
+  expect(asked("share_guide")).toEqual([]);
+  await user.click(within(dialog).getByRole("button", { name: "Share" }));
+  expect(asked("share_guide")).toEqual([{ id: 9 }]);
+  await user.click(screen.getByRole("button", { name: "Earlier versions" }));
+  await user.click(await screen.findByRole("button", { name: "Undo the change to AGENTS.md" }));
+  expect(asked("undo_guide")).toEqual([{ id: 3 }]);
+});
+
 test("Safety shows servers next to skills, once for all agents", async () => {
   const user = userEvent.setup();
   const copy = {

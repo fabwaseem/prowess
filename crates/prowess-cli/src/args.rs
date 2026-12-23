@@ -83,6 +83,21 @@ pub enum Command {
         #[arg(short, long, global = true)]
         global: bool,
     },
+    /// See and share what your agents read first, such as AGENTS.md
+    ///
+    /// Each agent looks for files with other names. This shows which one reads
+    /// which, and lets them all know the same.
+    #[command(after_help = "Examples:
+  prowess instructions
+  prowess instructions share AGENTS.md
+  prowess instructions compare AGENTS.md CLAUDE.md")]
+    Instructions {
+        #[command(subcommand)]
+        command: Option<InstructionsCommand>,
+        /// Use your user account instead of the current project
+        #[arg(short, long, global = true)]
+        global: bool,
+    },
     /// Start a prowess.toml with the skills and MCP servers that are installed here
     Init {
         /// The agents this project installs for
@@ -496,6 +511,31 @@ pub enum SetCommand {
     },
 }
 
+#[derive(Debug, Subcommand)]
+pub enum InstructionsCommand {
+    /// List the files, and which agent reads which
+    List,
+    /// Print one
+    Show { file: String },
+    /// Show what is different between two
+    Compare { one: String, other: String },
+    /// Let other agents know what is in one file
+    Share {
+        file: String,
+        /// Only these agents, instead of all that are on this computer
+        #[arg(short, long, value_delimiter = ',')]
+        agent: Vec<String>,
+        #[command(flatten)]
+        approval: ApprovalArgs,
+    },
+    /// Put back what was there before the last change, or before the one named
+    Undo {
+        change: Option<u64>,
+        #[command(flatten)]
+        approval: ApprovalArgs,
+    },
+}
+
 #[derive(Debug, Args)]
 pub struct SetMembers {
     #[arg(long, value_delimiter = ',')]
@@ -795,6 +835,7 @@ impl Command {
             Self::Start => "start",
             Self::Report => "report",
             Self::Set { .. } => "set",
+            Self::Instructions { .. } => "instructions",
             Self::Init { .. } => "init",
             Self::Tree { .. } => "tree",
             Self::Why { .. } => "why",

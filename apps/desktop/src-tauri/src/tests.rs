@@ -705,3 +705,55 @@ fn the_context_page_knows_what_it_can_open() {
     );
     assert!(world.desk.costs(&["nobody".into()]).is_err());
 }
+
+#[test]
+fn instructions_are_changed_only_if_they_are_those_that_were_seen() {
+    let world = World::new();
+    let desk = &world.desk;
+    let new = desk.guide_text("CLAUDE.md").unwrap();
+    assert!(new.seen.is_none() && new.text.is_empty());
+    let save = |text: &str| desk.save_guide("CLAUDE.md", text, None, &[]);
+    save("Be brief.\n").unwrap();
+    assert!(save("x").is_err());
+    let guides = desk.guides().unwrap();
+    assert_eq!(guides.files[0].readers, ["claude-code"]);
+    desk.undo_guide(guides.changes[0].id).unwrap();
+    assert!(desk.guide_text("CLAUDE.md").unwrap().seen.is_none());
+    assert!(desk.guide_text("../secret").is_err());
+
+    desk.save_guide("AGENTS.md", "Tabs.\n", None, &[]).unwrap();
+    // It is all that Claude Code finds, so it reads it.
+    let plan = desk.plan_guide("AGENTS.md").unwrap();
+    assert!(plan.shares.is_empty());
+    assert_eq!(plan.fine, ["claude-code"]);
+    save("Mine.\n").unwrap();
+    let plan = desk.plan_guide("AGENTS.md").unwrap();
+    assert_eq!(plan.shares[0].kind, "add");
+    desk.share_guide(plan.id).unwrap();
+    assert!(desk.share_guide(plan.id).is_err(), "only once");
+    let lines = desk.compare_guides("AGENTS.md", "CLAUDE.md").unwrap();
+    assert!(lines.iter().any(|line| line.text == "@AGENTS.md"));
+}
+
+#[test]
+fn a_set_is_switched_once() {
+    use crate::sets::{MemberView, SetSwitch};
+    let world = World::new();
+    let plan = world.install("a").unwrap();
+    world.desk.apply(plan.id, false, &[]).unwrap();
+    let choices = world.desk.sets().unwrap().choices;
+    assert_eq!(choices[0].name, "a");
+    world.desk.save_set(None, "Work", choices).unwrap();
+    let plan = world.desk.plan_set("Work", SetSwitch::Off).unwrap();
+    assert_eq!(plan.changes.len(), 1);
+    world.desk.apply_set(plan.id, false).unwrap();
+    assert!(world.desk.apply_set(plan.id, false).is_err());
+    assert_eq!(world.desk.sets().unwrap().sets[0].on, Some(false));
+    let strange = MemberView {
+        kind: "folder".into(),
+        name: "x".into(),
+        agent: None,
+        on: None,
+    };
+    assert!(world.desk.save_set(None, "Bad", vec![strange]).is_err());
+}

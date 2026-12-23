@@ -36,6 +36,8 @@ Add `--json` to any of them to get an answer that is easy to read: `ok`, `data` 
 | Share or remove a server | `prowess server share <name> --agent <agents> --dry-run`, `prowess server remove <name> --dry-run` |
 | Install a plugin | `prowess plugin install <name> --agent <agent> --dry-run` |
 | Turn a set of things on, and the other sets off | `prowess set list`, `prowess set only <name> --dry-run` |
+| See which agent reads which file with instructions | `prowess instructions` |
+| Let all agents read one of them | `prowess instructions share AGENTS.md --dry-run` |
 | Check for danger signs | `prowess audit` |
 | Find what is broken | `prowess doctor` |
 | See what fills the context | `prowess context` |

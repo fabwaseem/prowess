@@ -1648,6 +1648,38 @@ fn a_project_lists_the_plugins_it_needs() {
 }
 
 #[test]
+fn instructions_are_shared_and_put_back() {
+    let world = World::new();
+    world.write("home/.gemini/settings.json", "{}");
+    world.write("home/.local/bin/claude", "");
+    world.write("home/.local/bin/claude.exe", "");
+    world.write("project/AGENTS.md", "Use tabs.\n");
+    world.write("project/CLAUDE.md", "Mine.\n");
+    let list = world.json(&["instructions"], 0);
+    let file = &list["files"][0];
+    assert_eq!(file["name"], "AGENTS.md");
+    let passed = file["passed_over"].as_array().unwrap();
+    assert!(passed.contains(&"claude-code".into()), "{file}");
+    let run = world.run(&["instructions", "compare", "AGENTS.md", "CLAUDE.md"]);
+    assert!(run.out.contains("+ Mine."), "{}", run.out);
+
+    let share = ["instructions", "share", "AGENTS.md", "-a", "claude"];
+    assert_ne!(world.run(&share).code, 0);
+    assert_eq!(read(&world.path("project/CLAUDE.md")), "Mine.\n");
+    let done = world.json(&[&share[..], &["--yes"]].concat(), 0);
+    assert_eq!(done["plan"]["shares"][0]["kind"], "add");
+    let shared = read(&world.path("project/CLAUDE.md"));
+    assert_eq!(shared, "@AGENTS.md\n\nMine.\n");
+    world.json(&["instructions", "undo", "--yes"], 0);
+    assert_eq!(read(&world.path("project/CLAUDE.md")), "Mine.\n");
+    let other = world.json(
+        &["instructions", "show", "../../home/.gemini/settings.json"],
+        1,
+    );
+    assert_eq!(other["code"], "not-found");
+}
+
+#[test]
 fn a_set_is_turned_on_and_off_as_one() {
     let world = World::new();
     let state = || {

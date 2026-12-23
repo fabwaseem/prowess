@@ -651,6 +651,9 @@ impl From<&HistoryRecord> for Change {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::instructions::{
+        GuideChange, GuideFile, GuidePlan, GuideShare, GuideText, GuidedAgent, Guides,
+    };
     use crate::plugins::{
         PluginCard, PluginOrder, PluginParts, PluginPlanView, PluginQuery, PluginRequest,
         PluginRow, PluginShelf, PluginSigns, PluginSource, Plugins,
@@ -682,6 +685,13 @@ mod tests {
             WantedRow::decl(&config),
             WantedServer::decl(&config),
             WantedPlugin::decl(&config),
+            GuideFile::decl(&config),
+            GuidedAgent::decl(&config),
+            GuideChange::decl(&config),
+            Guides::decl(&config),
+            GuideText::decl(&config),
+            GuideShare::decl(&config),
+            GuidePlan::decl(&config),
             Update::decl(&config),
             Rules::decl(&config),
             Change::decl(&config),

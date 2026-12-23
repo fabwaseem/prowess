@@ -15,6 +15,7 @@ mod download;
 mod error;
 mod fsx;
 mod growth;
+mod instructions;
 mod inventory;
 mod known;
 mod links;
@@ -53,6 +54,10 @@ pub use cost::{AgentCost, Part, PartKind};
 pub use doctor::{Check, CheckLevel};
 pub use error::EngineError;
 pub use growth::{Grain, momentum};
+pub use instructions::{
+    Instructed, InstructionChange, InstructionFile, InstructionText, Instructions, Share,
+    ShareKind, SharePlan,
+};
 pub use inventory::{Installed, Inventory, TargetState, TargetStatus, Unmanaged};
 pub use lockfile::{LockEntry, Lockfile};
 pub use manifest::{Drift, Manifest};

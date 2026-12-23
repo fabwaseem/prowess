@@ -195,6 +195,7 @@ For skills:
 | `prowess source add owner/repo`, `search words` | Search your sources offline |
 | `prowess recommend` | Find skills that fit this project |
 | `prowess set` | Turn skills, servers and plugins on and off together |
+| `prowess instructions` | See which agent reads which `AGENTS.md` or `CLAUDE.md`, and share one with all |
 | `prowess report` | Facts for a bug report, without anything private |
 | `prowess suggestions` | Accept or dismiss what your agents asked for |
 | `prowess create`, `pack` | Write a skill, or prepare skills for a website |

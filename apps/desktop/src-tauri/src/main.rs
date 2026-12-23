@@ -10,6 +10,7 @@ mod accepted;
 mod cost;
 mod desk;
 mod discover;
+mod instructions;
 mod look;
 mod own;
 mod plugins;
@@ -27,6 +28,7 @@ mod view;
 
 use cost::CostView;
 use desk::Desk;
+use instructions::{GuidePlan, GuideText, Guides};
 use plugins::{PluginPlanView, PluginQuery, PluginRequest, PluginShelf, PluginSigns, Plugins};
 use prowess_engine::Engine;
 use server_shelf::{ServerQuery, ServerShelf};
@@ -328,6 +330,47 @@ fn whole_server_list(desk: State<'_, Desk>) -> Answer<()> {
 }
 
 #[tauri::command(async)]
+fn guides(desk: State<'_, Desk>) -> Answer<Guides> {
+    desk.guides()
+}
+
+#[tauri::command(async)]
+fn guide_text(desk: State<'_, Desk>, name: String) -> Answer<GuideText> {
+    desk.guide_text(&name)
+}
+
+#[tauri::command(async)]
+fn save_guide(
+    desk: State<'_, Desk>,
+    name: String,
+    text: String,
+    seen: Option<String>,
+    also: Vec<String>,
+) -> Answer<()> {
+    desk.save_guide(&name, &text, seen.as_deref(), &also)
+}
+
+#[tauri::command(async)]
+fn compare_guides(desk: State<'_, Desk>, one: String, other: String) -> Answer<Vec<DiffLine>> {
+    desk.compare_guides(&one, &other)
+}
+
+#[tauri::command(async)]
+fn plan_guide(desk: State<'_, Desk>, name: String) -> Answer<GuidePlan> {
+    desk.plan_guide(&name)
+}
+
+#[tauri::command(async)]
+fn share_guide(desk: State<'_, Desk>, id: u32) -> Answer<()> {
+    desk.share_guide(id)
+}
+
+#[tauri::command(async)]
+fn undo_guide(desk: State<'_, Desk>, id: u64) -> Answer<()> {
+    desk.undo_guide(id)
+}
+
+#[tauri::command(async)]
 fn sets(desk: State<'_, Desk>) -> Answer<Sets> {
     desk.sets()
 }
@@ -523,6 +566,13 @@ fn main() {
             look_in_file,
             stop,
             report,
+            guides,
+            guide_text,
+            save_guide,
+            compare_guides,
+            plan_guide,
+            share_guide,
+            undo_guide,
             sets,
             save_set,
             delete_set,

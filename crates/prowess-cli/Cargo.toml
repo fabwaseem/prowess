@@ -27,6 +27,7 @@ prowess-engine.workspace = true
 prowess-plugins.workspace = true
 prowess-servers.workspace = true
 prowess-source.workspace = true
+similar = "3.3.0"
 terminal_size.workspace = true
 unicode-width.workspace = true
 

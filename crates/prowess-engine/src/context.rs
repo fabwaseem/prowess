@@ -94,6 +94,7 @@ impl Engine {
             claude_config_dir: variable("CLAUDE_CONFIG_DIR").map(PathBuf::from),
             moved: prowess_servers::variables()
                 .chain(prowess_plugins::variables())
+                .chain(prowess_agents::guide_variables())
                 .filter_map(|name| Some((name, PathBuf::from(variable(name)?))))
                 .collect(),
             path: {

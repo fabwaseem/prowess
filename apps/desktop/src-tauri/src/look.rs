@@ -347,7 +347,7 @@ fn describe(files: &FileSet, findings: Vec<FindingView>) -> Details {
     }
 }
 
-fn difference(old: &str, new: &str) -> Vec<DiffLine> {
+pub(crate) fn difference(old: &str, new: &str) -> Vec<DiffLine> {
     let diff = TextDiff::from_lines(old, new);
     let mut lines = Vec::new();
     for group in diff.grouped_ops(CONTEXT) {

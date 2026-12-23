@@ -6,6 +6,7 @@ mod change;
 mod check;
 mod cost;
 mod discover;
+mod instructions;
 mod look;
 mod mcp;
 mod migrate;
@@ -54,6 +55,7 @@ pub fn run(command: Command, ui: &Ui) -> Result<Outcome, Failure> {
         Command::Start => app.first_look(),
         Command::Report => app.report(),
         Command::Set { command, global } => app.sets(command, global),
+        Command::Instructions { command, global } => app.instructions(command, global),
         Command::Init { agent } => app.init(&agent),
         Command::Install(args) => app.install(args),
         Command::Adopt {

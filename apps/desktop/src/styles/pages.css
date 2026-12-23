@@ -481,3 +481,32 @@ div.nothing { display: grid; justify-items: center; gap: 12px; }
 .set-columns legend { padding: 0 0 6px; font-weight: 600; }
 .set-columns label { display: flex; align-items: center; gap: 8px; padding: 5px 0; }
 .set-columns label > span:first-of-type { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Instructions */
+.guides { display: grid; grid-template-columns: minmax(190px, 250px) minmax(0, 1fr); gap: 18px; height: calc(100vh - 212px); min-height: 340px; }
+.guides nav { overflow: auto; }
+.guides nav h2 { margin: 16px 0 6px; padding: 0 10px; font-size: 12px; color: var(--soft); }
+.guide-row { display: grid; justify-content: start; justify-items: start; gap: 3px; width: 100%; height: auto; padding: 8px 10px; border-color: transparent; background: none; box-shadow: none; text-align: left; }
+.guide-row:hover { background: var(--hover); }
+.guide-row[aria-current] { border-color: var(--line); background: var(--raised); box-shadow: var(--lift); }
+.guide-row b { overflow-wrap: anywhere; }
+.guide-row b i { display: inline-block; width: 7px; height: 7px; margin-left: 7px; border-radius: 50%; background: var(--amber); vertical-align: 1px; }
+.guide-row small { color: var(--soft); font-weight: 400; }
+.guide-readers { display: flex; align-items: center; gap: 5px; min-width: 0; max-width: 100%; }
+.guide-readers small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.guide-without li { display: flex; align-items: center; gap: 8px; padding: 4px 10px; color: var(--soft); }
+.guides section { display: flex; flex-direction: column; gap: 9px; min-width: 0; min-height: 0; }
+.guide-tools { display: flex; gap: 8px; margin-left: auto; }
+.guide-tools .topic, .guide-head .topic { width: auto; margin: 0; }
+.guides .hint { margin: 0; }
+.guide-head { display: flex; align-items: center; gap: 8px; min-height: 32px; }
+.guide-head h2 { flex: 1; margin: 0; overflow-wrap: anywhere; }
+.guides textarea { flex: 1; width: 100%; min-height: 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--raised); font-size: 12.5px; line-height: 1.6; resize: none; }
+.guides footer { display: flex; align-items: center; gap: 8px; }
+.guides footer > :first-child { flex: 1; }
+.guide-shares, .guide-changes { display: grid; gap: 4px; }
+.guide-shares li, .guide-changes li { display: flex; align-items: center; gap: 11px; padding: 7px 0; }
+.guide-shares div, .guide-changes div { display: grid; flex: 1; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.guide-shares small, .guide-changes small { color: var(--soft); }
+.guide-compare { overflow: auto; max-height: 65vh; padding: 0 20px 18px; }
+.guide-changes { overflow: auto; max-height: 50vh; padding: 0 20px 16px; }

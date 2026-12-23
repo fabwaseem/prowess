@@ -13,6 +13,7 @@ export type Page =
   | "Discover skills"
   | "Discover MCP servers"
   | "Discover plugins"
+  | "Instructions"
   | "Sets"
   | "Agents"
   | "Project"

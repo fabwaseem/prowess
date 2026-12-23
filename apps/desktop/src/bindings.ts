@@ -83,6 +83,52 @@ state: string, };
 
 export type WantedPlugin = { agent: string, id: string, isHere: boolean, };
 
+export type GuideFile = { name: string, path: string, bytes: number, 
+/**
+ * The same for files that say the same. `null` if it cannot be opened.
+ */
+same: string | null, readers: Array<string>, 
+/**
+ * Agents that would read it, but another file comes first for them.
+ */
+passedOver: Array<string>, tooLongFor: Array<string>, 
+/**
+ * One of many in a folder. It may be only for certain files.
+ */
+rule: boolean, };
+
+export type GuidedAgent = { agent: string, reads: Array<string>, 
+/**
+ * The file that belongs to it.
+ */
+main: string | null, note: string | null, };
+
+export type GuideChange = { id: number, 
+/**
+ * Seconds since 1970.
+ */
+time: number, files: Array<string>, };
+
+export type Guides = { files: Array<GuideFile>, agents: Array<GuidedAgent>, changes: Array<GuideChange>, };
+
+export type GuideText = { name: string, text: string, 
+/**
+ * Says which text this is. `null` if there is no such file yet.
+ */
+seen: string | null, };
+
+export type GuideShare = { agent: string, file: string, 
+/**
+ * `refer`, `add` or `copy`.
+ */
+kind: string, };
+
+export type GuidePlan = { id: number, from: string, shares: Array<GuideShare>, fine: Array<string>, 
+/**
+ * The agent, and why nothing is done for it.
+ */
+left: Array<[string, string]>, };
+
 export type Update = { name: string, 
 /**
  * Whether updating would bring it.

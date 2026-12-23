@@ -129,6 +129,12 @@ pub enum EngineError {
     AlreadyInstalled(String),
     #[error("there is no set called `{0}` here")]
     NoSuchSet(String),
+    #[error("no agent reads a file called `{0}` here")]
+    NoInstructions(String),
+    #[error("{0} was changed by someone else meanwhile; look at it again")]
+    InstructionsChanged(String),
+    #[error("{0} is a link that leads out of the project, so Prowess leaves it alone")]
+    OutsideProject(String),
     #[error("there is already a set called `{0}` here")]
     SetExists(String),
     #[error("`{0}` is not a name for a set; use 1 to 40 characters")]
@@ -221,7 +227,9 @@ impl EngineError {
             Self::BadName(_) | Self::BadSetName(_) => "usage",
             Self::NotReady(_) => "invalid-skill",
             Self::TooManySuggestions(_) => "too-many",
-            Self::NoSuchSuggestion(_) | Self::NoSuchSet(_) => "not-found",
+            Self::NoSuchSuggestion(_) | Self::NoSuchSet(_) | Self::NoInstructions(_) => "not-found",
+            Self::InstructionsChanged(_) => "changed",
+            Self::OutsideProject(_) => "refused",
             Self::AlreadyInstalled(_) => "installed",
             Self::Server(ServerError::NotFound(_)) | Self::NoSuchServer(_) => "not-found",
             Self::Server(ServerError::Missing(_) | ServerError::NotAChoice { .. })
