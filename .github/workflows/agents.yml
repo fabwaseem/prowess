@@ -33,7 +33,7 @@ jobs:
             packages: "@anthropic-ai/claude-code @openai/codex @github/copilot @google/gemini-cli"
             run: cargo test --locked -p prowess-engine --test plugins -- --nocapture
           - name: skills
-            packages: "@anthropic-ai/claude-code opencode-ai"
+            packages: "@anthropic-ai/claude-code @opencode/cli"
             run: bash scripts/verify-agents.sh
           - name: servers
             container: verify-servers.sh
