@@ -6,7 +6,7 @@
 
 **One place for everything your AI agents use: skills, MCP servers and plugins.**
 
-Find, install, update, check and remove them for Claude Code, OpenAI Codex, GitHub Copilot, Gemini CLI, OpenCode, Cline and more, from one desktop app or the command line.
+Find, install, update, check and remove them for Claude Code, OpenAI Codex, GitHub Copilot, Gemini CLI, OpenCode, Cursor and 24 more agents, from one desktop app or the command line.
 
 [![Release](https://img.shields.io/github/v/release/fabwaseem/prowess?color=c77700)](https://github.com/fabwaseem/prowess/releases)
 [![CI](https://github.com/fabwaseem/prowess/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/fabwaseem/prowess/actions/workflows/ci.yml)
@@ -40,6 +40,8 @@ Every agent keeps these in different places, and nothing tells you what is there
 - **Plugins.** The public lists for Claude Code, Codex, Copilot, Gemini CLI, Qwen Code, Grok Build and Factory Droid, and the marketplaces you have added.
 - **The same everywhere.** Topics, filters and sorting work alike, and `prowess discover` looks through all three.
 
+![Skills in the Prowess desktop app, the most installed first, with topics, filters and danger signs](docs/images/discover-skills.png)
+
 ![MCP servers of the official registry in the Prowess desktop app, sorted by GitHub stars, with topics and filters](docs/images/discover-servers.png)
 
 **Manage**
@@ -49,6 +51,8 @@ Every agent keeps these in different places, and nothing tells you what is there
 - **Undo.** Changes to skills and MCP servers can be taken back. Skills you edited are not overwritten unless you say so, and then a backup is kept. If a change is interrupted, the next command repairs it.
 - **Versions and dependencies.** Ask for a version range, update when you want to, and let skills require other skills.
 - **Conflict detection.** Claude Code prefers your personal copy of a skill, OpenCode the project's. `prowess doctor` tells you which one each agent uses.
+
+![A skill in the Prowess desktop app: which agents can use it, its instructions, files and safety check](docs/images/skill.png)
 
 **Stay safe**
 
@@ -201,7 +205,7 @@ Prowess shows which files it will change, leaves everything else in them as it i
 
 ### Manage plugins
 
-![Plugins for Claude Code and Codex in the Prowess desktop app, the most popular first](docs/images/discover-plugins.png)
+![Plugins for Claude Code in the Prowess desktop app, the most popular first](docs/images/discover-plugins.png)
 
 ```sh
 prowess plugin list                                           # of every agent, and what is in them
