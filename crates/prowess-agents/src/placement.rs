@@ -165,9 +165,11 @@ mod tests {
             [
                 ".agents/skills",
                 ".claude/skills",
+                ".codebuddy/skills",
                 ".kiro/skills",
                 ".qoder/skills",
-                ".trae/skills"
+                ".trae/skills",
+                ".zcode/skills"
             ]
         );
     }

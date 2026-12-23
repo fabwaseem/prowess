@@ -8,7 +8,7 @@ use super::change::global_flag;
 use crate::args::{AddServer, ChangeArgs, ServerCommand};
 use crate::failure::{Failure, Outcome, exit};
 use crate::ui::{BOLD, CYAN, DIM, GREEN, RED, YELLOW, clean, count, paint, path, severity};
-use prowess_agents::{AGENTS, Agent};
+use prowess_agents::Agent;
 use prowess_engine::{EngineError, ScopeContext, ServerAction, ServerCopy, ServerPlan, StepKind};
 use prowess_servers::{Finding, Link, Offer, Status, Upkeep, Value, Way};
 use serde_json::json;
@@ -422,7 +422,7 @@ impl App<'_> {
     ) -> Result<Outcome, Failure> {
         let context = self.scope(change.scope.global)?;
         let agents: Vec<&'static Agent> = if wanted.is_empty() {
-            AGENTS.iter().collect()
+            prowess_agents::agents()
         } else {
             self.choose_agents(wanted, &context)?
         };

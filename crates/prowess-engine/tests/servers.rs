@@ -213,7 +213,13 @@ fn a_project_gets_as_few_files_as_possible() {
     assert!(!world.path("project/.github/mcp.json").exists());
     assert_eq!(
         world.having(&project, "tool"),
-        ["claude-code", "github-copilot", "qoder"]
+        [
+            "claude-code",
+            "codebuddy",
+            "github-copilot",
+            "minimax",
+            "qoder"
+        ]
     );
 
     let plan =

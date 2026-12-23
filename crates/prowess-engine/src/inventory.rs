@@ -9,7 +9,7 @@ use crate::fsx::is_link;
 use crate::lockfile::LockEntry;
 use crate::ops::parallel;
 use crate::plan::{Folder, read_folder};
-use prowess_agents::{AGENTS, Scope};
+use prowess_agents::{Scope, agents};
 use prowess_core::{FileSet, SKILL_FILE};
 use serde::Serialize;
 use std::collections::BTreeSet;
@@ -61,8 +61,8 @@ pub struct TargetStatus {
 }
 
 pub(crate) fn all_dirs(scope: Scope) -> BTreeSet<&'static str> {
-    AGENTS
-        .iter()
+    agents()
+        .into_iter()
         .flat_map(|agent| agent.dirs(scope))
         .copied()
         .collect()
@@ -129,8 +129,8 @@ impl ScopeContext {
             .skills
             .into_values()
             .map(|entry| Installed {
-                visible_to: AGENTS
-                    .iter()
+                visible_to: agents()
+                    .into_iter()
                     .filter(|agent| {
                         agent
                             .dirs(self.scope)

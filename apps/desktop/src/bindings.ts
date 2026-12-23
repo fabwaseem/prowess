@@ -19,7 +19,11 @@ export type AgentRow = { id: string, name: string, found: boolean,
 /**
  * Tried with the real program, not only read about.
  */
-tested: boolean, program: string | null, settings: string | null, 
+tested: boolean, 
+/**
+ * The user has described it.
+ */
+own: boolean, program: string | null, settings: string | null, 
 /**
  * Where it looks for skills here, its own folder first.
  */

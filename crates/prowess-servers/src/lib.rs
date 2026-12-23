@@ -25,7 +25,7 @@ pub use entry::Entry;
 pub use file::{File, Raw};
 pub use paste::{Draft, understand};
 pub use registry::{Field, Offer, Registry, Status, Way, WayKind, short_name};
-pub use store::{STORES, Store, store, variables};
+pub use store::{STORES, Store, store, stores, variables};
 pub use trial::{ServedSkill, Setting, Tool, Trial, Trouble};
 pub use upkeep::{Index, Indexes, Release, State, Upkeep};
 pub use value::Value;

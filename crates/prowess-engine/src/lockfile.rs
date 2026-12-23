@@ -3,7 +3,7 @@
 
 use crate::error::{EngineError, IoContext};
 use crate::resolve::Requirement;
-use prowess_agents::{AGENTS, Scope};
+use prowess_agents::{Scope, agents};
 use prowess_core::{check_relative_path, is_valid_name};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -157,12 +157,12 @@ fn check_entry(entry: &LockEntry, scope: Scope) -> Result<(), String> {
     for target in entry.targets.iter().chain(&entry.disabled) {
         // Removing a skill deletes `target/name`, so only folders that belong
         // to a known agent are accepted.
-        if !AGENTS
-            .iter()
+        if !agents()
+            .into_iter()
             .any(|agent| agent.dirs(scope).contains(&target.as_str()))
         {
             return Err(format!(
-                "`{}` is not a skills folder of any known agent",
+                "`{}` is not a skills folder of any known agent. If it belongs to a program of your own, describe that with `prowess agents add`",
                 target.escape_debug()
             ));
         }

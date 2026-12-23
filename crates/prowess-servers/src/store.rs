@@ -4,8 +4,9 @@
 //! Where each agent keeps its servers, and in which words.
 
 use crate::style::Words;
-use prowess_agents::Environment;
+use prowess_agents::{Environment, OwnAgent, agents, own_agent};
 use std::path::PathBuf;
+use std::sync::Mutex;
 
 /// How an agent reads its servers. See COMPATIBILITY.md for the sources.
 #[derive(Debug)]
@@ -418,6 +419,61 @@ pub static STORES: &[Store] = &[
         words: Words::Trae,
         switch: Switch::None,
     },
+    Store {
+        agent: "codebuddy",
+        user: UserFile {
+            moved_by: &[("CODEBUDDY_CONFIG_DIR", ".mcp.json")],
+            usual: &[
+                ".codebuddy/.mcp.json",
+                ".codebuddy/mcp.json",
+                ".codebuddy.json",
+            ],
+        },
+        project: &[".mcp.json", "mcp.json"],
+        words: Words::Claude,
+        switch: Switch::None,
+    },
+    Store {
+        agent: "minimax",
+        user: UserFile {
+            moved_by: &[("MINIMAX_DATA_DIR", "mcp.json")],
+            usual: &[".minimax/mcp.json"],
+        },
+        project: &[".mcp.json"],
+        words: Words::MiniMax,
+        switch: Switch::Key("enabled", false),
+    },
+    Store {
+        agent: "oh-my-pi",
+        user: UserFile {
+            moved_by: &[("PI_CODING_AGENT_DIR", "mcp.json")],
+            usual: &[".omp/agent/mcp.json"],
+        },
+        project: &[".omp/mcp.json"],
+        words: Words::OhMyPi,
+        switch: Switch::Key("enabled", false),
+    },
+    Store {
+        agent: "mimo",
+        user: UserFile {
+            moved_by: &[
+                ("MIMOCODE_HOME", "config/mimocode.jsonc"),
+                ("XDG_CONFIG_HOME", "mimocode/mimocode.jsonc"),
+            ],
+            usual: &[
+                ".config/mimocode/mimocode.jsonc",
+                ".config/mimocode/mimocode.json",
+            ],
+        },
+        project: &[
+            "mimocode.json",
+            "mimocode.jsonc",
+            ".mimocode/mimocode.json",
+            ".mimocode/mimocode.jsonc",
+        ],
+        words: Words::OpenCode,
+        switch: Switch::Key("enabled", false),
+    },
 ];
 
 const CLAUDE_PACKAGE: &str = "AppData/Local/Packages/Claude_pzs8sxrjxfjjc/LocalCache/Roaming/Claude/claude_desktop_config.json";
@@ -429,7 +485,44 @@ pub fn variables() -> impl Iterator<Item = &'static str> {
 }
 
 pub fn store(agent: &str) -> Option<&'static Store> {
-    STORES.iter().find(|store| store.agent == agent)
+    let known = STORES.iter().find(|store| store.agent == agent);
+    known.or_else(|| own(agent))
+}
+
+/// Those in the table, then those of the user's own agents.
+pub fn stores() -> Vec<&'static Store> {
+    let own = agents().into_iter().filter_map(|agent| own(agent.id));
+    STORES.iter().chain(own).collect()
+}
+
+/// Made once for each, and kept like those in the table.
+static OWN: Mutex<Vec<(OwnAgent, &'static Store)>> = Mutex::new(Vec::new());
+
+fn own(agent: &str) -> Option<&'static Store> {
+    let described = own_agent(agent)?;
+    let user = described.servers.clone()?;
+    let mut made = OWN.lock().unwrap_or_else(|broken| broken.into_inner());
+    if let Some((_, store)) = made.iter().find(|(own, _)| *own == described) {
+        return Some(store);
+    }
+    let forever = |text: String| -> &'static str { Box::leak(text.into_boxed_str()) };
+    let one = |text: String| -> &'static [&'static str] { Box::leak(Box::new([forever(text)])) };
+    let store: &'static Store = Box::leak(Box::new(Store {
+        agent: forever(described.id.clone()),
+        user: UserFile {
+            moved_by: &[],
+            usual: one(user),
+        },
+        project: described.project_servers.clone().map_or(&[], one),
+        words: if described.variables {
+            Words::Own
+        } else {
+            Words::OwnPlain
+        },
+        switch: Switch::None,
+    }));
+    made.push((described, store));
+    Some(store)
 }
 
 impl Store {
@@ -476,6 +569,7 @@ impl Store {
             "kilo" if in_project => {
                 Some("Kilo Code replaces variables only in your own settings, not in a project's")
             }
+            "codebuddy" => Some("CodeBuddy replaces only variables with a name in large letters"),
             "openclaw" => Some("OpenClaw replaces only variables with a name in large letters"),
             _ => None,
         }

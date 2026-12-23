@@ -10,7 +10,7 @@ import { App } from "./App";
 import type { Plugins, ServerCard, ServerShelf, PluginCard, PluginParts, PluginPlanView, PluginRow, Scanned, AgentRow, Details, Overview, PlanView, Query, Shelf, ShelfSkill, SkillRow } from "./bindings";
 
 const agent = (id: string, name: string, found: boolean): AgentRow => ({
-  id, name, found, tested: true, program: null, settings: null, folders: [`.${id}/skills`],
+  id, name, found, tested: true, own: false, program: null, settings: null, folders: [`.${id}/skills`],
 });
 const overview: Overview = {
   project: null,
@@ -1067,6 +1067,18 @@ test("a plugin that the project lists is installed only after it was shown", asy
   await screen.findByRole("dialog");
   expect(asked("plan_plugin")).toEqual([{ request: { kind: "listed", agent: "claude-code", id: "tool@m" } }]);
   expect(asked("apply_plugin")).toEqual([]);
+});
+
+test("a program that Prowess does not know is added as an agent", async () => {
+  const user = userEvent.setup();
+  render(<App start="Agents" />);
+  await user.click(await screen.findByRole("button", { name: "Add an agent" }));
+  const add = screen.getByRole<HTMLButtonElement>("button", { name: "Add" });
+  await user.type(screen.getByLabelText("Name"), "My Tool");
+  expect(add.disabled).toBe(true);
+  await user.type(screen.getByLabelText("Skills folder"), "~/.mytool/skills");
+  await user.click(add);
+  expect(asked("add_own_agent")).toEqual([{ name: "My Tool", skills: "~/.mytool/skills", variables: false }]);
 });
 
 test("a setup is saved, and loaded only after a look", async () => {

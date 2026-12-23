@@ -15,7 +15,7 @@ use crate::policy::Violation;
 use prowess_agents::{Agent, Scope};
 use prowess_audit::Severity;
 use prowess_servers::{
-    Entry, File, Finding, Link, Raw, STORES, ServerError, Store, check, is_server_name, store,
+    Entry, File, Finding, Link, Raw, ServerError, Store, check, is_server_name, store, stores,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -281,13 +281,13 @@ impl Engine {
     pub fn server_agents(&self, context: &ScopeContext) -> Vec<(&'static str, bool)> {
         let takes = |store: &&Store| context.scope == Scope::User || !store.project.is_empty();
         let agent = |store: &Store| (store.agent, store.can_disable());
-        STORES.iter().filter(takes).map(agent).collect()
+        stores().into_iter().filter(takes).map(agent).collect()
     }
 
     /// Every server of every agent. Starts none of them.
     pub fn servers(&self, context: &ScopeContext) -> ServerList {
         let mut list = ServerList::default();
-        for store in STORES {
+        for store in stores() {
             let places = match places(context, store) {
                 Ok(places) => places,
                 Err(error) => {

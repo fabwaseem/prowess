@@ -125,6 +125,11 @@ pub fn run(command: Command, ui: &Ui) -> Result<Outcome, Failure> {
         Command::History { scope } => app.history(scope.global),
         Command::Doctor { fix, yes } => app.doctor(fix, yes),
         Command::Agents {
+            command: Some(command),
+            ..
+        } => app.own_agent(command),
+        Command::Agents {
+            command: None,
             set_default,
             clear_default,
             project,

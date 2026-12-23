@@ -5,15 +5,17 @@
 
 use super::App;
 use super::change::finding_line;
+use crate::args::AgentCommand;
 use crate::failure::{Failure, Outcome};
 use crate::ui::{BOLD, DIM, GREEN, YELLOW, clean, count, paint, path};
-use prowess_agents::{Evidence, detect};
+use prowess_agents::{Evidence, OwnAgent, detect};
 use prowess_audit::audit;
 use prowess_core::{SKILL_FILE, Skill, validate};
 use prowess_engine::{EngineError, Fetched, Selection};
 use prowess_source::{Candidate, SourceSpec};
 use serde_json::json;
 use std::collections::BTreeSet;
+use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 impl App<'_> {
@@ -300,9 +302,11 @@ impl App<'_> {
             let evidence = match detection.agent.evidence {
                 Evidence::Tested => "tested",
                 Evidence::Documented => "from its documentation",
+                Evidence::Own => "described by you",
                 Evidence::Reported => "from other tools, may be wrong",
             };
             let found = match (&detection.executable, &detection.config) {
+                _ if detection.agent.evidence == Evidence::Own => paint(GREEN, "added"),
                 (Some(_), _) => paint(GREEN, "installed"),
                 (None, Some(_)) => paint(YELLOW, "only settings"),
                 (None, None) => paint(DIM, "not found"),
@@ -328,6 +332,52 @@ impl App<'_> {
             .map(|d| json!({ "agent": d.agent, "found": d.found(), "executable": d.executable, "config": d.config }))
             .collect();
         Outcome::ok(json!({ "agents": agents, "default": defaults }))
+    }
+}
+
+impl App<'_> {
+    pub fn own_agent(&self, command: AgentCommand) -> Result<Outcome, Failure> {
+        match command {
+            AgentCommand::Add {
+                name,
+                skills,
+                project_skills,
+                servers,
+                project_servers,
+                variables,
+            } => {
+                let agent = self.engine.add_own_agent(OwnAgent {
+                    id: OwnAgent::id_of(&name),
+                    name,
+                    skills: skills.map(|folder| self.below_home(folder)),
+                    project_skills,
+                    servers: servers.map(|file| self.below_home(file)),
+                    project_servers,
+                    variables,
+                })?;
+                self.ui.say(format!(
+                    "Added {}. Use it with `--agent {}`; it also gets new installs.",
+                    paint(BOLD, agent.name),
+                    agent.id
+                ));
+                Outcome::ok(json!({ "agent": agent }))
+            }
+            AgentCommand::Remove { id } => {
+                self.engine.remove_own_agent(&id)?;
+                self.ui
+                    .say(format!("Forgot {id}. Its files are as they were."));
+                Outcome::ok(json!({ "removed": id }))
+            }
+        }
+    }
+
+    /// The shell has often put the real folder for `~` already.
+    fn below_home(&self, place: String) -> String {
+        let home = &self.engine.environment().home;
+        match Path::new(&place).strip_prefix(home) {
+            Ok(rest) => rest.to_string_lossy().into_owned(),
+            Err(_) => place,
+        }
     }
 }
 

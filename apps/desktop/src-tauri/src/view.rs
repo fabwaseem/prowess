@@ -49,6 +49,8 @@ pub struct AgentRow {
     pub found: bool,
     /// Tried with the real program, not only read about.
     pub tested: bool,
+    /// The user has described it.
+    pub own: bool,
     pub program: Option<String>,
     pub settings: Option<String>,
     /// Where it looks for skills here, its own folder first.

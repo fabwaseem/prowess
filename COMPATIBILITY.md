@@ -47,6 +47,12 @@ Bold marks the directory the vendor treats as native. Every directory listed is 
 | Zed | `zed` | Documented | **`.agents/skills`** | **`~/.agents/skills`** | Project wins |
 | Warp | `warp` | Documented | **`.agents/skills`**, `.warp/skills`, `.claude/skills` and eight more | **`~/.agents/skills`**, `~/.warp/skills`, `~/.claude/skills` and eight more | Both listed |
 | Trae | `trae` | Documented | **`.trae/skills`** | **`~/.trae/skills`** | Not stated |
+| CodeBuddy | `codebuddy` | Documented | **`.codebuddy/skills`** | **`~/.codebuddy/skills`** | Project wins |
+| MiniMax Code | `minimax` | Documented | **`.minimax/skills`**, `.claude/skills`, `.agents/skills` | **`~/.minimax/skills`**, `~/.claude/skills`, `~/.agents/skills`, `~/.codex/skills` | **User wins** |
+| Oh My Pi | `oh-my-pi` | Documented | **`.omp/skills`**, `.claude/skills`, `.agents/skills` | **`~/.omp/agent/skills`**, `~/.agents/skills` | Project wins |
+| MiMo Code | `mimo` | Documented | **`.mimocode/skills`**, `.agents/skills` | **`~/.config/mimocode/skills`**, `~/.mimocode/skills`, `~/.agents/skills` | Project wins |
+| DeepSeek Harness | `deepseek` | Documented | **`.dsh/skills`**, `.agents/skills` | **`~/.dsh/skills`**, `~/.agents/skills` | Project wins |
+| ZCode | `zcode` | Documented | **`.zcode/skills`** | **`~/.zcode/skills`** | Not stated |
 | Continue | — | Unsupported | — | — | — |
 
 ### Real checks
@@ -80,6 +86,10 @@ Notes:
 ### Which agents count as installed
 
 An agent is offered if its program, its desktop app or its editor extension is on the computer. A settings folder alone does not count: it stays behind when an agent is removed, and other tools create some for agents nobody has. `prowess agents` calls that *only settings*. You can still name any agent with `--agent`, or turn it on in the app.
+
+### An agent of your own
+
+`prowess agents add`, or *Add an agent* in the app, describes a program that is not in this list: a folder for skills, a JSON file with `mcpServers`, or both, each for your account and for projects. Prowess treats it like the others and cannot know whether the program reads them. Servers are written with `type`, as for Claude Code. Those that need a variable are refused unless you say that the program replaces `${NAME}`. The description is kept on this computer. A project whose skills are in such a folder can be used only by those who have described it too.
 
 ## Capability support
 
@@ -127,13 +137,18 @@ An agent is offered if its program, its desktop app or its editor extension is o
 | Zed | its own `settings.json` | `.zed/settings.json` | Yes | By documentation only |
 | Warp | `~/.warp/.mcp.json` | `.warp/.mcp.json` | No | By documentation only |
 | Trae | its own `mcp.json` | `.trae/mcp.json` | No | By documentation only |
+| CodeBuddy | `~/.codebuddy/.mcp.json` | `.mcp.json` | No | 2.191.6, Debian, 2026-12-24 |
+| MiniMax Code | `~/.minimax/mcp.json` | `.mcp.json` | Yes | By documentation only; needs an account |
+| Oh My Pi | `~/.omp/agent/mcp.json` | `.omp/mcp.json` | Yes | 19.8.12, Debian, 2026-12-24 |
+| MiMo Code | `~/.config/mimocode/mimocode.jsonc` | `mimocode.json` | Yes | By documentation and source only |
 
-*Checked* on 2026-12-23 means that the real program listed or connected to a server that Prowess had added, with its variables. `scripts/verify-servers.sh` repeats this in a container for Codex, Copilot, Gemini and Cline. `scripts/verify-more-agents.sh` does the same for Droid, Qwen Code, Kilo Code, OpenClaw, Pi, Qoder, Augment and Grok. Roo Code is archived, so servers are not offered for it.
+*Checked* on 2026-12-23 means that the real program listed or connected to a server that Prowess had added, with its variables. `scripts/verify-servers.sh` repeats this in a container for Codex, Copilot, Gemini and Cline. `scripts/verify-more-agents.sh` does the same for Droid, Qwen Code, Kilo Code, OpenClaw, Pi, Qoder, Augment, Grok, CodeBuddy and Oh My Pi. Roo Code is archived, so servers are not offered for it. DeepSeek Harness keeps servers as patches in a YAML of its own, and ZCode does not say how it writes one on the web, so neither is offered.
 
 - **Claude Desktop:** the file takes only programs, and the app reads it only when it starts. Websites are added in its settings, under Connectors. It keeps skills in your account, and extensions (`.mcpb`) in a place of its own; Prowess manages neither. Variables are not replaced as far as its documentation says, so a server that needs one is refused. The Code tab of the app also loads these servers, but the `claude` command does not. For the Windows package, a copy that Windows keeps for it alone counts first, if there is one. That comes from reports of users, not from the documentation.
 - **Qwen Code:** its documentation says that `disabled` turns a server off. The program starts it anyway, so Prowess offers no switch.
 - **Kilo Code:** replaces variables only in your own settings, not in those of a project. Prowess says so when it matters.
-- **OpenClaw:** replaces only variables with a name in large letters.
+- **OpenClaw and CodeBuddy:** replace only variables with a name in large letters.
+- **MiniMax Code:** a server in the `.mcp.json` of a project starts only after `mcode mcp approve <name>`. MiMo Code also takes over servers from Claude Code by itself.
 - **Trae:** its documentation does not name the file for your account. The place comes from other tools and may be wrong.
 - **Goose and Hermes:** their settings are YAML. Prowess changes only the lines of the server and keeps comments. If the file is written in an unusual way, it changes nothing and says so.
 

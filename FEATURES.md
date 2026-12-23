@@ -57,7 +57,7 @@
 
 ## MCP servers
 
-- [x] List, add, share, replace, remove, switch on and off, and undo, for 30 agents. Not every agent can switch a server off
+- [x] List, add, share, replace, remove, switch on and off, and undo, for 34 agents. Not every agent can switch a server off
 - [x] Change, share or remove several skills, servers or plugins at once
 - [x] Find servers whose package or source is deprecated, archived or blocked, for npm and PyPI. Age alone is not taken as a sign. Containers, websites and NuGet are not covered
 - [x] From the official registry, a command, an address, or pasted settings of any agent
@@ -86,7 +86,8 @@
 ## Agents
 
 - [x] Give one agent the skills and MCP servers of another, such as Antigravity those of Gemini CLI. Plugins, hooks and instructions are not part of it
-- [x] 31 agents in the table, detected by their program, app or extension
+- [x] 37 agents in the table, detected by their program, app or extension
+- [x] Own agents: a folder for skills and a JSON file for servers, for the user and in projects
 - [x] Skills checked against the real programs of eleven agents
 - [x] Default agents for the user or for a project: `agents --set-default`
 - [ ] The other agents checked the same way. Some need an account

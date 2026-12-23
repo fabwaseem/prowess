@@ -316,7 +316,10 @@ pub enum Command {
         scope: ScopeArg,
     },
     /// List supported agents and which are on this computer
+    #[command(args_conflicts_with_subcommands = true)]
     Agents {
+        #[command(subcommand)]
+        command: Option<AgentCommand>,
         /// Install for these when --agent is not given
         #[arg(long, value_name = "AGENTS", value_delimiter = ',')]
         set_default: Vec<String>,
@@ -563,6 +566,33 @@ pub enum SetupCommand {
         #[arg(long)]
         allow_critical: bool,
     },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum AgentCommand {
+    /// Describe a program that Prowess does not know, so that it gets skills and MCP servers too
+    #[command(after_help = "Example:
+  prowess agents add \"My Tool\" --skills ~/.mytool/skills --servers ~/.mytool/mcp.json")]
+    Add {
+        name: String,
+        /// Its folder for skills, below your home folder
+        #[arg(long, value_name = "FOLDER")]
+        skills: Option<String>,
+        /// The same inside a project
+        #[arg(long, value_name = "FOLDER")]
+        project_skills: Option<String>,
+        /// Its JSON file with `mcpServers`, below your home folder
+        #[arg(long, value_name = "FILE")]
+        servers: Option<String>,
+        /// The same inside a project
+        #[arg(long, value_name = "FILE")]
+        project_servers: Option<String>,
+        /// It replaces ${NAME} in that file with the variable
+        #[arg(long)]
+        variables: bool,
+    },
+    /// Forget one that you described; its files stay
+    Remove { id: String },
 }
 
 #[derive(Debug, Args)]

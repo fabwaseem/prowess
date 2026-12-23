@@ -1,13 +1,14 @@
 // Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
+import { ArrowRight01Icon, PlusSignIcon } from "@hugeicons/core-free-icons";
 import { Fragment, useId, useState } from "react";
-import { count, takesSkills, type Ask, type Run } from "../api";
+import { api, count, takesSkills, type Ask, type Run } from "../api";
 import type { AgentRow, Overview, Plugins, Servers } from "../bindings";
 import { Connect } from "../parts/Connect";
 import { NO_SKILLS, Unknown, pluginsOf } from "../parts/PluginCount";
 import { AgentIcon, Icon } from "../parts/Icon";
+import { OwnAgentForm } from "../parts/OwnAgentForm";
 import { Successor } from "../parts/Successor";
 
 interface Props {
@@ -19,10 +20,19 @@ interface Props {
   ask: Ask;
   choose: (ids: string[]) => void;
   showSkills: (id: string) => void;
+  /** Reads everything again. */
+  changed: () => Promise<void>;
 }
 
-export function Agents({ overview, servers, plugins, busy, run, ask, choose, showSkills }: Props) {
+export function Agents({ overview, servers, plugins, busy, run, ask, choose, showSkills, changed }: Props) {
   const [open, setOpen] = useState<string>();
+  const [adding, setAdding] = useState(false);
+  const change = (label: string, work: () => Promise<void>, done: string) =>
+    void run(label, async () => {
+      await work();
+      await changed();
+      return done;
+    });
   const { agents, skills, defaultAgents } = overview;
   // One that gets new things belongs to the others, found or not.
   const inUse = ({ id, found }: AgentRow) => found || defaultAgents.includes(id);
@@ -58,6 +68,9 @@ export function Agents({ overview, servers, plugins, busy, run, ask, choose, sho
             fixed={busy || (defaultAgents.length === 1 && defaultAgents[0] === agent.id)}
             set={(on) => choose(on ? [...defaultAgents, agent.id] : defaultAgents.filter((id) => id !== agent.id))}
             showSkills={() => showSkills(agent.id)}
+            forget={() =>
+              change(`Removing ${agent.name}`, () => api.removeOwnAgent(agent.id), `Prowess no longer looks after ${agent.name}. Its files are as they were.`)
+            }
           />
         ))}
       </tbody>
@@ -71,12 +84,27 @@ export function Agents({ overview, servers, plugins, busy, run, ask, choose, sho
           <h1>Agents</h1>
           <p className="soft">{count(found.length, "agent")} found on this computer</p>
         </div>
-        {found.length > 0 && !all && (
-          <button disabled={busy} onClick={() => choose([])}>
-            Turn on all found
+        <div className="head-tools">
+          {found.length > 0 && !all && (
+            <button disabled={busy} onClick={() => choose([])}>
+              Turn on all found
+            </button>
+          )}
+          <button disabled={busy} onClick={() => setAdding(true)}>
+            <Icon of={PlusSignIcon} size={16} />
+            Add an agent
           </button>
-        )}
+        </div>
       </div>
+      {adding && (
+        <OwnAgentForm
+          close={() => setAdding(false)}
+          add={(agent) => {
+            setAdding(false);
+            change(`Adding ${agent.name}`, () => api.addOwnAgent(agent), `Added ${agent.name}. New installs go to it as well.`);
+          }}
+        />
+      )}
       <Successor {...{ overview, servers, busy, ask }} />
       {used.length > 0 ? table(used, "Your agents") : <p className="soft">No agent was found on this computer.</p>}
       {rest.length > 0 && (
@@ -109,11 +137,12 @@ interface RowProps {
   fixed: boolean;
   set: (on: boolean) => void;
   showSkills: () => void;
+  forget: () => void;
 }
 
 /** The numbers of one agent. Where its files are is shown on request. */
-function Row({ agent, sizes, open, toggle, on, fixed, set, showSkills }: RowProps) {
-  const { id, name, tested, program, settings, folders } = agent;
+function Row({ agent, sizes, open, toggle, on, fixed, set, showSkills, forget }: RowProps) {
+  const { id, name, tested, own, program, settings, folders } = agent;
   const more = useId();
   return (
     <Fragment>
@@ -172,9 +201,10 @@ function Row({ agent, sizes, open, toggle, on, fixed, set, showSkills }: RowProp
                 </>
               )}
               <dt>Support</dt>
-              <dd>{tested ? "Tested with the real program" : "Based on its documentation"}</dd>
+              <dd>{own ? "Added by you" : tested ? "Tested with the real program" : "Based on its documentation"}</dd>
             </dl>
             {!!sizes[0] && <button onClick={showSkills}>Show its skills</button>}
+            {own && <button onClick={forget}>Remove from Prowess</button>}
           </td>
         </tr>
       )}

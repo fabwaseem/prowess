@@ -404,6 +404,62 @@ pub static GUIDES: &[Guide] = &[
         reference: "https://docs.trae.ai/ide/rules",
         ..NOTHING
     },
+    Guide {
+        agent: "codebuddy",
+        project: &[
+            &["CODEBUDDY.md", ".codebuddy/CODEBUDDY.md", "AGENTS.md"],
+            &["CODEBUDDY.local.md"],
+        ],
+        user: &[&[".codebuddy/CODEBUDDY.md"]],
+        project_rules: &[".codebuddy/rules"],
+        user_rules: &[".codebuddy/rules"],
+        moved: Some(("CODEBUDDY_CONFIG_DIR", ".codebuddy")),
+        import: Some("@"),
+        reference: "https://www.codebuddy.ai/docs/cli/memory",
+        ..NOTHING
+    },
+    Guide {
+        agent: "oh-my-pi",
+        project: &[
+            &[".omp/AGENTS.md"],
+            &[".omp/RULES.md"],
+            &["AGENTS.md"],
+            &["CLAUDE.md"],
+            &[".claude/CLAUDE.md"],
+            &[".agents/AGENTS.md"],
+        ],
+        user: &[
+            &[".omp/agent/AGENTS.md"],
+            &[".omp/agent/RULES.md"],
+            &[".agents/AGENTS.md"],
+        ],
+        moved: Some(("PI_CODING_AGENT_DIR", ".omp/agent")),
+        note: Some("Its helpers get only RULES.md, not the files named AGENTS.md"),
+        reference: "https://github.com/can1357/oh-my-pi/blob/main/docs/context-files.md",
+        ..NOTHING
+    },
+    Guide {
+        agent: "mimo",
+        project: &[&["AGENTS.md", "CLAUDE.md", "CONTEXT.md"]],
+        user: &[&[".config/mimocode/AGENTS.md", ".claude/CLAUDE.md"]],
+        note: Some("It also reads CLAUDE.md if AGENTS.md is shorter than 500 letters"),
+        reference: "https://github.com/XiaomiMiMo/MiMo-Code/blob/main/packages/cli/src/session/instruction.ts",
+        ..NOTHING
+    },
+    Guide {
+        agent: "deepseek",
+        project: &[
+            &["AGENTS.md"],
+            &["CLAUDE.md"],
+            &["AGENTS.local.md"],
+            &["CLAUDE.local.md"],
+        ],
+        user: &[&[".dsh/AGENTS.md"], &[".agents/AGENTS.md"]],
+        moved: Some(("DSH_HOME", ".dsh")),
+        limit: Some(64 * 1024),
+        reference: "https://github.com/deepseek-ai/deepseek-harness/tree/main/packages/context/agent-instructions",
+        ..NOTHING
+    },
 ];
 
 pub fn guide(agent: &str) -> Option<&'static Guide> {
@@ -474,7 +530,8 @@ mod tests {
     fn every_agent_has_a_guide_or_a_reason() {
         // Claude Desktop has no such file. Roo Code is no longer made, and its
         // documentation is gone.
-        let without = ["claude-desktop", "roo"];
+        // MiniMax Code and ZCode do not say.
+        let without = ["claude-desktop", "roo", "minimax", "zcode"];
         for agent in AGENTS {
             let has = guide(agent.id).is_some();
             assert_ne!(has, without.contains(&agent.id), "{}", agent.id);

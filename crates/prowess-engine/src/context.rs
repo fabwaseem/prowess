@@ -105,6 +105,8 @@ impl Engine {
             home,
         };
         let mut engine = Self::new(state, env);
+        // If the settings are broken, whoever needs them says so.
+        prowess_agents::set_own_agents(engine.own_agents().unwrap_or_default());
         engine.registry = std::env::var("PROWESS_MCP_REGISTRY")
             .ok()
             .filter(|address| !address.is_empty());

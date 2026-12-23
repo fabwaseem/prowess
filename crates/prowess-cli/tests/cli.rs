@@ -383,7 +383,7 @@ fn look_up_commands() {
             .as_array()
             .unwrap()
             .len(),
-        31
+        37
     );
     assert_eq!(world.run(&["doctor"]).code, 0);
     assert_eq!(world.run(&["validate", ".claude/skills/a"]).code, 0);
@@ -2063,4 +2063,48 @@ fn many_skills_are_given_to_an_agent_as_they_are() {
     assert!(codex("two").is_file() && !codex("mine").exists());
     assert_eq!(world.run(&["rollback", "--yes"]).code, 0);
     assert!(!codex("one").exists() && !codex("two").exists());
+}
+
+#[test]
+fn an_agent_that_prowess_does_not_know() {
+    let world = World::new();
+    world.write("source/a/SKILL.md", &format!("---\nname: a\n{HEAD}"));
+    let add = |more: &[&str], code| {
+        let args = [
+            &["agents", "add", "My Tool", "--skills", "~/.mytool/skills"],
+            more,
+        ]
+        .concat();
+        world.json(&args, code)
+    };
+    let home = world.path("home/.mytool/mcp.json");
+    let more = ["--servers", home.to_str().unwrap()];
+    assert_eq!(add(&more, 0)["agent"]["id"], "my-tool");
+    assert_eq!(add(&more, 1)["code"], "agent");
+
+    world.json(&["install", "../source", "-g", "--yes", "-a", "my-tool"], 0);
+    assert!(world.path("home/.mytool/skills/a/SKILL.md").exists());
+    let web = "https://x.invalid/mcp";
+    let server = ["server", "add", "t", web, "-g", "--yes", "-a", "my-tool"];
+    world.json(&server, 0);
+    let text = read(&world.path("home/.mytool/mcp.json"));
+    assert!(
+        text.contains("\"mcpServers\"") && text.contains(web),
+        "{text}"
+    );
+    // It gets new things like every agent that is here.
+    let plan = world.json(&["install", "../source", "-g", "--dry-run"], 0);
+    assert!(plan.to_string().contains(".mytool/skills"), "{plan}");
+
+    let gone = ["agents", "remove", "my-tool"];
+    assert_eq!(world.json(&gone, 1)["code"], "agent");
+    world.json(&["remove", "a", "-g", "--yes"], 0);
+    world.json(&gone, 0);
+    assert!(world.path("home/.mytool/mcp.json").exists());
+    assert_eq!(
+        world.json(&["list", "-g"], 0)["scopes"][0]["installed"]
+            .as_array()
+            .map(Vec::len),
+        Some(0)
+    );
 }

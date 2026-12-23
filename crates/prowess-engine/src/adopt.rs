@@ -14,7 +14,7 @@ use crate::inventory::Unmanaged;
 use crate::ops::{Fetched, new_entry, parallel, usable};
 use crate::plan::{Folder, Plan, Planner, Problem, ProblemKind, read_folder};
 use crate::resolve::requirements;
-use prowess_agents::{AGENTS, Scope};
+use prowess_agents::{Scope, agents};
 use prowess_core::{FileSet, Limits, SKILL_FILE, Skill, check_relative_path};
 use prowess_source::{Origin, Requested, Snapshot, SourceError, SourceSpec};
 use serde::Deserialize;
@@ -523,8 +523,8 @@ fn find_match<'a>(
 }
 
 fn readers(scope: Scope, targets: &[String]) -> Vec<String> {
-    AGENTS
-        .iter()
+    agents()
+        .into_iter()
         .filter(|agent| {
             agent
                 .dirs(scope)

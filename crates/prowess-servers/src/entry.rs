@@ -561,6 +561,7 @@ mod tests {
         let entry = words(Words::Codex, &remote());
         assert_eq!(entry["bearer_token_env_var"], "KEY");
         assert_eq!(words(Words::Cline, &remote())["type"], "streamableHttp");
+        assert_eq!(words(Words::MiniMax, &remote())["type"], "streamable-http");
         assert_eq!(words(Words::Devin, &remote())["transport"], "http");
         assert_eq!(words(Words::Claude, &remote())["type"], "http");
         assert_eq!(words(Words::Cursor, &remote()).get("type"), None);
@@ -622,6 +623,11 @@ mod tests {
             json!({"url": "https://x.invalid", "disabled": true}),
         );
         assert!(!cline.enabled && matches!(cline.link, Ok(Link::Sse { .. })));
+        let http = json!({"type": "http", "url": "https://x.invalid"});
+        assert!(matches!(
+            read(Words::MiniMax, http).link,
+            Ok(Link::Http { .. })
+        ));
         assert!(read(Words::Claude, json!({"args": []})).link.is_err());
         assert!(read(Words::Claude, json!("x")).link.is_err());
         let bare = read(Words::Gemini, json!({"command": "a", "env": {"K": "$KEY"}}));

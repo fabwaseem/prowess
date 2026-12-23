@@ -31,6 +31,7 @@ use cost::CostView;
 use desk::Desk;
 use instructions::{GuidePlan, GuideText, Guides};
 use plugins::{PluginPlanView, PluginQuery, PluginRequest, PluginShelf, PluginSigns, Plugins};
+use prowess_agents::OwnAgent;
 use prowess_engine::Engine;
 use server_shelf::{ServerQuery, ServerShelf};
 use servers::{ServerDraft, ServerOffer, ServerPlanView, ServerRequest, Servers, UpkeepView};
@@ -331,6 +332,34 @@ fn whole_server_list(desk: State<'_, Desk>) -> Answer<()> {
     desk.whole_server_list()
 }
 
+/// Its places are checked: they can only be below the home folder or the
+/// project.
+#[tauri::command(async)]
+fn add_own_agent(
+    desk: State<'_, Desk>,
+    name: String,
+    skills: Option<String>,
+    project_skills: Option<String>,
+    servers: Option<String>,
+    project_servers: Option<String>,
+    variables: bool,
+) -> Answer<()> {
+    desk.add_own_agent(OwnAgent {
+        id: OwnAgent::id_of(&name),
+        name,
+        skills,
+        project_skills,
+        servers,
+        project_servers,
+        variables,
+    })
+}
+
+#[tauri::command(async)]
+fn remove_own_agent(desk: State<'_, Desk>, id: String) -> Answer<()> {
+    desk.remove_own_agent(&id)
+}
+
 /// Nothing if the user chose no file. The system has asked before replacing one.
 #[tauri::command(async)]
 fn save_setup(app: AppHandle, desk: State<'_, Desk>) -> Answer<Option<SetupSaved>> {
@@ -612,6 +641,8 @@ fn main() {
             look_in_file,
             stop,
             report,
+            add_own_agent,
+            remove_own_agent,
             save_setup,
             setup_file,
             setup_folder,

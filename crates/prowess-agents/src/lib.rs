@@ -8,6 +8,7 @@ mod detect;
 mod guides;
 mod habit;
 mod installed;
+mod own;
 mod placement;
 mod registry;
 
@@ -15,6 +16,7 @@ pub use detect::{Detection, detect, find_program};
 pub use guides::{GUIDES, Guide, guide, guide_variables};
 pub use habit::{Habit, SkillList, ToolList, habit};
 pub use installed::{app_folders, program_folders};
+pub use own::{OwnAgent, agents, own_agent, set_own_agents};
 pub use placement::place;
 pub use registry::{AGENTS, find};
 
@@ -36,6 +38,8 @@ pub enum Evidence {
     Tested,
     Documented,
     Reported,
+    /// The user has described it.
+    Own,
 }
 
 /// Which copy an agent uses when both scopes hold the same skill name.

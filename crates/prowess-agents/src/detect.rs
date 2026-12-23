@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 use crate::installed;
-use crate::{AGENTS, Agent, Environment, Scope};
+use crate::{Agent, Environment, Evidence, Scope, agents};
 use serde::Serialize;
 use std::collections::HashSet;
 use std::ffi::OsString;
@@ -20,16 +20,17 @@ pub struct Detection {
 impl Detection {
     /// Whether it is installed. Settings alone prove nothing: they stay when an
     /// agent is removed, and other tools write some for agents nobody has.
+    /// One that the user has described is there because they say so.
     pub fn found(&self) -> bool {
-        self.executable.is_some()
+        self.executable.is_some() || self.agent.evidence == Evidence::Own
     }
 }
 
 /// Looks at the search path and home directory. Never runs an agent.
 pub fn detect(env: &Environment) -> Vec<Detection> {
     let programs = Programs::of(env);
-    AGENTS
-        .iter()
+    agents()
+        .into_iter()
         .map(|agent| {
             let config = agent
                 .config_dirs

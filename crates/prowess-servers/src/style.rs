@@ -32,6 +32,8 @@ pub(crate) enum Words {
     Junie,
     Kimi,
     Kiro,
+    MiniMax,
+    OhMyPi,
     OpenClaw,
     OpenHands,
     Pi,
@@ -41,6 +43,11 @@ pub(crate) enum Words {
     Vibe,
     Warp,
     Zed,
+    /// An agent that the user has described. Many read `type`, and the others
+    /// do not mind it.
+    Own,
+    /// The same, but it does not replace variables.
+    OwnPlain,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -254,6 +261,17 @@ static KIRO: Style = Style {
     cwd: false,
     ..COMMON
 };
+static MINIMAX: Style = Style {
+    local: kind("type", "stdio"),
+    http: ("url", kind("type", "streamable-http")),
+    variables: Variables::Values,
+    cwd: false,
+    ..TYPED
+};
+static OH_MY_PI: Style = Style {
+    local: kind("type", "stdio"),
+    ..TYPED
+};
 static OPENCLAW: Style = Style {
     section: &["mcp", "servers"],
     http: ("url", kind("transport", "streamable-http")),
@@ -288,6 +306,11 @@ static ZED: Style = Style {
     cwd: false,
     ..COMMON
 };
+static OWN_PLAIN: Style = Style {
+    variables: Variables::Never,
+    cwd: false,
+    ..TYPED
+};
 static VIBE: Style = Style {
     format: Format::TomlList,
     section: &["mcp_servers"],
@@ -314,7 +337,7 @@ impl Words {
             Self::Amp => &AMP,
             Self::Antigravity => &ANTIGRAVITY,
             // They write it alike.
-            Self::Augment | Self::Qoder => &TYPED,
+            Self::Augment | Self::Qoder | Self::Own => &TYPED,
             Self::Crush => &CRUSH,
             Self::Droid => &DROID,
             Self::Goose => &GOOSE,
@@ -323,6 +346,8 @@ impl Words {
             Self::Junie => &JUNIE,
             Self::Kimi => &KIMI,
             Self::Kiro => &KIRO,
+            Self::MiniMax => &MINIMAX,
+            Self::OhMyPi => &OH_MY_PI,
             Self::OpenClaw => &OPENCLAW,
             Self::OpenHands => &TRANSPORT,
             Self::Pi => &PI,
@@ -331,6 +356,7 @@ impl Words {
             Self::Vibe => &VIBE,
             Self::Warp => &WARP,
             Self::Zed => &ZED,
+            Self::OwnPlain => &OWN_PLAIN,
         }
     }
 }

@@ -51,6 +51,16 @@ import type {
   UpkeepView,
 } from "./bindings";
 
+/** A program that Prowess does not know, as the user describes it. */
+export interface OwnAgent {
+  name: string;
+  skills?: string;
+  projectSkills?: string;
+  servers?: string;
+  projectServers?: string;
+  variables: boolean;
+}
+
 export const api = {
   /** Tells the system which look the window has. True if it draws a material behind the page. */
   dressWindow: (theme: string) => invoke<boolean>("dress_window", { theme }),
@@ -92,6 +102,8 @@ export const api = {
   lookAt: (source: string) => invoke<Offer[]>("look_at", { source }),
   /** Nothing if the user chose no folder. */
   sets: () => invoke<Sets>("sets"),
+  addOwnAgent: (agent: OwnAgent) => invoke<void>("add_own_agent", { ...agent }),
+  removeOwnAgent: (id: string) => invoke<void>("remove_own_agent", { id }),
   /** Nothing if the user chose no file. */
   saveSetup: () => invoke<SetupSaved | null>("save_setup"),
   setupFile: () => invoke<SetupPlanView | null>("setup_file"),

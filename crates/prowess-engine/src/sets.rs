@@ -437,7 +437,7 @@ fn action(on: bool) -> ServerAction {
 }
 
 fn everyone() -> Vec<&'static Agent> {
-    prowess_agents::AGENTS.iter().collect()
+    prowess_agents::agents()
 }
 
 fn place_of(context: &ScopeContext) -> Option<PathBuf> {

@@ -12,7 +12,7 @@ use crate::servers::ServerPlanView;
 use crate::view::{
     AgentRow, Change, Condition, Offer, Overview, PlanView, Request, SkillRow, Source, Wish,
 };
-use prowess_agents::{Agent, Evidence, detect, find};
+use prowess_agents::{Agent, Evidence, OwnAgent, detect, find};
 use prowess_core::FileSet;
 use prowess_engine::{
     Catalog, Copies, Engine, EngineError, Plan, PluginPlan, ScopeContext, Selection, ServerPlan,
@@ -207,6 +207,7 @@ impl Desk {
             // One that the user has turned on is there, wherever it may be.
             found: detection.found() || chosen(detection.agent.id),
             tested: detection.agent.evidence == Evidence::Tested,
+            own: detection.agent.evidence == Evidence::Own,
             program: detection.executable.as_deref().map(display),
             settings: detection.config.as_deref().map(display),
             folders: strings(detection.agent.dirs(context.scope)),
@@ -230,6 +231,17 @@ impl Desk {
     }
 
     /// Whom to install for from now on. None means those on this computer.
+    /// Describes a program that Prowess does not know.
+    pub fn add_own_agent(&self, own: OwnAgent) -> Answer<()> {
+        let _changing = self.no_changes();
+        self.engine.add_own_agent(own).map(|_| ()).map_err(say)
+    }
+
+    pub fn remove_own_agent(&self, id: &str) -> Answer<()> {
+        let _changing = self.no_changes();
+        self.engine.remove_own_agent(id).map_err(say)
+    }
+
     pub fn choose_agents(&self, ids: &[String]) -> Answer<()> {
         self.engine.choose_agents(&known(ids)?).map_err(say)
     }

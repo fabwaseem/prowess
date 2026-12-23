@@ -137,6 +137,8 @@ pub enum EngineError {
     OutsideProject(String),
     #[error("this is not a setup that Prowess can read: {0}")]
     BadSetup(String),
+    #[error("{0}")]
+    BadAgent(String),
     #[error("there is already a set called `{0}` here")]
     SetExists(String),
     #[error("`{0}` is not a name for a set; use 1 to 40 characters")]
@@ -231,6 +233,7 @@ impl EngineError {
             Self::TooManySuggestions(_) => "too-many",
             Self::NoSuchSuggestion(_) | Self::NoSuchSet(_) | Self::NoInstructions(_) => "not-found",
             Self::BadSetup(_) => "setup",
+            Self::BadAgent(_) => "agent",
             Self::InstructionsChanged(_) => "changed",
             Self::OutsideProject(_) => "refused",
             Self::AlreadyInstalled(_) => "installed",
