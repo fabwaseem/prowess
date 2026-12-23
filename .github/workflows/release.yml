@@ -59,6 +59,7 @@ jobs:
     needs: version
     if: needs.version.outputs.tag
     strategy:
+      fail-fast: false # Then only what failed has to run again.
       matrix:
         include:
           # Old ones, as a program needs at least the glibc it was built with.

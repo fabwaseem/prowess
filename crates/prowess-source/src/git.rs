@@ -773,7 +773,9 @@ mod tests {
         let git = Git::new(dir.path().join("cache"));
         let mut command = git.command(None);
         command.args(["-c", &alias, "probe"]);
-        let out = git.run(&mut command, "probe", None, LOCAL_TIMEOUT).unwrap();
+        // PowerShell alone takes 50 seconds for this on GitHub's ARM machines.
+        let patience = Duration::from_secs(300);
+        let out = git.run(&mut command, "probe", None, patience).unwrap();
         let out = String::from_utf8_lossy(&out);
         assert_eq!(out.trim(), "window=0 shared=False");
     }
