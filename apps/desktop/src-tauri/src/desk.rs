@@ -4,6 +4,7 @@
 use crate::discover::Shelves;
 use crate::look::Seen;
 use crate::plugins::PluginShelves;
+use crate::server_shelf::ServerShelves;
 use crate::servers::ServerPlanView;
 use crate::view::{
     AgentRow, Change, Condition, Offer, Overview, PlanView, Request, SkillRow, Source, Wish,
@@ -28,6 +29,8 @@ pub struct Desk {
     changing: Mutex<()>,
     /// Held while the list of all skills is fetched.
     pub(crate) fetching: Mutex<()>,
+    /// The same for the list of all servers.
+    pub(crate) fetching_servers: Mutex<()>,
 }
 
 #[derive(Default)]
@@ -41,7 +44,7 @@ pub(crate) struct State {
     pub wanted_servers: Vec<ServerPlan>,
     /// The same for a change to servers.
     pub pending_server: Option<(u32, ServerPlan, ScopeContext)>,
-    /// What the last search of the MCP registry found.
+    /// The server of the MCP registry that was looked at last.
     pub offers: Vec<prowess_servers::Offer>,
     pub pending_plugin: Option<(u32, PluginPlan, ScopeContext)>,
     /// Every plugin that can be installed, once somebody looked.
@@ -51,6 +54,8 @@ pub(crate) struct State {
     pub seen: Seen,
     /// Every skill there is, once Discover was opened.
     pub shelves: Option<Arc<Shelves>>,
+    /// The same for MCP servers.
+    pub server_shelves: Option<Arc<ServerShelves>>,
     /// Folders the user has chosen since the start, as sources.
     pub folders: BTreeSet<String>,
 }
@@ -74,6 +79,7 @@ impl Desk {
             state: Mutex::default(),
             changing: Mutex::default(),
             fetching: Mutex::default(),
+            fetching_servers: Mutex::default(),
         }
     }
 

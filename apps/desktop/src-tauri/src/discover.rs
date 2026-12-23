@@ -2,55 +2,19 @@
 //! parts. The list has tens of thousands, too many to send to the window.
 
 use crate::desk::{Answer, Desk, RESULTS, say};
+use crate::topics::{group_of, tally};
 use crate::view::{Order, Query, Shelf, ShelfSkill};
 use prowess_engine::{Popular, PopularSkill};
-use serde::Deserialize;
 use std::cmp::Reverse;
-use std::collections::{HashMap, HashSet};
-use std::sync::{Arc, LazyLock};
+use std::collections::HashSet;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 const PART: usize = 60;
 /// Shorter words would find almost everything in the user's own sources.
 const LEAST: usize = 2;
-const OTHER: &str = "Other";
 /// The engine decides whether there is a newer list.
 const FRESH: Duration = Duration::from_secs(60 * 60);
-
-/// The same table gives the skills their icons.
-#[derive(Deserialize)]
-struct Topic {
-    words: String,
-    group: String,
-}
-
-static TOPICS: LazyLock<Vec<Topic>> = LazyLock::new(|| {
-    serde_json::from_str(include_str!("../../src/topics.json"))
-        .expect("the table is part of the app")
-});
-
-/// The group of each word, and which word counts more.
-static WORDS: LazyLock<HashMap<&str, (usize, &str)>> = LazyLock::new(|| {
-    let topics = TOPICS.iter().enumerate();
-    let words = topics.flat_map(|(rank, topic)| {
-        let words = topic.words.split(' ');
-        words.map(move |word| (word, (rank, topic.group.as_str())))
-    });
-    words.collect()
-});
-
-fn known_words(text: &str) -> impl Iterator<Item = (usize, &'static str)> {
-    let words = text.split(|c: char| !c.is_ascii_alphanumeric());
-    words.filter_map(|word| WORDS.get(word).copied())
-}
-
-/// By its name, or else by the first telling word of its description. Both
-/// are in lower case.
-fn group_of(name: &str, description: &str) -> &'static str {
-    let by_name = known_words(name).min();
-    let found = by_name.or_else(|| known_words(description).next());
-    found.map_or(OTHER, |(_, group)| group)
-}
 
 struct Item {
     skill: ShelfSkill,
@@ -136,15 +100,7 @@ impl Shelves {
         }
 
         let in_all_groups = found.len();
-        let mut groups: HashMap<&str, usize> = HashMap::new();
-        for item in &found {
-            *groups.entry(item.group).or_default() += 1;
-        }
-        let mut groups: Vec<_> = groups
-            .into_iter()
-            .map(|(g, n)| (g.to_string(), n))
-            .collect();
-        groups.sort();
+        let groups = tally(found.iter().map(|item| item.group));
         if let Some(group) = &query.group {
             found.retain(|item| item.group == group);
         }

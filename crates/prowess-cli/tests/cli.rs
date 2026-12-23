@@ -1262,6 +1262,79 @@ fn popular_skills_are_listed_and_searched() {
 }
 
 #[test]
+fn discover_looks_through_skills_servers_and_plugins() {
+    let world = World::new();
+    fs::create_dir_all(world.path("home/.claude")).unwrap();
+    world.write("home/.claude/settings.json", "{}");
+    let write = |name: &str, list: serde_json::Value| {
+        world.write(&format!("web/{name}.json"), &list.to_string());
+    };
+    let skill = serde_json::json!({
+        "name": "pg-skill", "description": "For postgres.", "path": "s", "installs": 9, "danger": null,
+    });
+    write(
+        "skills",
+        serde_json::json!({ "version": 2, "made": "2026-12-23", "repositories": [
+            { "source": "o/r", "official": false, "skills": [skill] },
+        ]}),
+    );
+    let server = |name: &str, stars: u64| {
+        serde_json::json!({
+            "name": name, "title": null, "description": "Talks to Postgres.", "runs": ["npm"], "key": true,
+            "updated": "2026-12-01", "repository": null, "stars": stars, "verified": false,
+        })
+    };
+    let servers = [server("io.x/db", 50), server("io.x/postgres", 1)];
+    write(
+        "servers",
+        serde_json::json!({ "version": 1, "made": "2026-12-23", "servers": servers }),
+    );
+    let plugin = |name: &str| serde_json::json!({ "name": name, "source": format!("./{name}"), "description": "Postgres too" });
+    write(
+        "claude-code",
+        serde_json::json!({ "name": "m", "plugins": [plugin("rare"), plugin("liked")] }),
+    );
+    write(
+        "claude-code-installs",
+        serde_json::json!({ "plugins": [{ "plugin": "liked@m", "unique_installs": 7 }] }),
+    );
+    let web = format!("http://{}", serve(world.path("web")));
+    let run = |args: &[&str]| -> Run {
+        let mut command = world.command("project", args);
+        command
+            .env("PROWESS_CATALOGUE", format!("{web}/skills.json"))
+            .env("PROWESS_SERVERS", format!("{web}/servers.json"))
+            .env("PROWESS_PLUGINS", &web);
+        command.output().unwrap().into()
+    };
+    let found = run(&["discover", "POSTGRES", "--json"]);
+    assert_eq!(found.code, 0, "{}", found.err);
+    let found: serde_json::Value = serde_json::from_str(&found.out).unwrap();
+    let found = &found["data"];
+    assert_eq!(found["skills"]["results"][0]["name"], "pg-skill");
+    // The word in its name counts more than stars.
+    assert_eq!(found["servers"]["results"][0]["name"], "io.x/postgres");
+    assert_eq!(found["servers"]["total"], 2);
+    assert_eq!(found["plugins"]["results"][0]["name"], "liked");
+    assert_eq!(found["plugins"]["results"][0]["installs"], 7);
+
+    let only = run(&["discover", "--only", "servers", "--limit", "1"]);
+    assert!(only.out.contains("io.x/db") && !only.out.contains("io.x/postgres"));
+    assert!(!only.out.contains("pg-skill"));
+
+    // What can be had is shown, but it does not pass for everything.
+    fs::remove_file(world.path("web/servers.json")).unwrap();
+    fs::remove_dir_all(world.path("state/cache")).unwrap();
+    let some = run(&["discover", "postgres"]);
+    assert_eq!(some.code, 1);
+    assert!(
+        some.out.contains("pg-skill") && some.err.contains("MCP servers"),
+        "{}",
+        some.err
+    );
+}
+
+#[test]
 fn a_team_shares_its_servers() {
     let world = World::new();
     let list = |extra: &str| {

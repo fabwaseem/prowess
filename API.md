@@ -29,6 +29,8 @@ When several apply, 1 wins. A remote that could not be checked is always 1.
 
 Within schema 1, fields may be added but not removed or changed. `ok` is true when the command did its job, so `outdated` with updates is `ok: true` and exit 5.
 
+`discover` answers with `skills`, `servers` and `plugins`, each `{ "total", "results" }`, and with `failed` for the lists that could not be had. It then exits with 1, and the others are there anyway.
+
 ## MCP
 
 `prowess mcp` is a server over standard input and output, for the project it is started in. It speaks protocol version 2026-07-28 and, with `initialize`, 2025-11-25, 2025-06-18, 2025-03-26 and 2024-11-05.
@@ -50,6 +52,8 @@ Within schema 1, fields may be added but not removed or changed. `ok` is true wh
 | `PROWESS_POLICY` | The organisation's policy. The file has to exist |
 | `PROWESS_MCP_REGISTRY` | Another MCP registry than the official one |
 | `PROWESS_CATALOGUE` | Another address for the list of skills, in the format of `skills.json` |
+| `PROWESS_SERVERS` | Another address for the list of MCP servers, in the format of `servers.json` |
+| `PROWESS_PLUGINS` | Another address for the lists of plugins; `<agent>.json` and `<agent>-installs.json` are added to it |
 | `NO_COLOR` | Disables colour |
 | `CLAUDE_CONFIG_DIR` | Honoured for Claude Code's user directory |
 

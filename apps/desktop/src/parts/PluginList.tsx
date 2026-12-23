@@ -2,7 +2,7 @@ import { Alert02Icon } from "@hugeicons/core-free-icons";
 import type { KeyboardEvent } from "react";
 import { count, isSerious } from "../api";
 import type { FindingView, PluginParts, PluginRow } from "../bindings";
-import { type Ask, keyOf } from "../pages/Plugins";
+import { type AskPlugin as Ask, keyOf } from "../usePluginPlan";
 import { Glyph } from "./Glyph";
 import { AgentIcon, Icon } from "./Icon";
 

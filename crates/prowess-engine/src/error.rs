@@ -138,6 +138,8 @@ pub enum EngineError {
     ServerFailed(String, Box<EngineError>),
     #[error("could not get the list of popular skills: {0}")]
     Popular(String),
+    #[error("could not get the list of MCP servers: {0}")]
+    ServerList(String),
     #[error("none of these agents can take it:\n  {}", .0.join("\n  "))]
     NoTakers(Vec<String>),
     #[error("{} is being changed by another program", .0.display())]
@@ -212,6 +214,7 @@ impl EngineError {
             Self::Server(ServerError::Registry(_)) => "registry",
             Self::Server(_) | Self::ServerFile { .. } => "server-file",
             Self::Popular(_) => "popular",
+            Self::ServerList(_) => "registry",
             Self::Plugin(_) => "plugin",
             Self::ServerLeft(..) | Self::ServerFailed(..) => "server-left",
             Self::NoTakers(_) => "conflict",

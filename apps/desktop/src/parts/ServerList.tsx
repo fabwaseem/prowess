@@ -2,7 +2,7 @@ import { Alert02Icon } from "@hugeicons/core-free-icons";
 import type { KeyboardEvent, MouseEvent } from "react";
 import { count, isSerious } from "../api";
 import type { AgentRow, ServerRow } from "../bindings";
-import type { Ask } from "../pages/Servers";
+import type { AskServer as Ask } from "../useServerPlan";
 import { Glyph } from "./Glyph";
 import { AgentIcon, Icon } from "./Icon";
 

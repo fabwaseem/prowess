@@ -25,8 +25,10 @@ import type {
   ServerDraft,
   ServerOffer,
   ServerPlanView,
+  ServerQuery,
   ServerRequest,
   Servers,
+  ServerShelf,
   Shelf,
   Source,
   Update,
@@ -82,7 +84,12 @@ export const api = {
   apply: (id: number, allowCritical: boolean, also: string[]) => invoke<void>("apply", { id, allowCritical, also }),
   discard: () => invoke<void>("discard"),
   servers: () => invoke<Servers>("servers"),
-  searchServers: (words: string) => invoke<ServerOffer[]>("search_servers", { words }),
+  discoverServers: (query: ServerQuery) => invoke<ServerShelf>("discover_servers", { query }),
+  /** Fetches the list with every server, which can take a minute. */
+  wholeServerList: () => invoke<void>("whole_server_list"),
+  /** Asks the registry what it takes to use a server. */
+  lookAtServer: (name: string) => invoke<ServerOffer>("look_at_server", { name }),
+  openServerPage: (name: string) => invoke<void>("open_server_page", { name }),
   understandServer: (text: string) => invoke<ServerDraft[]>("understand_server", { text }),
   planServer: (request: ServerRequest) => invoke<ServerPlanView>("plan_server", { request }),
   /** `also` are skills to remove as well. */

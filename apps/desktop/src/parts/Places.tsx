@@ -19,7 +19,7 @@ export interface PlacesProps {
   closeProject: () => void;
 }
 
-/** Whose skills are shown: everywhere, or in one project. */
+/** Whose things are shown: everywhere, or in one project. */
 export function Places({ project, busy, openProject, openRecent, closeProject }: PlacesProps) {
   const [recent, setRecent] = useState<string[]>();
   const box = useRef<HTMLDivElement>(null);

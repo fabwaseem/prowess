@@ -1,7 +1,7 @@
 import { Cancel01Icon, CheckmarkCircle02Icon, Delete02Icon, FolderOpenIcon, LinkSquare02Icon, Refresh01Icon } from "@hugeicons/core-free-icons";
 import { api, bySeverity, type Mark, type Run } from "../api";
 import type { FindingView, PluginRow } from "../bindings";
-import type { Ask } from "../pages/Plugins";
+import type { AskPlugin as Ask } from "../usePluginPlan";
 import { Findings } from "./Findings";
 import { Glyph } from "./Glyph";
 import { Icon } from "./Icon";

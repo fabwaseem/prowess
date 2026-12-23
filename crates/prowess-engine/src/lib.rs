@@ -22,6 +22,7 @@ mod policy;
 mod popular;
 mod related;
 mod resolve;
+mod server_list;
 mod servers;
 mod settings;
 mod stack;
@@ -48,6 +49,7 @@ pub use policy::{Policies, Subject, Violation};
 pub use popular::{Popular, PopularSkill};
 pub use related::{Companion, Relation, Why};
 pub use resolve::{Reason, Requirement};
+pub use server_list::{ListedServer, ServerListing};
 pub use servers::{
     ServerAction, ServerCopy, ServerList, ServerPlan, ServerRecord, ServerStep, Skipped, StepKind,
 };

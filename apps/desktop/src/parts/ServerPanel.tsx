@@ -1,7 +1,7 @@
 import { Add01Icon, Cancel01Icon, CheckmarkCircle02Icon, Delete02Icon } from "@hugeicons/core-free-icons";
 import type { AgentRow, FindingView, Relation, ServerAgent, ServerHolder, ServerRow } from "../bindings";
 import { bySeverity, type Mark } from "../api";
-import type { Ask } from "../pages/Servers";
+import type { AskServer as Ask } from "../useServerPlan";
 import { Findings } from "./Findings";
 import { Glyph } from "./Glyph";
 import { AgentIcon, Icon } from "./Icon";

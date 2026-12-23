@@ -1,6 +1,7 @@
 //! Plugins of the agents: listing, finding, installing and switching them.
 
 use super::App;
+use super::discover::{Found, Line, count_of, has_all};
 use crate::args::{ApprovalArgs, PluginArgs, PluginCommand, ReachArg};
 use crate::failure::{Failure, Outcome, exit};
 use crate::ui::{BOLD, DIM, GREEN, YELLOW, clean, count, paint, path, severity, shorten};
@@ -127,6 +128,40 @@ impl App<'_> {
         found.offers
     }
 
+    /// Those with all the words, the ones that have them in their name first.
+    fn fitting_plugins(&self, words: &[String], ids: &[&str]) -> Vec<PluginOffer> {
+        let mut found = self.offers(ids);
+        found.retain(|PluginOffer { offer, .. }| {
+            let title = offer.title.as_deref().unwrap_or_default();
+            let text = format!("{} {title} {}", offer.name, offer.description);
+            has_all(&text.to_lowercase(), words)
+        });
+        found.sort_by_key(|one| !has_all(&one.offer.name.to_lowercase(), words));
+        found
+    }
+
+    pub fn discover_plugins(&self, words: &[String], limit: usize) -> Found {
+        let mut found = self.fitting_plugins(words, &self.agent_ids(&[])?);
+        let total = found.len();
+        found.truncate(limit);
+        let line = |one: &PluginOffer| {
+            let offer = &one.offer;
+            let installs = offer.installs.map(|many| count_of(many, "install"));
+            let stars = offer.stars.map(|many| count_of(many, "star"));
+            let agent = format!("for {}", name_of(one.agent));
+            let notes: Vec<_> = [Some(agent), installs.or(stars)]
+                .into_iter()
+                .flatten()
+                .collect();
+            Line {
+                name: id_of(one),
+                note: notes.join(", "),
+                description: offer.description.clone(),
+            }
+        };
+        Ok((found.iter().map(line).collect(), total, json!(found)))
+    }
+
     fn search_plugins(
         &self,
         words: &[String],
@@ -135,17 +170,7 @@ impl App<'_> {
     ) -> Result<Outcome, Failure> {
         let words: Vec<_> = words.iter().map(|word| word.to_lowercase()).collect();
         let ids = self.agent_ids(agents)?;
-        let mut found = self.offers(&ids);
-        found.retain(|PluginOffer { offer, .. }| {
-            let title = offer.title.as_deref().unwrap_or_default();
-            let text = format!("{} {title} {}", offer.name, offer.description).to_lowercase();
-            words.iter().all(|word| text.contains(word))
-        });
-        let named = |one: &PluginOffer| {
-            let name = one.offer.name.to_lowercase();
-            !words.iter().any(|word| name.contains(word))
-        };
-        found.sort_by_key(|one| (named(one), std::cmp::Reverse(one.offer.stars)));
+        let mut found = self.fitting_plugins(&words, &ids);
         let total = found.len();
         found.truncate(limit);
         for one in &found {

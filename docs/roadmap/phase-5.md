@@ -6,6 +6,8 @@
 
 Websites can also be added to `search`.
 
+Skills, MCP servers and plugins can be discovered in the app and with `discover`. Two workflows make the lists of skills and servers each day.
+
 `pack` turns a folder of skills into such a website: static files for any host. A test installs from one that it made. `create` starts a skill.
 
 **Left:** everything that needs a server someone runs and moderates.

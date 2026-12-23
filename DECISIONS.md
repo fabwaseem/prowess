@@ -45,6 +45,8 @@ Newest last. Changing one means adding an entry that replaces it.
 | D-039 | Plugins are managed too, with each agent's own command, and Prowess shows what is inside before and compares after | People want one place for all that extends their agents. The agents keep records that others must not write | The agent must be installed; no undo; as slow as the agent |
 | D-040 | Connectors are shown and linked, not managed | They live in an online account, and neither Claude nor ChatGPT has an interface for others to change them | One more click for the user |
 | D-041 | The app gets the most installed skills first and all of them later | The full list has 12 MB compressed, which takes minutes on a slow line | Two files to keep in step |
+| D-042 | Skills, MCP servers and plugins are equal: the same places in the sidebar, the same page to find them, and one Home for all | Prowess began with skills, and the rest looked like an addition to it | The names of some commands still come from that time: `install` is for skills |
+| D-043 | MCP servers come from a list that a workflow makes each day, like skills. Stars count only if the publisher owns the repository | The registry cannot sort or filter and knows no popularity, and a file tells nobody what is searched. Anyone can point to a famous repository | A new server appears a day later; one without a repository of its publisher has no number |
 
 ## Differences from the original brief
 

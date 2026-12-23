@@ -1,17 +1,19 @@
 import { Folder01Icon } from "@hugeicons/core-free-icons";
 import { count, type Run } from "../api";
-import type { AgentRow, Overview } from "../bindings";
+import type { AgentRow, Overview, Plugins, Servers } from "../bindings";
 import { Connect } from "../parts/Connect";
 import { AgentIcon, Icon } from "../parts/Icon";
 
 interface Props {
   overview: Overview;
+  servers?: Servers;
+  plugins?: Plugins;
   busy: boolean;
   run: Run;
   choose: (ids: string[]) => void;
 }
 
-export function Agents({ overview, busy, run, choose }: Props) {
+export function Agents({ overview, servers, plugins, busy, run, choose }: Props) {
   const found = overview.agents.filter((agent) => agent.found);
   const others = overview.agents.filter((agent) => !agent.found);
   const { defaultAgents } = overview;
@@ -20,6 +22,10 @@ export function Agents({ overview, busy, run, choose }: Props) {
     <ul className="agents">
       {agents.map((agent) => {
         const skills = overview.skills.filter((skill) => skill.visibleTo.includes(agent.id)).length;
+        const others = [
+          count(servers?.servers.filter((server) => server.copies.some((copy) => copy.agent === agent.id)).length ?? 0, "MCP server"),
+          count(plugins?.plugins.filter((plugin) => plugin.agent === agent.id).length ?? 0, "plugin"),
+        ];
         const byDefault = defaultAgents.includes(agent.id);
         return (
           <li key={agent.id} data-found={agent.found || undefined}>
@@ -31,7 +37,9 @@ export function Agents({ overview, busy, run, choose }: Props) {
               <small>{agent.tested ? "Tested with the real program" : "Support is based on its documentation"}</small>
             </div>
             <span className="agent-count">
-              <b>{skills.toLocaleString()}</b> {skills === 1 ? "skill" : "skills"}
+              {[count(skills, "skill"), ...others].map((text) => (
+                <span key={text}>{text}</span>
+              ))}
             </span>
             <div className="agent-folders">
               {agent.folders.map((folder) => (
@@ -66,7 +74,7 @@ export function Agents({ overview, busy, run, choose }: Props) {
         <div>
           <h1>Agents</h1>
           <p className="soft">
-            {count(found.length, "agent")} found on this computer. New skills go to the ones switched on.
+            {count(found.length, "agent")} found on this computer. New skills and MCP servers go to the ones switched on.
           </p>
         </div>
         <button disabled={busy} onClick={() => choose([])}>

@@ -1,4 +1,5 @@
 import {
+  Add01Icon,
   Cancel01Icon,
   Delete02Icon,
   GridViewIcon,
@@ -14,6 +15,7 @@ import type { Condition, Overview, Scanned, SkillRow, Update } from "../bindings
 import { Empty } from "../parts/Empty";
 import { Icon } from "../parts/Icon";
 import { SkillGrid } from "../parts/SkillGrid";
+import { SkillFilters } from "../parts/SkillFilters";
 import { ORDERS, type Order, SkillList } from "../parts/SkillList";
 import { type Filter, filterName, type Test } from "../place";
 
@@ -25,6 +27,7 @@ export type OpenMenu = (event: MouseEvent, skill: SkillRow) => void;
 interface Props {
   overview: Overview;
   filter: Filter;
+  setFilter: (filter: Filter) => void;
   test: Test;
   scan?: ReadonlyMap<string, Scanned>;
   updates?: ReadonlyMap<string, Update>;
@@ -39,7 +42,7 @@ interface Props {
   discover: () => void;
 }
 
-export function Skills({ overview, filter, test, scan, updates, withServer, selected, busy, ask, show, menu, checkUpdates, discover }: Props) {
+export function Skills({ overview, filter, setFilter, test, scan, updates, withServer, selected, busy, ask, show, menu, checkUpdates, discover }: Props) {
   const [words, setWords] = useState("");
   const [order, setOrder] = useState<Order>({ by: "name", down: false });
   const [grid, setGrid] = useState(() => localStorage.getItem(VIEW) === "grid");
@@ -122,7 +125,7 @@ export function Skills({ overview, filter, test, scan, updates, withServer, sele
     <div className="page library">
       <div className="page-head">
         <div>
-          <h1>{filterName(filter, overview.agents)}</h1>
+          <h1>{filter === "all" ? "Skills" : filterName(filter, overview.agents)}</h1>
           <p className="soft">{shown.length === skills.length ? count(shown.length, "skill") : `${shown.length.toLocaleString()} of ${count(skills.length, "skill")}`}</p>
         </div>
         <div className="tools">
@@ -131,8 +134,8 @@ export function Skills({ overview, filter, test, scan, updates, withServer, sele
             <input
               id="filter"
               type="search"
-              aria-label="Filter skills"
-              placeholder="Filter"
+              aria-label="Search your skills"
+              placeholder="Search"
               value={words}
               onChange={(event) => setWords(event.target.value)}
             />
@@ -155,15 +158,20 @@ export function Skills({ overview, filter, test, scan, updates, withServer, sele
               Updates
             </button>
           )}
+          <button className={ready.length > 0 ? undefined : "primary"} onClick={discover}>
+            <Icon of={Add01Icon} size={16} />
+            Find skills
+          </button>
         </div>
       </div>
 
+      <SkillFilters overview={overview} filter={filter} test={test} choose={setFilter} />
       {grid ? (
         <SkillGrid {...view} />
       ) : (
         <SkillList {...view} order={order} setOrder={setOrder} allChosen={allChosen} chooseAll={chooseAll} />
       )}
-      {shown.length === 0 && <p className="nothing">No skill matches. Try other words, or another group on the left.</p>}
+      {shown.length === 0 && <p className="nothing">No skill matches. Try other words, or another filter.</p>}
 
       {picked.length > 0 && (
         <div className="bulk" role="group" aria-label={`For ${count(picked.length, "chosen skill")}`}>

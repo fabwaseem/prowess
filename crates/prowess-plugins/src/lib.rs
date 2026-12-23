@@ -12,7 +12,9 @@ mod signs;
 
 pub use agents::{Found, find, looks_at, variables};
 pub use files::Files;
-pub use market::{Market, MarketPlace, Offer, Place, SHELVES, Shelf, gallery, markets, understand};
+pub use market::{
+    Market, MarketPlace, Offer, Place, SHELVES, Shelf, counts, gallery, markets, understand,
+};
 pub use orders::{Order, Orders, program};
 pub use parts::{Hook, Parts, parts};
 pub use signs::{Sign, signs};

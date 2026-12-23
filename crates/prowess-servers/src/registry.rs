@@ -317,14 +317,29 @@ fn encode(text: &str) -> String {
 }
 
 /// `server` in `io.github.owner/server`.
-fn short(name: &str) -> &str {
-    name.rsplit('/').next().unwrap_or(name)
+/// What to call a server of the registry. Many are only called `mcp`, which
+/// says nothing next to others, so those get the name of their publisher.
+pub fn short_name(name: &str) -> &str {
+    let (publisher, short) = name.split_once('/').unwrap_or(("", name));
+    if !says_nothing(short) {
+        return short;
+    }
+    let mut parts = publisher.rsplit('.');
+    parts
+        .find(|part| !part.is_empty() && !says_nothing(part))
+        .unwrap_or(short)
+}
+
+fn says_nothing(name: &str) -> bool {
+    ["mcp", "server", "mcp-server", "mcp_server", "mcpserver"]
+        .iter()
+        .any(|word| name.eq_ignore_ascii_case(word))
 }
 
 impl Offer {
     /// What to call it in an agent's file.
     pub fn short_name(&self) -> &str {
-        short(&self.name)
+        short_name(&self.name)
     }
 }
 
@@ -392,7 +407,7 @@ impl<'a> Asked<'a> {
                 '_'
             }
         };
-        let name = format!("{}_{key}", short(self.name))
+        let name = format!("{}_{key}", short_name(self.name))
             .chars()
             .map(plain)
             .collect::<String>();
@@ -792,6 +807,14 @@ mod tests {
         let all = answers(&[("TOKEN", "x"), ("root", "C:/my files")]);
         let (command, _) = local(way.fill(&all).expect("complete"));
         assert!(command.ends_with("serve --root C:/my files"));
+    }
+
+    #[test]
+    fn a_name_says_something() {
+        assert_eq!(short_name("io.github.a/notes"), "notes");
+        assert_eq!(short_name("ai.cloudbrowser/mcp"), "cloudbrowser");
+        assert_eq!(short_name("com.acme.mcp/Server"), "acme");
+        assert_eq!(short_name("mcp"), "mcp");
     }
 
     #[test]

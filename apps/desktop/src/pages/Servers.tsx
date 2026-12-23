@@ -1,59 +1,38 @@
-import { Add01Icon, Alert02Icon, ArrowTurnBackwardIcon } from "@hugeicons/core-free-icons";
-import { useCallback, useEffect, useState } from "react";
+import { Add01Icon, Alert02Icon, ArrowTurnBackwardIcon, FilePasteIcon } from "@hugeicons/core-free-icons";
+import { useEffect, useState } from "react";
 import { api, count, type Mark, type Run } from "../api";
-import type { Overview, Relation, ServerPlanView, ServerRequest, Servers as Found } from "../bindings";
+import type { Overview, Relation, Servers } from "../bindings";
 import { Empty } from "../parts/Empty";
 import { Icon } from "../parts/Icon";
 import { Notice } from "../parts/Notice";
-import { ServerFinder } from "../parts/ServerFinder";
-import { ServerForm, type Wanted } from "../parts/ServerForm";
 import { ServerList } from "../parts/ServerList";
 import { ServerPanel } from "../parts/ServerPanel";
-import { ServerPlan } from "../parts/ServerPlan";
+import { ServerPaste } from "../parts/ServerPaste";
 import { Splitter } from "../parts/Splitter";
+import { serverAgents, useServerPlan } from "../useServerPlan";
 
 interface Props {
   overview: Overview;
-  /** Changes when everything is to be read again. */
-  reads: number;
+  found: Servers;
   busy: boolean;
   run: Run;
   relations: Relation[];
   mark: Mark;
-  /** Where to start: at one server, or at the search for one. */
-  start?: Start;
+  /** The server to start with. */
+  start?: string;
   showSkill: (name: string) => void;
-  /** Skills were removed too. */
+  discover: () => void;
+  /** Reads everything again: skills may have been removed too. */
   changed: () => Promise<void>;
 }
 
-export interface Start {
-  name: string;
-  find: boolean;
-}
-
-export type Ask = (request: ServerRequest) => void;
-
-export function Servers({ overview, reads, busy, run, relations, mark, start, showSkill, changed }: Props) {
-  const [found, setFound] = useState<Found>();
-  const [adding, setAdding] = useState(!!start?.find);
-  const [wanted, setWanted] = useState<Wanted>();
-  const [plan, setPlan] = useState<ServerPlanView>();
-  const [selected, setSelected] = useState<string | undefined>(start?.find ? undefined : start?.name);
-
-  const load = useCallback(async () => setFound(await api.servers()), []);
-  useEffect(() => {
-    // Quiet, because it also follows changes that have just said what they did.
-    load().catch((error) => run("Reading the servers", () => Promise.reject(error)));
-  }, [run, load, reads]);
-  // An agent may have changed its file meanwhile.
-  useEffect(() => {
-    const look = () => {
-      if (!document.querySelector("dialog[open]")) void load().catch(() => undefined);
-    };
-    window.addEventListener("focus", look);
-    return () => window.removeEventListener("focus", look);
-  }, [load]);
+export function ServersPage({ overview, found, busy, run, relations, mark, start, showSkill, discover, changed }: Props) {
+  const [selected, setSelected] = useState(start);
+  const [pasting, setPasting] = useState(false);
+  const { ask, choose, dialogs } = useServerPlan({
+    overview, servers: found, run, changed,
+    done: (plan) => plan.what && setSelected(plan.name),
+  });
   useEffect(() => {
     const press = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !document.querySelector("dialog[open]")) setSelected(undefined);
@@ -62,64 +41,17 @@ export function Servers({ overview, reads, busy, run, relations, mark, start, sh
     return () => window.removeEventListener("keydown", press);
   }, []);
 
-  const ask: Ask = useCallback(
-    (request) => void run("Working out what would change", async () => setPlan(await api.planServer(request))),
-    [run],
-  );
-  const apply = (allowCritical: boolean, also: string[]) =>
-    void run("Making the changes", async () => {
-      if (!plan) return;
-      setPlan(undefined);
-      try {
-        await api.applyServer(plan.id, allowCritical, also);
-      } finally {
-        await load();
-        await changed();
-      }
-      setAdding(false);
-      if (plan.what) setSelected(plan.name);
-      return "Done. Agents notice it when they start again.";
-    });
-  const cancel = () => {
-    setPlan(undefined);
-    void api.discard();
-  };
   const undo = () =>
     void run("Undoing the last change", async () => {
       const what = await api.undoServer();
-      await load();
+      await changed();
       return `Undone: ${what}.`;
     });
 
-  if (!found) return null;
-  // Those on this computer that can have servers here, and any that has one anyway.
-  const holders = new Set(found.servers.flatMap((server) => server.copies.map((copy) => copy.agent)));
   const able = new Set(found.agents.map((agent) => agent.id));
-  const agents = overview.agents.filter((agent) => holders.has(agent.id) || (agent.found && able.has(agent.id)));
+  const agents = serverAgents(overview, found);
   const server = found.servers.find((one) => one.name === selected);
 
-  const dialogs = (
-    <>
-      {wanted && (
-        <ServerForm
-          wanted={wanted}
-          agents={agents.filter((agent) => able.has(agent.id))}
-          start={overview.defaultAgents}
-          plan={ask}
-          close={() => setWanted(undefined)}
-        />
-      )}
-      {plan && <ServerPlan plan={plan} agents={overview.agents} apply={apply} cancel={cancel} />}
-    </>
-  );
-  if (adding) {
-    return (
-      <>
-        <ServerFinder busy={busy} run={run} choose={setWanted} back={() => setAdding(false)} known={found.servers} start={start?.find ? start.name : ""} />
-        {dialogs}
-      </>
-    );
-  }
   return (
     <div className="split">
       <div className="page library">
@@ -137,9 +69,13 @@ export function Servers({ overview, reads, busy, run, relations, mark, start, sh
                 Undo
               </button>
             )}
-            <button className="primary" onClick={() => setAdding(true)}>
+            <button onClick={() => setPasting(true)}>
+              <Icon of={FilePasteIcon} size={15} />
+              From instructions
+            </button>
+            <button className="primary" onClick={discover}>
               <Icon of={Add01Icon} size={16} />
-              Add a server
+              Find servers
             </button>
           </div>
         </div>
@@ -154,8 +90,8 @@ export function Servers({ overview, reads, busy, run, relations, mark, start, sh
               An MCP server lets an agent use something else: your database, a browser, your issue tracker. Add it once
               here, and every agent you choose gets it in its own format.
             </p>
-            <button className="primary" onClick={() => setAdding(true)}>
-              Find a server
+            <button className="primary" onClick={discover}>
+              Find servers
             </button>
           </Empty>
         ) : (
@@ -187,6 +123,7 @@ export function Servers({ overview, reads, busy, run, relations, mark, start, sh
           />
         </>
       )}
+      {pasting && <ServerPaste busy={busy} run={run} choose={choose} close={() => setPasting(false)} />}
       {dialogs}
     </div>
   );

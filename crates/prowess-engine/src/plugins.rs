@@ -14,10 +14,12 @@ use prowess_audit::Severity;
 use prowess_core::{FileSet, Limits};
 use prowess_plugins::{
     Found, Offer, Order, Orders, Parts, Place, Plugin, PluginError, Reach, SHELVES, Shelf, Sign,
-    find, gallery, markets, parts, program, signs, understand,
+    counts, find, gallery, markets, parts, program, signs, understand,
 };
 use prowess_source::{Requested, Snapshot, SourceSpec};
 use serde::Serialize;
+use std::cmp::Reverse;
+use std::collections::HashMap;
 use std::path::Path;
 
 /// Gemini's gallery is the largest, with some 7 MB.
@@ -107,6 +109,23 @@ fn check(plugin: &Plugin) -> (Vec<Sign>, String) {
     (signs(&plugin.parts, files.as_ref()), checksum)
 }
 
+/// The most popular of each agent first. Installs and stars cannot be compared,
+/// and one large list would bury the others, so the agents take turns.
+fn in_turns(mut offers: Vec<PluginOffer>) -> Vec<PluginOffer> {
+    offers.sort_by_key(|one| (one.agent, Reverse((one.offer.installs, one.offer.stars))));
+    let mut turns: HashMap<&str, usize> = HashMap::new();
+    let mut numbered: Vec<_> = offers
+        .into_iter()
+        .map(|one| {
+            let turn = turns.entry(one.agent).or_default();
+            *turn += 1;
+            (*turn, one)
+        })
+        .collect();
+    numbered.sort_by_key(|(turn, _)| *turn);
+    numbered.into_iter().map(|(_, one)| one).collect()
+}
+
 fn project(context: &ScopeContext) -> Option<&Path> {
     (context.scope == Scope::Project).then_some(context.base.as_path())
 }
@@ -137,6 +156,27 @@ impl Engine {
             .collect()
     }
 
+    /// Adds how often each was installed. Without it the list is still good.
+    fn count(&self, shelf: &Shelf, offers: &mut [PluginOffer]) -> Result<(), String> {
+        let Some(public) = shelf.counts else {
+            return Ok(());
+        };
+        let address = match &self.plugin_lists {
+            Some(base) => format!("{base}/{}-installs.json", shelf.agent),
+            None => public.into(),
+        };
+        let copy = format!("{}-installs.json", shelf.agent);
+        let copy = self.cache_path().join("plugins").join(copy);
+        let installs = self.newest(&address, &copy, LARGEST, |text| {
+            let text = std::str::from_utf8(text).map_err(|error| error.to_string())?;
+            counts(text).map_err(|error| error.to_string())
+        })?;
+        for one in offers {
+            one.offer.installs = installs.get(&one.offer.name).copied();
+        }
+        Ok(())
+    }
+
     fn shelf(&self, shelf: &Shelf) -> Result<Vec<PluginOffer>, String> {
         let address = match &self.plugin_lists {
             Some(base) => format!("{base}/{}.json", shelf.agent),
@@ -162,18 +202,28 @@ impl Engine {
     }
 
     /// What the public lists and the user's own marketplaces offer, for these
-    /// agents.
+    /// agents. The most popular first.
     pub fn plugin_offers(&self, agents: &[&str]) -> PluginOffers {
         let wanted = |agent: &str| agents.contains(&agent);
         let shelves: Vec<_> = SHELVES.iter().filter(|s| wanted(s.agent)).collect();
         let mut found = PluginOffers::default();
-        for (shelf, offers) in parallel(shelves, |shelf| self.shelf(shelf)) {
+        let read = |shelf: &&Shelf| {
+            self.shelf(shelf).map(|mut offers| {
+                let counted = self.count(shelf, &mut offers);
+                (offers, counted)
+            })
+        };
+        for (shelf, offers) in parallel(shelves, read) {
+            let name = find_agent(shelf.agent).map_or(shelf.agent, |agent| agent.name);
             match offers {
-                Ok(offers) => found.offers.extend(offers),
-                Err(error) => {
-                    let name = find_agent(shelf.agent).map_or(shelf.agent, |agent| agent.name);
-                    found.missing.push(format!("{name}: {error}"));
+                Ok((offers, counted)) => {
+                    found.offers.extend(offers);
+                    if let Err(error) = counted {
+                        let what = format!("{name}, how often each was installed: {error}");
+                        found.missing.push(what);
+                    }
                 }
+                Err(error) => found.missing.push(format!("{name}: {error}")),
             }
         }
         for market in markets(&self.env) {
@@ -192,6 +242,7 @@ impl Engine {
                 Err(error) => found.missing.push(format!("{}: {error}", market.name)),
             }
         }
+        found.offers = in_turns(found.offers);
         found
     }
 

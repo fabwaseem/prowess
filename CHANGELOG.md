@@ -4,6 +4,22 @@ Format: [Keep a Changelog](https://keepachangelog.com). Versioning: [SemVer](htt
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-23
+
+### Added
+- Home: skills, MCP servers and plugins side by side, what needs you, what each agent has, and the latest changes.
+- Discover MCP servers: every server of the official registry, by GitHub stars, with topics, sorting, and filters for verified publishers, no key needed and online. Stars count only if the publisher owns the repository.
+- Discover plugins is a page of its own, with topics, sorting, install counts and "Not installed".
+- `prowess discover` looks through skills, MCP servers and plugins at once.
+- Ctrl K finds servers and plugins too, and searches the Discover pages.
+- History lists the changes to MCP servers, and undoes the newest one.
+
+### Changed
+- The app is now equally for skills, MCP servers and plugins. The sidebar has the same places for each under Installed and Discover, and the filters for skills moved from it to the Skills page.
+- What you search for stays when you go from one Discover page to another.
+- Agents and the status bar count servers and plugins as well.
+- A server that is only called `mcp` in the registry gets the name of its publisher.
+
 ## [0.5.0] - 2026-12-23
 
 ### Added

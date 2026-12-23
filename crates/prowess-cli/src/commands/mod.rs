@@ -1,6 +1,7 @@
 mod author;
 mod change;
 mod check;
+mod discover;
 mod look;
 mod mcp;
 #[cfg(windows)]
@@ -101,6 +102,7 @@ pub fn run(command: Command, ui: &Ui) -> Result<Outcome, Failure> {
             clear_default,
             project,
         } => app.agents(&set_default, clear_default, project),
+        Command::Discover { words, only, limit } => app.discover(&words, &only, limit),
         Command::Search { words, limit } => app.search(&words, limit),
         Command::Popular { words, limit } => app.popular(&words, limit),
         Command::Recommend { limit } => app.recommend(limit),

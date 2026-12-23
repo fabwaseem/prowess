@@ -12,6 +12,7 @@
 | Desktop | The window against made-up answers, and its commands against real folders | `apps/desktop/src/App.test.tsx`, `src-tauri/src/tests.rs` |
 | Agents | The real agent lists the installed skill, or connects to the server | `scripts/verify-agents.sh`, `scripts/verify-servers.sh`, run by hand |
 | Plugins | The real agents install, switch and remove one in a made-up home | `prowess-engine/tests/plugins.rs`; in CI for four agents |
+| Lists | What the daily lists of skills and servers say about each entry | `scripts/catalogue/*.test.mjs` |
 | Benchmarks | Targets in PERFORMANCE.md | `prowess-engine/benches`, `scripts/bench-cli.sh` |
 
 ## Rules

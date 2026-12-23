@@ -10,7 +10,7 @@ const STYLES: Styles = Styles::styled()
     .literal(AnsiColor::Cyan.on_default().bold())
     .placeholder(AnsiColor::Cyan.on_default());
 
-/// Install, update and check skills for AI coding agents.
+/// Manage the skills, MCP servers and plugins of AI coding agents.
 #[derive(Debug, Parser)]
 #[command(name = "prowess", version, styles = STYLES, arg_required_else_help = true)]
 #[command(
@@ -138,7 +138,7 @@ pub enum Command {
         #[command(flatten)]
         scope: ScopeArg,
     },
-    /// List installed skills, including those from other tools
+    /// List installed skills, and how many MCP servers and plugins there are
     #[command(visible_alias = "ls")]
     List {
         #[command(flatten)]
@@ -233,7 +233,22 @@ pub enum Command {
         #[arg(long)]
         project: bool,
     },
-    /// Search the sources you added
+    /// Find skills, MCP servers and plugins, the most popular first
+    #[command(after_help = "Examples:
+  prowess discover postgres
+  prowess discover --only servers
+  prowess discover review --only skills,plugins --limit 20")]
+    Discover {
+        /// Only those with all of these words
+        words: Vec<String>,
+        /// Only these kinds
+        #[arg(long, value_enum, value_delimiter = ',')]
+        only: Vec<KindArg>,
+        /// Most results to show of each kind
+        #[arg(long, default_value_t = 5)]
+        limit: usize,
+    },
+    /// Search the sources of skills you added
     Search {
         #[arg(required = true)]
         words: Vec<String>,
@@ -583,6 +598,13 @@ pub struct AddServer {
     pub command: Vec<String>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum KindArg {
+    Skills,
+    Servers,
+    Plugins,
+}
+
 #[derive(Debug, Clone, Copy, ValueEnum)]
 pub enum SeverityArg {
     Info,
@@ -629,6 +651,7 @@ impl Command {
             Self::Doctor { .. } => "doctor",
             Self::Agents { .. } => "agents",
             Self::Recommend { .. } => "recommend",
+            Self::Discover { .. } => "discover",
             Self::Search { .. } => "search",
             Self::Popular { .. } => "popular",
             Self::Source(_) => "source",

@@ -10,10 +10,10 @@ Prowess is local-first and open source. It needs no account, no daemon and no te
 
 | Audience | Their problem | What they get |
 |---|---|---|
-| Developer using two or more agents | The same skill copied around, drifting | One command, fewest copies, one inventory |
+| Developer using two or more agents | The same skills and servers set up again and again, drifting | One command, fewest copies, one inventory of skills, servers and plugins |
 | Team lead | Everyone has a different setup | A lockfile that reproduces it, checked in CI |
 | Skill author | No way to know if a skill is valid or alarming | `validate` and `audit` locally and in CI |
-| Security reviewer | Skills are instructions nobody reviewed | Evidence with file and line, and policy (Phase 4) |
+| Security reviewer | Skills, servers and plugins that nobody reviewed | Evidence with file and line, and policy (Phase 4) |
 
 ## Core journeys
 
@@ -32,7 +32,7 @@ Prowess is local-first and open source. It needs no account, no daemon and no te
 | [2 Agent integrations](docs/roadmap/phase-2.md) | Every listed agent tested | L | 1 | Done except for three agents that need an account to test |
 | [3 Advanced package management](docs/roadmap/phase-3.md) | Manifest and dependency resolution | L | 1 | Mostly done |
 | [4 Security and quality](docs/roadmap/phase-4.md) | Policy, scoring, recommendations | L | 1 | In progress: policy, SARIF and recommendations done |
-| [5 Registry and discovery](docs/roadmap/phase-5.md) | Search beyond your own sources | XL | 3, 4 | Started: websites work as sources, `pack` makes one, and popular skills are listed |
+| [5 Registry and discovery](docs/roadmap/phase-5.md) | Search beyond your own sources | XL | 3, 4 | Started: websites work as sources, `pack` makes one, and skills, MCP servers and plugins can be discovered |
 | [6 Desktop application](docs/roadmap/phase-6.md) | The same engine with a UI | XL | 1–4 stable | Released with 0.2.0; by-hand checks on macOS and Linux are left |
 | [7 Enterprise and ecosystem](docs/roadmap/phase-7.md) | Signing, federation, MCP server | XL | 5 | Started: an MCP server for agents, and managing their MCP servers and plugins |
 
@@ -62,7 +62,7 @@ Reliability targets for Phase 1:
 | Risk | Likelihood | Impact | Response |
 |---|---|---|---|
 | APM already covers most needs | High | High | Compete on precedence, safety and audit depth; test that with users before Phase 5 |
-| An ordinary word as a name is hard to find in a search, and trademarks are unchecked | High | Medium | Call it "Prowess skills manager" in titles; check trademarks before release ([D-014](DECISIONS.md)) |
+| An ordinary word as a name is hard to find in a search, and trademarks are unchecked | High | Medium | Say what it manages wherever the name stands; check trademarks before release ([D-014](DECISIONS.md)) |
 | Agents change directories without notice | High | Medium | Adapters are data, carry an evidence level, and are retested against real agents |
 | Users read a clean audit as "safe" | High | High | The tool never says "safe"; every report states its limits |
 | Lookalike and dependency-confusion attacks | Medium | High | No default registry; names resolve only to an explicit source |

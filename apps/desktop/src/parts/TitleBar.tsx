@@ -44,7 +44,7 @@ export function TitleBar({ sidebar, toggleSidebar, back, forward, search }: Prop
       </div>
       <button className="jump" onClick={search}>
         <Icon of={Search01Icon} size={14} />
-        <span>Go to a skill or run a command</span>
+        <span>Find anything, or run a command</span>
         <kbd>{MAC ? "⌘K" : "Ctrl K"}</kbd>
       </button>
       <div className="window-buttons" data-tauri-drag-region>

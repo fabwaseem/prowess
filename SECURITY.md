@@ -42,6 +42,8 @@ A skill is text that an agent treats as instructions, plus files it may run. Ins
 | A key ends up in a file that is shared, or in our output | Keys are written as variables where the agent can read them, and never printed or sent to the window | A key you put into a file yourself stays there until you change it |
 | Changing an agent's settings breaks them | Edited as text, read again before saving, refused if the file cannot be understood, undone if a later file fails | A change that the agent makes at the same moment |
 | The list of popular skills is manipulated | It only offers names and addresses. An install fetches from the source, checks it and shows a plan as always | Install counts can be inflated |
+| Someone publishes a server and points to a famous repository, to look popular | Stars and *verified* are shown only if the owner of the repository is proven to be the publisher: the same GitHub name, or the website of the GitHub organisation | Stars can be bought |
+| The list of MCP servers is manipulated | It only offers names. What a server runs is asked of the registry when you choose it, and shown in the plan | — |
 | A popular skill has the same name as one of yours | It is taken over only if every file is identical | — |
 | Control codes in skill text or server messages | Escaped before printing | — |
 | Secrets in output | URLs with embedded credentials are refused; evidence that looks like a secret is masked | — |
@@ -74,7 +76,7 @@ One rule looks at the whole skill: `reads-and-sends` fires when it reads credent
 
 ## Trust decisions that stay yours
 
-Prowess never marks a source as trusted, never awards a badge, and never treats stars or popularity as evidence of safety.
+Prowess never marks a source as trusted, never awards a badge of its own, and never treats stars or popularity as evidence of safety. *Verified* next to an MCP server repeats what GitHub says about an organisation's identity, nothing more.
 
 ## Later phases
 

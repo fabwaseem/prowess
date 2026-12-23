@@ -7,6 +7,7 @@ use crate::parts::json;
 use prowess_agents::Environment;
 use serde::Serialize;
 use serde_json::Value;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 /// Where a marketplace keeps its list, for the agents that read each other's.
@@ -27,6 +28,8 @@ pub struct Shelf {
     /// The repository to add. Empty if the agent has it from the start.
     pub source: &'static str,
     pub address: &'static str,
+    /// How often each was installed, if somebody counts.
+    pub counts: Option<&'static str>,
     /// What people should know about who is on it.
     pub about: &'static str,
 }
@@ -37,6 +40,9 @@ pub static SHELVES: &[Shelf] = &[
         market: "claude-plugins-official",
         source: "anthropics/claude-plugins-official",
         address: "https://raw.githubusercontent.com/anthropics/claude-plugins-official/main/.claude-plugin/marketplace.json",
+        counts: Some(
+            "https://raw.githubusercontent.com/anthropics/claude-plugins-official/refs/heads/stats/stats/plugin-installs.json",
+        ),
         about: "Kept by Anthropic, with many plugins of other companies.",
     },
     Shelf {
@@ -44,6 +50,7 @@ pub static SHELVES: &[Shelf] = &[
         market: "openai-curated",
         source: "openai/plugins",
         address: "https://raw.githubusercontent.com/openai/plugins/main/.agents/plugins/marketplace.json",
+        counts: None,
         about: "Kept by OpenAI, with many plugins of other companies.",
     },
     Shelf {
@@ -51,6 +58,7 @@ pub static SHELVES: &[Shelf] = &[
         market: "awesome-copilot",
         source: "github/awesome-copilot",
         address: "https://raw.githubusercontent.com/github/awesome-copilot/main/.github/plugin/marketplace.json",
+        counts: None,
         about: "Collected by GitHub from the community.",
     },
     Shelf {
@@ -58,6 +66,7 @@ pub static SHELVES: &[Shelf] = &[
         market: "",
         source: "",
         address: "https://geminicli.com/extensions.json",
+        counts: None,
         about: "Found by a program that looks for extensions on GitHub. Nobody has reviewed them.",
     },
 ];
@@ -91,6 +100,7 @@ pub struct Offer {
     pub category: Option<String>,
     pub author: Option<String>,
     pub stars: Option<u64>,
+    pub installs: Option<u64>,
     pub place: Place,
 }
 
@@ -154,6 +164,7 @@ fn read(text: &str, base: &Base) -> Result<Market, PluginError> {
                 .get("author")
                 .and_then(|author| word(author, "name").or(author.as_str().map(String::from))),
             stars: None,
+            installs: None,
             place: place(entry.get("source")?, base, root),
         })
     };
@@ -235,6 +246,7 @@ pub fn gallery(text: &str) -> Result<Vec<Offer>, PluginError> {
             category: None,
             author: word("fullName").and_then(|name| Some(name.split_once('/')?.0.to_string())),
             stars: entry.get("stars").and_then(Value::as_u64),
+            installs: None,
             place: Place::Git {
                 url: word("url").filter(|url| url.starts_with("https://"))?,
                 path: String::new(),
@@ -250,6 +262,19 @@ pub fn gallery(text: &str) -> Result<Vec<Offer>, PluginError> {
         .collect();
     offers.sort_by_key(|offer| std::cmp::Reverse(offer.stars));
     Ok(offers)
+}
+
+/// How often each plugin of a marketplace was installed, by its name there.
+pub fn counts(text: &str) -> Result<HashMap<String, u64>, PluginError> {
+    let list: Value = serde_json::from_str(text)
+        .map_err(|_| PluginError::Unreadable("a list of install counts"))?;
+    let plugins = list.get("plugins").and_then(Value::as_array);
+    let plugins = plugins.ok_or(PluginError::Unreadable("a list of install counts"))?;
+    let count = |entry: &Value| {
+        let (name, _) = entry.get("plugin")?.as_str()?.split_once('@')?;
+        Some((name.to_string(), entry.get("unique_installs")?.as_u64()?))
+    };
+    Ok(plugins.iter().filter_map(count).collect())
 }
 
 impl MarketPlace {
@@ -325,6 +350,13 @@ mod tests {
         assert_eq!(market.offers[6].title.as_deref(), Some("Gee"));
         assert_eq!(market.offers[0].author.as_deref(), Some("Ann"));
         assert!(understand("{}", "o/r").is_err());
+    }
+
+    #[test]
+    fn counts_go_by_the_name_of_a_plugin() {
+        let text = r#"{"plugins":[{"plugin":"a@m","unique_installs":7},{"plugin":"odd"}]}"#;
+        assert_eq!(counts(text).unwrap(), HashMap::from([("a".into(), 7)]));
+        assert!(counts("[]").is_err());
     }
 
     #[test]

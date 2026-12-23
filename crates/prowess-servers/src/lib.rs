@@ -16,7 +16,7 @@ pub use check::{Finding, check};
 pub use entry::Entry;
 pub use file::{File, Raw};
 pub use paste::{Draft, understand};
-pub use registry::{Field, Offer, Registry, Status, Way, WayKind};
+pub use registry::{Field, Offer, Registry, Status, Way, WayKind, short_name};
 pub use store::{STORES, Store, store, variables};
 pub use value::Value;
 pub use wanted::is_server_name;

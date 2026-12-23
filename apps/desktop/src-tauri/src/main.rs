@@ -11,15 +11,18 @@ mod own;
 mod plugins;
 mod project;
 mod related;
+mod server_shelf;
 mod servers;
 #[cfg(test)]
 mod tests;
+mod topics;
 mod update;
 mod view;
 
 use desk::Desk;
 use plugins::{PluginPlanView, PluginQuery, PluginRequest, PluginShelf, PluginSigns, Plugins};
 use prowess_engine::Engine;
+use server_shelf::{ServerQuery, ServerShelf};
 use servers::{ServerDraft, ServerOffer, ServerPlanView, ServerRequest, Servers};
 use std::path::PathBuf;
 use tauri::path::BaseDirectory;
@@ -283,8 +286,25 @@ fn servers(desk: State<'_, Desk>) -> Answer<Servers> {
 }
 
 #[tauri::command(async)]
-fn search_servers(desk: State<'_, Desk>, words: &str) -> Answer<Vec<ServerOffer>> {
-    desk.search_servers(words)
+fn discover_servers(desk: State<'_, Desk>, query: ServerQuery) -> Answer<ServerShelf> {
+    desk.discover_servers(&query)
+}
+
+#[tauri::command(async)]
+fn whole_server_list(desk: State<'_, Desk>) -> Answer<()> {
+    desk.whole_server_list()
+}
+
+/// Opens the source of a server on GitHub.
+#[tauri::command(async)]
+fn open_server_page(app: AppHandle, desk: State<'_, Desk>, name: &str) -> Answer<()> {
+    let opened = app.opener().open_url(desk.server_page(name)?, None::<&str>);
+    opened.map_err(|error| error.to_string())
+}
+
+#[tauri::command(async)]
+fn look_at_server(desk: State<'_, Desk>, name: &str) -> Answer<ServerOffer> {
+    desk.look_at_server(name)
 }
 
 #[tauri::command(async)]
@@ -405,7 +425,10 @@ fn main() {
             whole_list,
             adopt_exact,
             servers,
-            search_servers,
+            discover_servers,
+            whole_server_list,
+            look_at_server,
+            open_server_page,
             understand_server,
             plan_server,
             apply_server,

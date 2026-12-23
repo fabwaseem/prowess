@@ -1,18 +1,21 @@
 import { ArrowDown01Icon, ShieldCheckIcon } from "@hugeicons/core-free-icons";
-import { useEffect, useMemo, useState } from "react";
-import { api, bySeverity, count, type Mark } from "../api";
-import type { FindingView, PluginSigns, Scanned, ServerRow } from "../bindings";
+import { useMemo, useState } from "react";
+import { bySeverity, count, type Mark } from "../api";
+import type { FindingView, PluginSigns, Scanned, ServerRow, Servers } from "../bindings";
 import { Findings } from "../parts/Findings";
 import { Glyph } from "../parts/Glyph";
 import { AgentIcon, Icon } from "../parts/Icon";
-import type { Chosen } from "./Plugins";
+import { serverFindings } from "../useInstalled";
+import type { Chosen } from "../usePluginPlan";
 
 const LEVELS = ["critical", "high", "medium", "low", "info"] as const;
 
 interface Props {
   scan?: ReadonlyMap<string, Scanned>;
-  /** Changes when everything is to be read again. */
-  reads: number;
+  servers?: Servers;
+  signs?: PluginSigns[];
+  /** Why some of it is not there. */
+  failed: { servers?: string; signs?: string };
   show: (skill: string) => void;
   showServer: (server: string) => void;
   showPlugin: (plugin: Chosen) => void;
@@ -28,45 +31,24 @@ interface Checked {
   problem: string | null;
 }
 
-/** Several agents can have the same server, and then it has one set of signs. */
-function checked(server: ServerRow): Checked {
-  const all = server.copies.filter((copy) => copy.enabled).flatMap((copy) => copy.findings);
-  const findings = new Map(all.map((finding) => [finding.id ?? finding.title + finding.advice, finding]));
-  return { name: server.name, server: true, findings: [...findings.values()], problem: null };
-}
+const checkedServer = (server: ServerRow): Checked => ({
+  name: server.name, server: true, findings: serverFindings(server), problem: null,
+});
 
 const checkedPlugin = ({ name, agent, id, findings }: PluginSigns): Checked => ({
   name, plugin: { agent, id }, findings, problem: null,
 });
 
-export function Safety({ scan, reads, show, showServer, showPlugin, mark }: Props) {
-  const [servers, setServers] = useState<ServerRow[]>();
-  const [plugins, setPlugins] = useState<PluginSigns[]>([]);
-  const [failed, setFailed] = useState<string>();
-  const [pluginsFailed, setPluginsFailed] = useState<string>();
-  useEffect(() => {
-    api.servers().then(
-      (found) => {
-        setServers(found.servers);
-        setFailed(found.unreadable.join("; ") || undefined);
-      },
-      (error) => setFailed(String(error)),
-    );
-    // Takes longer than the rest, and comes in when it is there.
-    api.pluginSigns().then(
-      (found) => {
-        setPlugins(found.filter((plugin) => plugin.enabled));
-        setPluginsFailed(undefined);
-      },
-      (error) => setPluginsFailed(String(error)),
-    );
-  }, [reads]);
+export function Safety({ scan, servers: found, signs, failed, show, showServer, showPlugin, mark }: Props) {
+  const servers = found?.servers;
+  const plugins = useMemo(() => (signs ?? []).filter((plugin) => plugin.enabled), [signs]);
+  const unread = failed.servers ?? (found?.unreadable.join("; ") || undefined);
   const [level, setLevel] = useState<string>();
   const all = useMemo<Checked[]>(
-    () => [...[...(scan?.values() ?? [])].map(({ name, findings, problem }) => ({ name, findings, problem })), ...(servers ?? []).map(checked), ...plugins.map(checkedPlugin)],
+    () => [...[...(scan?.values() ?? [])].map(({ name, findings, problem }) => ({ name, findings, problem })), ...(servers ?? []).map(checkedServer), ...plugins.map(checkedPlugin)],
     [scan, servers, plugins],
   );
-  if (!scan || !(servers || failed)) return <p className="nothing">Checking every file of every skill…</p>;
+  if (!scan || !(servers || unread)) return <p className="nothing">Checking every file of your skills, servers and plugins…</p>;
 
   const of = (wanted: string) => all.filter((skill) => skill.findings.some((finding) => !finding.accepted && finding.severity === wanted));
   const open = (skill: Checked) => skill.findings.filter((finding) => !finding.accepted);
@@ -118,8 +100,8 @@ export function Safety({ scan, reads, show, showServer, showPlugin, mark }: Prop
           </div>
         )}
       </div>
-      {failed && <p className="hint bad">Some servers could not be checked. {failed}</p>}
-      {pluginsFailed && <p className="hint bad">The plugins could not be checked. {pluginsFailed}</p>}
+      {unread && <p className="hint bad">Some servers could not be checked. {unread}</p>}
+      {failed.signs && <p className="hint bad">The plugins could not be checked. {failed.signs}</p>}
       {listed.length === 0 && (
         <p className="nothing clear">
           <Icon of={ShieldCheckIcon} />

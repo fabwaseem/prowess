@@ -25,6 +25,8 @@ pub struct Engine {
     registry: Option<String>,
     /// Another list of popular skills than the project's own.
     pub(crate) catalogue: Option<String>,
+    /// Another list of the registry's servers than the project's own.
+    pub(crate) server_list: Option<String>,
     /// Another place for the public lists of plugins, one file per agent.
     pub(crate) plugin_lists: Option<String>,
 }
@@ -58,6 +60,7 @@ impl Engine {
             policy,
             registry: None,
             catalogue: None,
+            server_list: None,
             plugin_lists: None,
         }
     }
@@ -86,6 +89,9 @@ impl Engine {
             .ok()
             .filter(|address| !address.is_empty());
         engine.catalogue = std::env::var("PROWESS_CATALOGUE")
+            .ok()
+            .filter(|address| !address.is_empty());
+        engine.server_list = std::env::var("PROWESS_SERVERS")
             .ok()
             .filter(|address| !address.is_empty());
         engine.plugin_lists = std::env::var("PROWESS_PLUGINS")

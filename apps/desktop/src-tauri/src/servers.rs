@@ -3,16 +3,16 @@
 
 use crate::accepted::server_findings;
 use crate::desk::{Answer, Desk, display, known, say};
-use crate::view::{Companion, FindingView};
+use crate::view::{Change, Companion, FindingView};
 use prowess_agents::Agent;
-use prowess_engine::{Accepted, Copies, ServerAction, ServerCopy, ServerPlan, StepKind};
+use prowess_engine::{
+    Accepted, Copies, ServerAction, ServerCopy, ServerPlan, ServerRecord, StepKind,
+};
 use prowess_servers::{Finding, Link, Offer, Status, understand};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use ts_rs::TS;
-
-const RESULTS: usize = 40;
 
 /// A server by name, and every agent that has it.
 #[derive(Debug, Clone, Serialize, TS)]
@@ -61,6 +61,8 @@ pub struct Servers {
     pub unreadable: Vec<String>,
     /// What undoing would undo.
     pub last: Option<String>,
+    /// The changes that can be undone, the newest first.
+    pub history: Vec<Change>,
 }
 
 /// From the MCP registry.
@@ -111,7 +113,7 @@ pub struct ServerDraft {
 #[derive(Debug, Clone, Deserialize, TS)]
 #[serde(rename_all = "camelCase", tag = "kind")]
 pub enum ServerRequest {
-    /// One that the last search found.
+    /// The one that was looked at last.
     Offer {
         offer: String,
         way: usize,
@@ -185,6 +187,16 @@ fn verb(kind: StepKind) -> &'static str {
         StepKind::Remove => "remove",
         StepKind::Enable => "enable",
         StepKind::Disable => "disable",
+    }
+}
+
+impl From<&ServerRecord> for Change {
+    fn from(record: &ServerRecord) -> Self {
+        Self {
+            id: record.id,
+            command: format!("{} {}", verb(record.kind), record.name),
+            time: record.time,
+        }
     }
 }
 
@@ -332,14 +344,8 @@ impl Desk {
             last: last
                 .first()
                 .map(|record| format!("{} {}", verb(record.kind), record.name)),
+            history: last.iter().map(Change::from).collect(),
         })
-    }
-
-    pub fn search_servers(&self, words: &str) -> Answer<Vec<ServerOffer>> {
-        let found = self.engine.registry().search(words, RESULTS).map_err(say)?;
-        let shown = found.iter().map(ServerOffer::from).collect();
-        self.state().offers = found;
-        Ok(shown)
     }
 
     pub fn plan_server(&self, request: ServerRequest) -> Answer<ServerPlanView> {
@@ -361,7 +367,8 @@ impl Desk {
                 let mut offers = state.offers.iter();
                 let offer = offers.find(|known| known.name == offer);
                 let way = offer.and_then(|offer| offer.ways.get(way));
-                let way = way.ok_or("this server is no longer in the results; search again")?;
+                let way =
+                    way.ok_or("this is no longer the server that was looked at; choose it again")?;
                 way.keys_from_environment(&mut answers);
                 (name, put(way.fill(&answers).map_err(say)?), agents)
             }

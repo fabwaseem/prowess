@@ -82,15 +82,14 @@ summary { color: var(--link); }
 .clear { display: flex; gap: 10px; color: var(--soft); }
 .clear svg { color: var(--good); margin-top: 1px; }
 .agent-tags [data-absent] { background: var(--wash) !important; color: var(--soft); }
-.summary h2 { margin: 18px 0 6px; }
 .tasks p { overflow-wrap: anywhere; }
-.tasks li { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 11px; padding: 11px 0; }
+.tasks li { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 11px 14px; }
+.task-tools { display: flex; gap: 6px; }
 .tasks li + li { border-top: 1px solid var(--line); }
 .tasks svg { margin-top: 1px; color: var(--soft); }
 .tasks [data-tone="bad"] svg { color: var(--bad); }
 .tasks [data-tone="warn"] svg { color: var(--amber-edge); }
 .tasks [data-tone="good"] svg { color: var(--good); }
-.tasks button { margin-top: 8px; min-height: 26px; }
 .latest li { display: flex; justify-content: space-between; gap: 14px; padding: 4px 0; }
 .latest span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .latest span::first-letter { text-transform: uppercase; }
@@ -98,7 +97,7 @@ summary { color: var(--link); }
 .keys div { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 3.5px 0; }
 /* Not enough room for three panes: the details lie over the list, and only when asked for. */
 @media (max-width: 1040px) {
-  .splitter, .summary { display: none; }
+  .splitter { display: none; }
   .panel { position: absolute; inset: 0 0 0 auto; z-index: 4; width: min(400px, 100%); border-left: 1px solid var(--line); box-shadow: -12px 0 36px var(--shade); }
 }
 
@@ -166,5 +165,4 @@ dt { color: var(--soft); }
 .palette li b { font-weight: 500; }
 .palette li small { margin-left: auto; }
 .palette li[aria-selected="true"] { background: var(--press); }
-.palette-none { padding: 6px 24px 26px; }
 .waiting { align-items: center; min-height: 35px; }

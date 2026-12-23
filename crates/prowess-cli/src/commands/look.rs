@@ -10,6 +10,7 @@ use prowess_core::{SKILL_FILE, Skill, validate};
 use prowess_engine::{EngineError, Fetched, Selection};
 use prowess_source::{Candidate, SourceSpec};
 use serde_json::json;
+use std::collections::BTreeSet;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 impl App<'_> {
@@ -54,6 +55,21 @@ impl App<'_> {
             }
             self.ui.table(&rows);
             inventories.push(inventory);
+        }
+        // The other two have lists of their own, but nobody should miss them.
+        let here = self.scopes(global)?.swap_remove(0);
+        let servers = self.engine.servers(&here).servers;
+        let servers: BTreeSet<_> = servers.iter().map(|copy| &copy.entry.name).collect();
+        let plugins = self.engine.plugins(&here).plugins;
+        for (many, what, command) in [
+            (servers.len(), "MCP server", "server"),
+            (plugins.len(), "plugin", "plugin"),
+        ] {
+            if many > 0 {
+                let what = count(many, what);
+                self.ui
+                    .say(format!("Also {what}: see `prowess {command} list`."));
+            }
         }
         Outcome::ok(json!({ "scopes": inventories }))
     }

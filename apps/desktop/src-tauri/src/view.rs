@@ -616,9 +616,10 @@ impl From<&HistoryRecord> for Change {
 mod tests {
     use super::*;
     use crate::plugins::{
-        PluginCard, PluginParts, PluginPlanView, PluginQuery, PluginRequest, PluginRow,
-        PluginShelf, PluginSigns, PluginSource, Plugins,
+        PluginCard, PluginOrder, PluginParts, PluginPlanView, PluginQuery, PluginRequest,
+        PluginRow, PluginShelf, PluginSigns, PluginSource, Plugins,
     };
+    use crate::server_shelf::{ServerCard, ServerOrder, ServerQuery, ServerShelf};
     use crate::servers::{
         ServerAgent, ServerDraft, ServerField, ServerHolder, ServerOffer, ServerPlanView,
         ServerRequest, ServerRow, ServerStepView, ServerWay, Servers,
@@ -667,6 +668,10 @@ mod tests {
             ServerOffer::decl(&config),
             ServerWay::decl(&config),
             ServerField::decl(&config),
+            ServerQuery::decl(&config),
+            ServerOrder::decl(&config),
+            ServerShelf::decl(&config),
+            ServerCard::decl(&config),
             ServerDraft::decl(&config),
             ServerRequest::decl(&config),
             ServerPlanView::decl(&config),
@@ -676,6 +681,7 @@ mod tests {
             Plugins::decl(&config),
             PluginSigns::decl(&config),
             PluginQuery::decl(&config),
+            PluginOrder::decl(&config),
             PluginShelf::decl(&config),
             PluginSource::decl(&config),
             PluginCard::decl(&config),

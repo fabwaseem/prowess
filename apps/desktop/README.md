@@ -1,8 +1,8 @@
 # Prowess for the desktop
 
-The same engine as the command line, in a window. An early version, not part of the releases yet.
+The same engine as the command line, in a window.
 
-![Three panes: groups and agents, the skills with who can use them, and the details of one](../../docs/images/skills.png)
+![Home: skills, MCP servers and plugins side by side, what needs attention, and what each agent has](../../docs/images/home.png)
 
 ```sh
 npm ci
@@ -16,8 +16,10 @@ You need Node 22 or newer, Rust, and [what Tauri needs](https://tauri.app/start/
 
 ## What it does
 
-- Lists every skill by name, with the agents that can use it. A click on an empty ring gives it to one more.
-- Groups them: updates, danger signs, changed on disk, disabled, from other tools, and by agent.
+- Home shows skills, MCP servers and plugins side by side, and what needs you.
+- Lists every skill, server and plugin with the agents that have it. A click on an empty ring gives a skill or server to one more.
+- Finds new ones on three pages that work alike: search, topics, filters, sorting.
+- Groups skills: updates, danger signs, changed on disk, disabled, from other tools, and by agent.
 - Shows a skill's instructions, files, safety check and origin, also before it is installed.
 - Shows line by line what an update changes, and undoes the newest change.
 - Shows what agents ask for through `prowess mcp`, to read, install or dismiss.
@@ -28,10 +30,10 @@ It works like other desktop programs: right click for everything a skill can do,
 
 | Keys | |
 |---|---|
-| Ctrl K | Go to a skill or page, or run a command |
-| Ctrl F | Filter the list |
+| Ctrl K | Find a skill, server, plugin or page, or run a command |
+| Ctrl F | Search the page |
 | ↑ ↓, Space, Ctrl A, Delete | Move, choose, choose all, remove (asks first) |
-| Ctrl 1 to 8, Alt ← → | Pages, back and forward |
+| Ctrl 1 to 9, Alt ← → | Pages, back and forward |
 | Ctrl B, F5, Esc | Sidebar, read again, close the details |
 
 ## How it looks
@@ -44,8 +46,9 @@ It works like other desktop programs: right click for everything a skill can do,
 
 ## How it is built
 
-- `src-tauri/src/desk.rs`, `look.rs`, `own.rs` and `project.rs` answer the window by calling the engine. No decision about skills is made anywhere else in this folder.
+- The files next to `src-tauri/src/desk.rs` answer the window by calling the engine. No decision about skills, servers or plugins is made anywhere else in this folder.
 - `src-tauri/src/view.rs` holds the types both sides share. `src/bindings.ts` is generated from it; after a change, run `cargo test` once with `UPDATE_BINDINGS=1`.
+- `src/parts/DiscoverPage.tsx` is the frame of all three Discover pages. `useServerPlan.tsx` and `usePluginPlan.tsx` ask before a change, wherever it starts.
 - Every change goes through a plan. The window gets the plan's number, and only the newest plan can be applied, once.
 - The web view can call our own commands, and move, size and close its own window. Nothing else: no files, no shell, no network. Folders are chosen in a system dialog that Rust opens, or from the projects opened before; a folder can be a source only after it was chosen there. To show a skill in the file manager, the page names the skill, not a folder.
 - Instructions are shown as formatted text, without images, HTML or links that work. "Exactly as written" shows the file itself. Hidden characters are made visible in both.

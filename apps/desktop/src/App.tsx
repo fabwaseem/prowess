@@ -11,12 +11,15 @@ import { type MouseEvent, useCallback, useEffect, useMemo, useState } from "reac
 import { api, count, type Run } from "./api";
 import type { Offer, Overview, PlanView, Relation, Request, Scanned, SkillRow, Update } from "./bindings";
 import { Agents } from "./pages/Agents";
-import { Discover } from "./pages/Discover";
+import { DiscoverPlugins } from "./pages/DiscoverPlugins";
+import { DiscoverServers } from "./pages/DiscoverServers";
+import { DiscoverSkills } from "./pages/DiscoverSkills";
 import { checkHealth, type Checked, HealthPage } from "./pages/Health";
 import { History } from "./pages/History";
-import { type Chosen, keyOf, PluginsPage } from "./pages/Plugins";
+import { Home } from "./pages/Home";
+import { PluginsPage } from "./pages/Plugins";
 import { ProjectPage } from "./pages/Project";
-import { Servers, type Start } from "./pages/Servers";
+import { ServersPage } from "./pages/Servers";
 import { Safety } from "./pages/Safety";
 import { Settings } from "./pages/Settings";
 import { Skills } from "./pages/Skills";
@@ -29,28 +32,32 @@ import { pagesFor, Sidebar } from "./parts/Sidebar";
 import { SkillPanel } from "./parts/SkillPanel";
 import { Splitter } from "./parts/Splitter";
 import { StatusBar } from "./parts/StatusBar";
-import { Summary } from "./parts/Summary";
 import { UpdateDialog } from "./parts/UpdateDialog";
 import { TitleBar } from "./parts/TitleBar";
 import { type Page, tester, useTrail } from "./place";
 import { skillMenu } from "./skillMenu";
 import { applyTheme } from "./theme";
 import { useAdoption } from "./useAdoption";
+import { useInstalled, useRisky } from "./useInstalled";
+import { type Chosen, keyOf } from "./usePluginPlan";
 import { useUpdates } from "./useUpdates";
 
 const READ_TIME = 6000;
 const SIDEBAR = "sidebar";
 
-export function App() {
-  const { place, go, step, canGoBack, canGoForward } = useTrail({ page: "Skills", filter: "all" });
+/** `start` is where the window opens. */
+export function App({ start = "Home" }: { start?: Page }) {
+  const { place, go, step, canGoBack, canGoForward } = useTrail({ page: start, filter: "all" });
   const { page } = place;
-  const [startServer, setStartServer] = useState<Start>();
+  const [startServer, setStartServer] = useState<string>();
   const [startPlugin, setStartPlugin] = useState<string>();
   const open = useCallback((next: Page) => {
     setStartServer(undefined);
     setStartPlugin(undefined);
     go({ page: next, filter: "all" });
   }, [go]);
+  /** What is looked for, on all three pages that find something. */
+  const [words, setWords] = useState("");
   const [sidebar, setSidebar] = useState(() => localStorage.getItem(SIDEBAR) !== "hidden");
   const [menu, setMenu] = useState<{ label: string; x: number; y: number; items: MenuItem[] }>();
   const [overview, setOverview] = useState<Overview>();
@@ -72,6 +79,10 @@ export function App() {
   const [busy, setBusy] = useState<string>();
   const [message, setMessage] = useState<{ text: string; bad: boolean }>();
 
+  const say = useCallback((text: string, bad = false) => setMessage({ text, bad }), []);
+  const installed = useInstalled(reads, say);
+  const { servers, plugins, signs } = installed;
+  const risky = useRisky(scan, servers, signs);
   const run: Run = useCallback(async (doing, work) => {
     setBusy(doing);
     setMessage(undefined);
@@ -99,7 +110,7 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    void run("Reading your skills", reload);
+    void run("Reading what your agents have", reload);
   }, [run, reload]);
 
   // An agent or the command line may have changed something meanwhile.
@@ -112,7 +123,6 @@ export function App() {
     return () => window.removeEventListener("focus", look);
   }, [busy]);
 
-  const say = useCallback((text: string, bad = false) => setMessage({ text, bad }), []);
   const adoption = useAdoption(overview, !!busy, { reload, say });
 
   const project = !!overview?.project;
@@ -122,12 +132,12 @@ export function App() {
       const key = event.key.toLowerCase();
       const pages = pagesFor(project);
       if (event.altKey && (key === "arrowleft" || key === "arrowright")) step(key === "arrowleft" ? -1 : 1);
-      else if (key === "f5") void run("Reading your skills", reload);
+      else if (key === "f5") void run("Reading what your agents have", reload);
       else if (key === "escape") return setSelected(undefined);
       else if (!event.ctrlKey && !event.metaKey) return;
       else if (key === "k") setPalette(true);
       else if (key === "b") setSidebar((before) => !before);
-      else if (key === "r") void run("Reading your skills", reload);
+      else if (key === "r") void run("Reading what your agents have", reload);
       else if (key === ",") open("Settings");
       else if (key === "f") document.getElementById("filter")?.focus();
       else if (pages[Number(key) - 1]) open(pages[Number(key) - 1]!);
@@ -205,6 +215,13 @@ export function App() {
       await reload();
     });
 
+  const undoServer = () =>
+    void run("Undoing the change", async () => {
+      const what = await api.undoServer();
+      await reload();
+      return `Undone: ${what}.`;
+    });
+
   const checkUpdates = () =>
     void run("Asking the sources what is new", async () => {
       const found = await api.updates();
@@ -237,16 +254,19 @@ export function App() {
     setSelected(name);
   }, [open]);
 
-  const toServer = useCallback((name: string, find: boolean) => {
-    setStartServer({ name, find });
+  const showServer = useCallback((name: string) => {
+    setStartServer(name);
     go({ page: "MCP servers", filter: "all" });
   }, [go]);
-  const showServer = useCallback((name: string) => toServer(name, false), [toServer]);
   const showPlugin = useCallback((plugin: Chosen) => {
     setStartPlugin(keyOf(plugin));
     go({ page: "Plugins", filter: "all" });
   }, [go]);
-  const findServer = useCallback((name: string) => toServer(name, true), [toServer]);
+  const discover = useCallback((page: Page, wanted: string) => {
+    setWords(wanted);
+    open(page);
+  }, [open]);
+  const findServer = useCallback((name: string) => discover("Discover MCP servers", name), [discover]);
   const withServer = useMemo(() => new Set(relations.map((relation) => relation.skill)), [relations]);
 
   const test = useMemo(() => tester(scan, updates), [scan, updates]);
@@ -269,7 +289,7 @@ export function App() {
   const commands: MenuItem[] = [
     { icon: Refresh01Icon, label: "Check for updates", off: !!busy, act: checkUpdates },
     { icon: FolderAddIcon, label: "Open a project folder", off: !!busy, act: openProject },
-    { icon: Refresh01Icon, label: "Read everything again", keys: "F5", off: !!busy, act: () => void run("Reading your skills", reload) },
+    { icon: Refresh01Icon, label: "Read everything again", keys: "F5", off: !!busy, act: () => void run("Reading what your agents have", reload) },
     { icon: Sun03Icon, label: "Light appearance", act: () => applyTheme("light") },
     { icon: Moon02Icon, label: "Dark appearance", act: () => applyTheme("dark") },
   ];
@@ -287,21 +307,39 @@ export function App() {
       {sidebar && (
         <Sidebar
           place={place}
-          go={go}
-          overview={overview}
-          test={test}
+          go={open}
+          tallies={{ Skills: overview?.skills.length, "MCP servers": servers?.servers.length, Plugins: plugins?.plugins.length }}
+          risky={risky.skills + risky.servers + risky.plugins}
+          project={overview?.project}
           busy={!!busy}
           openRecent={(path) => move("Opening the project", () => api.openRecent(path))}
           openProject={openProject}
-          closeProject={() => move("Reading your skills", api.closeProject)}
+          closeProject={() => move("Reading what your agents have", api.closeProject)}
         />
       )}
       <div className="stage">
         <main>
+          {overview && page === "Home" && (
+            <Home
+              overview={overview}
+              servers={servers}
+              plugins={plugins}
+              risky={risky}
+              test={test}
+              updates={updates}
+              busy={!!busy}
+              ask={ask}
+              go={go}
+              review={review}
+              dismiss={dismiss}
+              checkUpdates={checkUpdates}
+            />
+          )}
           {overview && page === "Skills" && (
             <Skills
               overview={overview}
               filter={place.filter}
+              setFilter={(filter) => go({ page: "Skills", filter })}
               test={test}
               scan={scan}
               updates={updates}
@@ -312,58 +350,72 @@ export function App() {
               show={show}
               menu={openMenu}
               checkUpdates={checkUpdates}
-              discover={() => open("Discover")}
+              discover={() => open("Discover skills")}
             />
           )}
           {project && overview && page === "Project" && (
             <ProjectPage overview={overview} busy={!!busy} run={run} ask={ask} show={visit} showServer={showServer} />
           )}
-          {overview && page === "Safety" && <Safety scan={scan} reads={reads} show={visit} showServer={showServer} showPlugin={showPlugin} mark={mark} />}
-          {overview && page === "Discover" && (
-            <Discover key={overview.project} overview={overview} busy={!!busy} run={run} ask={ask} />
+          {overview && page === "Safety" && (
+            <Safety scan={scan} servers={servers} signs={signs} failed={installed.failed} show={visit} showServer={showServer} showPlugin={showPlugin} mark={mark} />
           )}
-          {overview && page === "MCP servers" && (
-            <Servers key={overview.project} overview={overview} reads={reads} busy={!!busy} run={run}
+          {overview && page === "Discover skills" && (
+            <DiscoverSkills key={overview.project} overview={overview} busy={!!busy} run={run} ask={ask} words={words} setWords={setWords} />
+          )}
+          {overview && page === "Discover MCP servers" && (
+            <DiscoverServers key={overview.project} overview={overview} servers={servers} busy={!!busy} run={run} changed={reload} words={words} setWords={setWords} />
+          )}
+          {overview && page === "Discover plugins" && (
+            plugins
+              ? <DiscoverPlugins key={overview.project} overview={overview} plugins={plugins} busy={!!busy} run={run} changed={installed.pluginsChanged} words={words} setWords={setWords} />
+              : <p className="nothing">Reading the plugins of your agents…</p>
+          )}
+          {overview && page === "MCP servers" && servers && (
+            <ServersPage
+              key={`${overview.project} ${startServer}`}
+              overview={overview}
+              found={servers}
+              busy={!!busy}
+              run={run}
               relations={relations}
               mark={mark}
               start={startServer}
               showSkill={visit}
+              discover={() => open("Discover MCP servers")}
               changed={reload}
             />
           )}
           {overview && page === "Plugins" && (
-            <PluginsPage key={overview.project} overview={overview} reads={reads} busy={!!busy} run={run} mark={mark} start={startPlugin} />
+            plugins
+              ? <PluginsPage key={`${overview.project} ${startPlugin}`} overview={overview} found={plugins} allSigns={signs} busy={!!busy} run={run} mark={mark} start={startPlugin} discover={() => open("Discover plugins")} changed={installed.pluginsChanged} />
+              : <p className="nothing">Reading the plugins of your agents…</p>
           )}
-          {overview && page === "Agents" && <Agents overview={overview} busy={!!busy} run={run} choose={chooseAgents} />}
+          {overview && page === "Agents" && <Agents overview={overview} servers={servers} plugins={plugins} busy={!!busy} run={run} choose={chooseAgents} />}
           {page === "Health" && <HealthPage key={overview?.project} found={health} setFound={setHealth} run={run} busy={!!busy} />}
           {overview && page === "History" && (
-            <History changes={overview.history} busy={!!busy} undo={() => ask({ kind: "undo" })} />
+            <History changes={overview.history} servers={servers?.history ?? []} busy={!!busy} undo={() => ask({ kind: "undo" })} undoServer={undoServer} />
           )}
           {page === "Settings" && <Settings run={run} busy={!!busy} updates={updating} showNew={() => setNewOpen(true)} adoption={adoption} />}
         </main>
-        {overview && page === "Skills" && (
+        {overview && page === "Skills" && skill && (
           <>
             <Splitter />
-            {skill ? (
-              <SkillPanel
-                key={skill.name}
-                skill={skill}
-                agents={overview.agents}
-                update={updates?.get(skill.name)}
-                busy={!!busy}
-                ask={ask}
-                menu={openMenu}
-                relations={relations.filter((one) => one.skill === skill.name)}
-                why={adoption.left.get(skill.name)}
-                looking={adoption.looking}
-                showServer={showServer}
-                findServer={findServer}
-                mark={mark}
-                close={() => setSelected(undefined)}
-              />
-            ) : (
-              <Summary overview={overview} test={test} updates={updates} busy={!!busy} ask={ask} go={go} review={review} dismiss={dismiss} checkUpdates={checkUpdates} />
-            )}
+            <SkillPanel
+              key={skill.name}
+              skill={skill}
+              agents={overview.agents}
+              update={updates?.get(skill.name)}
+              busy={!!busy}
+              ask={ask}
+              menu={openMenu}
+              relations={relations.filter((one) => one.skill === skill.name)}
+              why={adoption.left.get(skill.name)}
+              looking={adoption.looking}
+              showServer={showServer}
+              findServer={findServer}
+              mark={mark}
+              close={() => setSelected(undefined)}
+            />
           </>
         )}
         <div className="toasts" role="status">
@@ -378,7 +430,16 @@ export function App() {
           )}
         </div>
       </div>
-      <StatusBar overview={overview} scanned={!!scan} test={test} busy={busy} go={go} newVersion={updating.ready?.version} showNew={() => setNewOpen(true)} />
+      <StatusBar
+        overview={overview}
+        servers={servers?.servers.length}
+        plugins={plugins?.plugins.length}
+        risky={scan && (signs || installed.failed.signs) ? risky.skills + risky.servers + risky.plugins : undefined}
+        busy={busy}
+        showSafety={() => open("Safety")}
+        newVersion={updating.ready?.version}
+        showNew={() => setNewOpen(true)}
+      />
       {menu && <Menu {...menu} close={closeMenu} />}
       {plan && <PlanReview plan={plan} agents={overview?.agents ?? []} apply={apply} cancel={cancel} />}
       {wished && overview && (
@@ -401,7 +462,7 @@ export function App() {
         />
       )}
       {palette && (
-        <Palette project={project} skills={overview?.skills ?? []} commands={commands} go={open} show={visit} close={() => setPalette(false)} />
+        <Palette project={project} skills={overview?.skills ?? []} servers={servers?.servers ?? []} plugins={plugins?.plugins ?? []} commands={commands} go={open} show={visit} showServer={showServer} showPlugin={showPlugin} discover={discover} close={() => setPalette(false)} />
       )}
     </div>
   );

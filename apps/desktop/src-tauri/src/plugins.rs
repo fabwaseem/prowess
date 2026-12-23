@@ -3,12 +3,12 @@
 
 use crate::desk::{Answer, Desk, display, say};
 use crate::look::visible;
+use crate::topics::{group_of, tally};
 use crate::view::FindingView;
 use prowess_agents::detect;
 use prowess_engine::{Accepted, PluginChange, PluginOffer, PluginOffers, PluginPlan, mark};
 use prowess_plugins::{Keeper, Parts, Place, Plugin, Reach, SHELVES, Sign, looks_at, program};
 use serde::{Deserialize, Serialize};
-use std::cmp::Reverse;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -76,6 +76,15 @@ pub struct PluginSigns {
     pub findings: Vec<FindingView>,
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum PluginOrder {
+    #[default]
+    Popular,
+    Name,
+    Publisher,
+}
+
 #[derive(Debug, Clone, Default, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct PluginQuery {
@@ -84,6 +93,10 @@ pub struct PluginQuery {
     pub agents: Vec<String>,
     /// The one of them that is chosen.
     pub agent: Option<String>,
+    pub group: Option<String>,
+    pub order: PluginOrder,
+    /// Those to leave out, as the agent and the id.
+    pub without: Vec<(String, String)>,
     /// How many of them are shown already.
     pub from: usize,
 }
@@ -94,6 +107,9 @@ pub struct PluginShelf {
     pub fitting: usize,
     /// How many would fit for each agent, and who is behind its list.
     pub agents: Vec<PluginSource>,
+    /// How many would fit in each group, and in all groups together.
+    pub groups: Vec<(String, usize)>,
+    pub in_all_groups: usize,
     pub cards: Vec<PluginCard>,
     /// Lists that could not be had.
     pub missing: Vec<String>,
@@ -122,6 +138,9 @@ pub struct PluginCard {
     pub category: Option<String>,
     #[ts(type = "number | null")]
     pub stars: Option<u64>,
+    /// Counted by the maker of the agent.
+    #[ts(type = "number | null")]
+    pub installs: Option<u64>,
     /// Where its files are, for people to read.
     pub source: String,
     /// Why Prowess cannot install it.
@@ -178,28 +197,43 @@ pub struct PluginPlanView {
 /// All that can be installed, once somebody asked for it.
 pub(crate) struct PluginShelves {
     since: Instant,
-    offers: Vec<(PluginOffer, String)>,
+    offers: Vec<Item>,
     missing: Vec<String>,
+}
+
+struct Item {
+    one: PluginOffer,
+    group: &'static str,
+    /// Its name for people, in lower case.
+    name: String,
+    /// Everything that is searched, in lower case.
+    text: String,
+}
+
+impl Item {
+    fn new(one: PluginOffer) -> Self {
+        let offer = &one.offer;
+        let more = [&offer.title, &offer.author, &offer.category];
+        let more: Vec<&str> = more.into_iter().filter_map(Option::as_deref).collect();
+        let text = format!("{} {} {}", offer.name, more.join(" "), offer.description);
+        let name = offer.title.as_ref().unwrap_or(&offer.name).to_lowercase();
+        Self {
+            group: group_of(
+                &offer.name.to_lowercase(),
+                &offer.description.to_lowercase(),
+            ),
+            text: text.to_lowercase(),
+            name,
+            one,
+        }
+    }
 }
 
 impl PluginShelves {
     fn new(found: PluginOffers) -> Self {
-        let mut offers: Vec<_> = found.offers.into_iter().map(with_text).collect();
-        // The large gallery would bury the others, so they take turns.
-        let mut turns = std::collections::HashMap::new();
-        offers.sort_by_key(|(one, _)| (one.agent, Reverse(one.offer.stars)));
-        let mut offers: Vec<_> = offers
-            .into_iter()
-            .map(|one| {
-                let turn = turns.entry(one.0.agent).or_insert(0_usize);
-                *turn += 1;
-                (*turn, one)
-            })
-            .collect();
-        offers.sort_by_key(|(turn, _)| *turn);
         Self {
             since: Instant::now(),
-            offers: offers.into_iter().map(|(_, one)| one).collect(),
+            offers: found.offers.into_iter().map(Item::new).collect(),
             missing: found.missing,
         }
     }
@@ -208,49 +242,72 @@ impl PluginShelves {
         let words = query.words.trim().to_lowercase();
         let words: Vec<&str> = words.split_whitespace().collect();
         let all = self.offers.iter().enumerate();
+        let is_left_out = |one: &PluginOffer| {
+            let mut left_out = query.without.iter();
+            left_out.any(|(agent, id)| agent == one.agent && *id == id_of(one))
+        };
         let mut fitting: Vec<_> = all
-            .filter(|(_, (one, _))| query.agents.iter().any(|agent| agent == one.agent))
-            .filter(|(_, (_, text))| words.iter().all(|word| text.contains(word)))
+            .filter(|(_, item)| query.agents.iter().any(|agent| agent == item.one.agent))
+            .filter(|(_, item)| words.iter().all(|word| item.text.contains(word)))
+            .filter(|(_, item)| !is_left_out(&item.one))
             .collect();
+        let in_group =
+            |item: &Item| query.group.is_none() || query.group.as_deref() == Some(item.group);
         let agents = SHELVES.iter().map(|shelf| PluginSource {
             agent: shelf.agent.into(),
             fitting: fitting
                 .iter()
-                .filter(|(_, (one, _))| one.agent == shelf.agent)
+                .filter(|(_, item)| item.one.agent == shelf.agent && in_group(item))
                 .count(),
             about: shelf.about.into(),
         });
         let agents = agents.filter(|source| source.fitting > 0).collect();
         if let Some(agent) = &query.agent {
-            fitting.retain(|(_, (one, _))| one.agent == agent);
+            fitting.retain(|(_, item)| item.one.agent == agent);
+        }
+        let in_all_groups = fitting.len();
+        let groups = tally(fitting.iter().map(|(_, item)| item.group));
+        fitting.retain(|(_, item)| in_group(item));
+        match query.order {
+            PluginOrder::Popular => {}
+            PluginOrder::Name => fitting.sort_by_key(|(_, item)| &item.name),
+            PluginOrder::Publisher => {
+                // Those that do not say who made them come last.
+                fitting.sort_by_key(|(_, item)| {
+                    let author = item.one.offer.author.as_ref();
+                    (author.is_none(), author.map(|author| author.to_lowercase()))
+                });
+            }
         }
         // Those with the word in their name first.
         if !words.is_empty() {
-            fitting.sort_by_key(|(_, (one, _))| {
-                let name = one.offer.name.to_lowercase();
-                !words.iter().all(|word| name.contains(word))
+            fitting.sort_by_key(|(_, item)| {
+                !words
+                    .iter()
+                    .all(|word| item.name.contains(word) || item.one.offer.name.contains(word))
             });
         }
         let part = fitting.iter().skip(query.from).take(PART);
         PluginShelf {
             fitting: fitting.len(),
             agents,
+            groups,
+            in_all_groups,
             cards: part
-                .map(|(number, (one, _))| PluginCard::new(*number, one))
+                .map(|(number, item)| PluginCard::new(*number, &item.one))
                 .collect(),
             missing: self.missing.iter().map(|text| visible(text)).collect(),
         }
     }
 }
 
-/// With everything that is searched, in lower case.
-fn with_text(one: PluginOffer) -> (PluginOffer, String) {
-    let offer = &one.offer;
-    let more = [&offer.title, &offer.author, &offer.category];
-    let more: Vec<&str> = more.into_iter().filter_map(Option::as_deref).collect();
-    let text = format!("{} {} {}", offer.name, more.join(" "), offer.description);
-    let text = text.to_lowercase();
-    (one, text)
+/// As the agent will call it once it is installed, if that is known.
+fn id_of(one: &PluginOffer) -> String {
+    if one.market.is_empty() {
+        one.offer.name.clone()
+    } else {
+        format!("{}@{}", one.offer.name, one.market)
+    }
 }
 
 /// Without what every address has.
@@ -271,16 +328,13 @@ impl PluginCard {
         Self {
             number,
             agent: (*agent).into(),
-            id: if market.is_empty() {
-                offer.name.clone()
-            } else {
-                format!("{}@{market}", offer.name)
-            },
+            id: id_of(one),
             name: visible(offer.title.as_ref().unwrap_or(&offer.name)),
             description: visible(&offer.description),
             author: some(&offer.author),
             category: some(&offer.category),
             stars: offer.stars,
+            installs: offer.installs,
             source: match &offer.place {
                 Place::Git { url, .. } => plain(url),
                 Place::Folder { path } => display(path),
@@ -469,7 +523,7 @@ impl Desk {
                 let offer = shelves
                     .as_ref()
                     .and_then(|shelves| shelves.offers.get(number))
-                    .map(|(offer, _)| offer)
+                    .map(|item| &item.one)
                     .filter(|offer| PluginCard::new(number, offer).id == id)
                     .ok_or("the list has changed meanwhile; search again")?;
                 let reach = match reach.as_str() {

@@ -26,7 +26,8 @@ const PATIENCE = 65 * 60_000;
 const LONGEST = 240;
 /** What GitHub answers in one go. */
 const REPOSITORIES = 100;
-const AT_ONCE = 2;
+/** More makes it angry. */
+const AT_ONCE = 1;
 const REPOSITORY = /^https:\/\/github\.com\/([\w-]+)\/([\w.-]+?)(?:\.git)?\/?$/;
 const KINDS = { npm: "npm", pypi: "pypi", nuget: "nuget", oci: "docker" };
 

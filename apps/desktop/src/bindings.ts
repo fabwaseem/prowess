@@ -297,7 +297,11 @@ unreadable: Array<string>,
 /**
  * What undoing would undo.
  */
-last: string | null, };
+last: string | null, 
+/**
+ * The changes that can be undone, the newest first.
+ */
+history: Array<Change>, };
 
 export type ServerOffer = { name: string, shortName: string, description: string, version: string, deprecated: boolean, 
 /**
@@ -312,6 +316,58 @@ export type ServerField = { key: string, description: string, required: boolean,
  * The environment variable that is used if a key is left empty.
  */
 variable: string, };
+
+export type ServerQuery = { words: string, group: string | null, order: ServerOrder, 
+/**
+ * Only from publishers that GitHub has checked.
+ */
+verified: boolean, 
+/**
+ * Only those that work without a key.
+ */
+keyless: boolean, 
+/**
+ * Only those that run elsewhere, so that nothing starts here.
+ */
+remote: boolean, 
+/**
+ * How many of them are shown already.
+ */
+from: number, };
+
+export type ServerOrder = "stars" | "newest" | "name" | "publisher";
+
+export type ServerShelf = { 
+/**
+ * The day the list was made.
+ */
+made: string, all: number, fitting: number, 
+/**
+ * How many would fit in each group, and in all groups together.
+ */
+groups: Array<[string, number]>, inAllGroups: number, 
+/**
+ * False until `whole_server_list` has fetched the newest list.
+ */
+whole: boolean, servers: Array<ServerCard>, };
+
+export type ServerCard = { 
+/**
+ * As the registry has it.
+ */
+name: string, 
+/**
+ * For people.
+ */
+title: string, shortName: string, publisher: string, description: string, 
+/**
+ * It can run on this computer, and somewhere else.
+ */
+local: boolean, remote: boolean, key: boolean, updated: string, stars: number | null, verified: boolean, 
+/**
+ * `owner/name` on GitHub.
+ */
+repository: string | null, };
 
 export type ServerDraft = { name: string, what: string, values: Array<[string, string]>, };
 
@@ -382,17 +438,27 @@ agents: Array<string>,
 /**
  * The one of them that is chosen.
  */
-agent: string | null, 
+agent: string | null, group: string | null, order: PluginOrder, 
+/**
+ * Those to leave out, as the agent and the id.
+ */
+without: Array<[string, string]>, 
 /**
  * How many of them are shown already.
  */
 from: number, };
 
+export type PluginOrder = "popular" | "name" | "publisher";
+
 export type PluginShelf = { fitting: number, 
 /**
  * How many would fit for each agent, and who is behind its list.
  */
-agents: Array<PluginSource>, cards: Array<PluginCard>, 
+agents: Array<PluginSource>, 
+/**
+ * How many would fit in each group, and in all groups together.
+ */
+groups: Array<[string, number]>, inAllGroups: number, cards: Array<PluginCard>, 
 /**
  * Lists that could not be had.
  */
@@ -409,6 +475,10 @@ number: number, agent: string,
  * As it will be called once it is installed, if that is known.
  */
 id: string, name: string, description: string, author: string | null, category: string | null, stars: number | null, 
+/**
+ * Counted by the maker of the agent.
+ */
+installs: number | null, 
 /**
  * Where its files are, for people to read.
  */
