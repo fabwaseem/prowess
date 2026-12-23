@@ -967,3 +967,94 @@ fn only_what_a_new_agent_does_not_see_in_a_project_is_brought() {
     );
     assert_eq!(entry.targets, [".agents/skills"]);
 }
+
+#[test]
+fn a_setup_moves_to_another_computer() {
+    // An agent counts only if its program is there as well.
+    const PROGRAM: &str = "home/.vscode/extensions/anthropic.claude-code-2.1.0/package.json";
+    let old = World::new();
+    old.write(PROGRAM, "{}");
+    let user = old.engine.user();
+    old.skill("kept", "one");
+    old.skill("idle", "two");
+    let plan = old.plan(&user, &["claude-code"], false).unwrap();
+    plan.apply(&user, false).unwrap();
+    let names = ["idle".to_string()];
+    let plan = old.engine.plan_disable(&user, &names, false).unwrap();
+    plan.apply(&user, false).unwrap();
+    // One that no tool knows about.
+    let own = format!("---\nname: loose\n{BODY}");
+    old.write("home/.claude/skills/loose/SKILL.md", &own);
+    old.write("home/.claude/CLAUDE.md", "Be brief.\n");
+    let servers = r#"{"mcpServers": {
+        "docs": {"type": "http", "url": "https://a.example/mcp", "headers": {"Authorization": "Bearer hunter22"}},
+        "mine": {"command": "node", "args": ["/me/x.js"]}
+    }}"#;
+    old.write("home/.claude.json", servers);
+    let member = |name: &str| Member::Skill { name: name.into() };
+    let members = [member("kept"), member("loose")].into();
+    old.engine.save_set(&user, None, "Work", members).unwrap();
+
+    let folder = old.path("setup");
+    let saved = old.engine.save_setup(&folder).unwrap();
+    assert_eq!(saved.own, ["idle", "kept", "loose"]);
+    assert_eq!(saved.keys[0].variable, "DOCS_TOKEN");
+    assert_eq!(saved.left.len(), 1, "{:?}", saved.left);
+    let written = tree(&folder);
+    assert!(!format!("{written:?}").contains("hunter22"));
+
+    // Saving again replaces what is ours, and only that.
+    old.write("setup/.git/config", "mine");
+    old.write("setup/skills/gone/SKILL.md", "x");
+    old.engine.save_setup(&folder).unwrap();
+    assert!(!folder.join("skills/gone").exists());
+    assert!(folder.join(".git/config").exists());
+    assert!(old.engine.save_setup(&old.path("source")).is_err());
+    fs::remove_dir_all(folder.join(".git")).unwrap();
+    assert_eq!(tree(&folder), written);
+    let file = old.path("setup.tar.gz");
+    old.engine.save_setup(&file).unwrap();
+    old.engine.save_setup(&file).unwrap();
+    old.write("other.tar.gz", "x");
+    assert!(old.engine.save_setup(&old.path("other.tar.gz")).is_err());
+
+    let new = World::new();
+    new.write(PROGRAM, "{}");
+    let spec = SourceSpec {
+        origin: prowess_source::Origin::Local(file),
+        skill: None,
+        requested: prowess_source::Requested::Default,
+    };
+    let load = || new.engine.plan_setup(&spec, Path::new("")).unwrap();
+    let before = tree(new.dir.path());
+    let plan = load();
+    assert_eq!(tree(new.dir.path()), before);
+    assert_eq!(plan.skills.items.len(), 3);
+    assert_eq!(plan.off, ["idle"]);
+    assert_eq!(plan.instructions, [".claude/CLAUDE.md"]);
+    assert!(plan.unset().contains("DOCS_TOKEN"));
+    assert!(plan.left.is_empty(), "{:?}", plan.left);
+    let failed = new.engine.apply_setup(plan, false).unwrap();
+    assert!(failed.is_empty(), "{failed:?}");
+    let home = |rel: &str| new.path("home").join(rel);
+    assert!(home(".claude/skills/kept/SKILL.md").exists());
+    assert!(!home(".claude/skills/idle").exists());
+    let text = fs::read_to_string(home(".claude.json")).unwrap();
+    assert!(text.contains("${DOCS_TOKEN}"), "{text}");
+    let user = new.engine.user();
+    assert_eq!(new.engine.sets(&user).unwrap().len(), 1);
+
+    // The one that was off can be turned on, and nothing is left to do.
+    let plan = new.engine.plan_enable(&user, &names, false).unwrap();
+    plan.apply(&user, false).unwrap();
+    assert!(home(".claude/skills/idle/SKILL.md").exists());
+    let again = load();
+    assert!(again.is_empty() && again.left.is_empty(), "{again:?}");
+    assert_eq!(again.here, 6);
+
+    // What is different here stays.
+    fs::write(home(".claude/CLAUDE.md"), "Mine.").unwrap();
+    let again = load();
+    assert!(again.is_empty());
+    assert_eq!(again.left.len(), 1);
+}

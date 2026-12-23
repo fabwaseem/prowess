@@ -135,6 +135,8 @@ pub enum EngineError {
     InstructionsChanged(String),
     #[error("{0} is a link that leads out of the project, so Prowess leaves it alone")]
     OutsideProject(String),
+    #[error("this is not a setup that Prowess can read: {0}")]
+    BadSetup(String),
     #[error("there is already a set called `{0}` here")]
     SetExists(String),
     #[error("`{0}` is not a name for a set; use 1 to 40 characters")]
@@ -228,6 +230,7 @@ impl EngineError {
             Self::NotReady(_) => "invalid-skill",
             Self::TooManySuggestions(_) => "too-many",
             Self::NoSuchSuggestion(_) | Self::NoSuchSet(_) | Self::NoInstructions(_) => "not-found",
+            Self::BadSetup(_) => "setup",
             Self::InstructionsChanged(_) => "changed",
             Self::OutsideProject(_) => "refused",
             Self::AlreadyInstalled(_) => "installed",

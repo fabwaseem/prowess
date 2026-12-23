@@ -375,7 +375,7 @@ impl App<'_> {
         Outcome::ok(data)
     }
 
-    fn show(&self, context: &ScopeContext, plan: &Plan) {
+    pub fn show(&self, context: &ScopeContext, plan: &Plan) {
         for item in &plan.items {
             if item.action == Action::Unchanged && !self.ui.verbose {
                 continue;

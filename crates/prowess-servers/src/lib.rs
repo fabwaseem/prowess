@@ -5,6 +5,7 @@
 //! knows how to describe one, where to find them, and how each agent stores
 //! them. Only [`Trial::run`] starts one, and a person has to have agreed.
 
+mod carry;
 mod check;
 mod entry;
 mod file;

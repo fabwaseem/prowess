@@ -19,6 +19,7 @@ mod related;
 mod server_shelf;
 mod servers;
 mod sets;
+mod setup;
 #[cfg(test)]
 mod tests;
 mod topics;
@@ -34,6 +35,7 @@ use prowess_engine::Engine;
 use server_shelf::{ServerQuery, ServerShelf};
 use servers::{ServerDraft, ServerOffer, ServerPlanView, ServerRequest, Servers, UpkeepView};
 use sets::{MemberView, SetPlanView, SetSwitch, Sets};
+use setup::{SetupPlanView, SetupSaved};
 use std::path::PathBuf;
 use tauri::path::BaseDirectory;
 use tauri::{AppHandle, Manager, State, Theme, WebviewWindow};
@@ -329,6 +331,50 @@ fn whole_server_list(desk: State<'_, Desk>) -> Answer<()> {
     desk.whole_server_list()
 }
 
+/// Nothing if the user chose no file. The system has asked before replacing one.
+#[tauri::command(async)]
+fn save_setup(app: AppHandle, desk: State<'_, Desk>) -> Answer<Option<SetupSaved>> {
+    let dialog = app.dialog().file().set_file_name("prowess-setup.tar.gz");
+    let dialog = dialog.add_filter("Setup", &["gz", "tgz"]);
+    let Some(file) = dialog.blocking_save_file() else {
+        return Ok(None);
+    };
+    let file = file.into_path().map_err(|error| error.to_string())?;
+    desk.save_setup(&setup::with_ending(file)).map(Some)
+}
+
+#[tauri::command(async)]
+fn setup_file(app: AppHandle, desk: State<'_, Desk>) -> Answer<Option<SetupPlanView>> {
+    let dialog = app
+        .dialog()
+        .file()
+        .add_filter("Setup", &["gz", "tgz", "zip"]);
+    let Some(file) = dialog.blocking_pick_file() else {
+        return Ok(None);
+    };
+    let file = file.into_path().map_err(|error| error.to_string())?;
+    desk.plan_setup_from(&file).map(Some)
+}
+
+#[tauri::command(async)]
+fn setup_folder(app: AppHandle, desk: State<'_, Desk>) -> Answer<Option<SetupPlanView>> {
+    let Some(folder) = app.dialog().file().blocking_pick_folder() else {
+        return Ok(None);
+    };
+    let folder = folder.into_path().map_err(|error| error.to_string())?;
+    desk.plan_setup_from(&folder).map(Some)
+}
+
+#[tauri::command(async)]
+fn setup_at(desk: State<'_, Desk>, address: String) -> Answer<SetupPlanView> {
+    desk.plan_setup_at(&address)
+}
+
+#[tauri::command(async)]
+fn load_setup(desk: State<'_, Desk>, id: u32, allow_critical: bool) -> Answer<()> {
+    desk.load_setup(id, allow_critical)
+}
+
 #[tauri::command(async)]
 fn guides(desk: State<'_, Desk>) -> Answer<Guides> {
     desk.guides()
@@ -566,6 +612,11 @@ fn main() {
             look_in_file,
             stop,
             report,
+            save_setup,
+            setup_file,
+            setup_folder,
+            setup_at,
+            load_setup,
             guides,
             guide_text,
             save_guide,

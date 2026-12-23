@@ -83,6 +83,48 @@ state: string, };
 
 export type WantedPlugin = { agent: string, id: string, isHere: boolean, };
 
+export type SetupSaved = { path: string, skills: number, servers: number, plugins: number, sets: number, instructions: Array<string>, 
+/**
+ * Skills whose files are in it, because they exist only here.
+ */
+own: Array<string>, 
+/**
+ * The server, and the variable that needs its key again.
+ */
+keys: Array<[string, string]>, 
+/**
+ * What is not in it, and why.
+ */
+left: Array<string>, };
+
+export type SetupServer = { name: string, 
+/**
+ * The command it runs, or its address.
+ */
+shown: string, };
+
+export type SetupPlanView = { id: number, skills: Array<string>, servers: Array<SetupServer>, plugins: Array<string>, instructions: Array<string>, sets: Array<string>, 
+/**
+ * What stays turned off, as it was.
+ */
+off: Array<string>, 
+/**
+ * How much is here already.
+ */
+here: number, 
+/**
+ * Agents that only the other computer had.
+ */
+absent: Array<string>, 
+/**
+ * Variables that need a key.
+ */
+unset: Array<string>, left: Array<string>, 
+/**
+ * What has critical danger signs, and which.
+ */
+critical: Array<string>, };
+
 export type GuideFile = { name: string, path: string, bytes: number, 
 /**
  * The same for files that say the same. `null` if it cannot be opened.

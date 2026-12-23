@@ -41,6 +41,8 @@ import type {
   SetPlanView,
   SetSwitch,
   Sets,
+  SetupPlanView,
+  SetupSaved,
   Shelf,
   Source,
   TrialPlanView,
@@ -90,6 +92,12 @@ export const api = {
   lookAt: (source: string) => invoke<Offer[]>("look_at", { source }),
   /** Nothing if the user chose no folder. */
   sets: () => invoke<Sets>("sets"),
+  /** Nothing if the user chose no file. */
+  saveSetup: () => invoke<SetupSaved | null>("save_setup"),
+  setupFile: () => invoke<SetupPlanView | null>("setup_file"),
+  setupFolder: () => invoke<SetupPlanView | null>("setup_folder"),
+  setupAt: (address: string) => invoke<SetupPlanView>("setup_at", { address }),
+  loadSetup: (id: number, allowCritical: boolean) => invoke<void>("load_setup", { id, allowCritical }),
   guides: () => invoke<Guides>("guides"),
   guideText: (name: string) => invoke<GuideText>("guide_text", { name }),
   /** `seen` says which text was changed, and `also` are files that say the same. */

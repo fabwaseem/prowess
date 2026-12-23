@@ -664,6 +664,7 @@ mod tests {
         ServerPlanView, ServerRequest, ServerRow, ServerStepView, ServerWay, Servers, UpkeepView,
     };
     use crate::sets::{MemberView, SetPlanView, SetSwitch, SetView, Sets};
+    use crate::setup::{SetupPlanView, SetupSaved, SetupServer};
 
     use crate::cost::{CostView, PartView};
     use crate::trial::{ServedSkillView, ToolView, TrialPlanView, TrialView};
@@ -685,6 +686,9 @@ mod tests {
             WantedRow::decl(&config),
             WantedServer::decl(&config),
             WantedPlugin::decl(&config),
+            SetupSaved::decl(&config),
+            SetupServer::decl(&config),
+            SetupPlanView::decl(&config),
             GuideFile::decl(&config),
             GuidedAgent::decl(&config),
             GuideChange::decl(&config),

@@ -510,3 +510,17 @@ div.nothing { display: grid; justify-items: center; gap: 12px; }
 .guide-shares small, .guide-changes small { color: var(--soft); }
 .guide-compare { overflow: auto; max-height: 65vh; padding: 0 20px 18px; }
 .guide-changes { overflow: auto; max-height: 50vh; padding: 0 20px 16px; }
+
+/* A setup for another computer */
+.setting-tools { display: flex; gap: 7px; }
+.setup-from { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; padding: 0 20px 14px; }
+.setup-from button { justify-content: center; height: 64px; }
+.setup-address { display: flex; align-items: end; gap: 9px; padding: 0 20px 20px; }
+.setup-address label { display: grid; flex: 1; gap: 5px; font-weight: 600; }
+.setup-plan { overflow: auto; max-height: 62vh; }
+.setup-plan section > h3 { margin: 12px 0 7px; }
+.setup-plan > p { margin-top: 10px; }
+.setup-servers { display: grid; gap: 7px; margin: 0; }
+.setup-servers dt { font-weight: 600; }
+.setup-servers dd { margin: 2px 0 0; overflow-wrap: anywhere; color: var(--soft); }
+.set-plan .path { overflow-wrap: anywhere; margin-top: 4px; }

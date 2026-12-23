@@ -35,6 +35,7 @@ mod server_list;
 mod servers;
 mod sets;
 mod settings;
+mod setup;
 mod stack;
 mod suggest;
 #[cfg(test)]
@@ -74,6 +75,7 @@ pub use servers::{
     ServerAction, ServerCopy, ServerList, ServerPlan, ServerRecord, ServerStep, Skipped, StepKind,
 };
 pub use sets::{Member, MemberState, SetChange, SetPlan, SetState, Switched, ToolSet};
+pub use setup::{Missing, SavedSetup, SetupPlan};
 pub use stack::{Technology, technologies};
 pub use suggest::{Suggestion, Wanted, WishKind};
 pub use transaction::{HistoryItem, HistoryRecord};

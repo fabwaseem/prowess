@@ -462,7 +462,7 @@ export function App({ start = "Home" }: { start?: Page }) {
           {overview && page === "History" && (
             <History changes={overview.history} servers={servers?.history ?? []} busy={!!busy} undo={() => ask({ kind: "undo" })} undoServer={undoServer} />
           )}
-          {page === "Settings" && <Settings run={run} busy={!!busy} updates={updating} showNew={() => setNewOpen(true)} adoption={adoption} />}
+          {page === "Settings" && <Settings run={run} busy={!!busy} changed={reload} updates={updating} showNew={() => setNewOpen(true)} adoption={adoption} />}
         </main>
         {overview && page === "Skills" && skill && (
           <>

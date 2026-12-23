@@ -385,7 +385,7 @@ impl App<'_> {
         self.carry_out_plugins(&context, &plans, &args.approval, false)
     }
 
-    fn show_plugin_plan(&self, plan: &PluginPlan) {
+    pub fn show_plugin_plan(&self, plan: &PluginPlan) {
         let verb = match plan.change {
             None => "Install",
             Some(PluginChange::Enable) => "Turn on",

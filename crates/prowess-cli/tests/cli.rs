@@ -1680,6 +1680,24 @@ fn instructions_are_shared_and_put_back() {
 }
 
 #[test]
+fn a_setup_is_saved_and_loaded() {
+    let world = World::new();
+    world.write("home/.local/bin/gemini", "");
+    world.write("home/.local/bin/gemini.exe", "");
+    world.write("home/.gemini/settings.json", "{\"mcpServers\": {\"docs\": {\"httpUrl\": \"https://a.example/mcp\", \"headers\": {\"X-Api-Key\": \"hunter22\"}}}}");
+    let saved = world.json(&["setup", "save", "mine.tar.gz"], 0);
+    assert_eq!(saved["servers"], 1);
+    assert_eq!(saved["keys"][0]["variable"], "DOCS_X_API_KEY");
+    let plan = world.json(&["setup", "load", "mine.tar.gz", "--dry-run"], 0);
+    assert_eq!(plan["applied"], false);
+    assert!(!plan.to_string().contains("hunter22"));
+    // Also with its key in place.
+    assert_eq!(plan["here"], 1);
+    let bad = world.json(&["setup", "load", "."], 1);
+    assert_eq!(bad["code"], "setup");
+}
+
+#[test]
 fn a_set_is_turned_on_and_off_as_one() {
     let world = World::new();
     let state = || {

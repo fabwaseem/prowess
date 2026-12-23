@@ -4,6 +4,7 @@
 import { type ReactNode, useId, useState } from "react";
 import { api, type Run } from "../api";
 import { Dialog } from "../parts/Dialog";
+import { Setup } from "../parts/Setup";
 import type { Adoption } from "../useAdoption";
 import type { Updates } from "../useUpdates";
 import { applyTheme, savedTheme, type Theme } from "../theme";
@@ -18,12 +19,14 @@ const THEMES = [
 interface Props {
   run: Run;
   busy: boolean;
+  /** Reads everything again. */
+  changed: () => Promise<void>;
   updates: Updates;
   showNew: () => void;
   adoption: Adoption;
 }
 
-export function Settings({ run, busy, updates, showNew, adoption }: Props) {
+export function Settings({ run, busy, changed, updates, showNew, adoption }: Props) {
   const { info, ready, auto, setAuto, look } = updates;
   const [report, setReport] = useState<string>();
   const [licences, setLicences] = useState<string>();
@@ -109,6 +112,26 @@ export function Settings({ run, busy, updates, showNew, adoption }: Props) {
           on={adoption.auto}
           set={adoption.setAuto}
         />
+      </Group>
+
+      <Group title="Another computer">
+        <Setup run={run} busy={busy} changed={changed}>
+          {(save, load) => (
+            <Setting
+              title="Take your setup with you"
+              text="Skills, MCP servers, plugins, sets and your own instructions, in one file. Keys are never in it."
+            >
+              <div className="setting-tools">
+                <button disabled={busy} onClick={save}>
+                  Save
+                </button>
+                <button disabled={busy} onClick={load}>
+                  Load
+                </button>
+              </div>
+            </Setting>
+          )}
+        </Setup>
       </Group>
 
       <Group title="Privacy and safety">

@@ -27,7 +27,7 @@ pub struct Finding {
 type Sign = (&'static str, &'static str);
 
 /// Well-known shapes of keys, and `name=value` with a telling name.
-static KEY: LazyLock<Regex> = LazyLock::new(|| {
+pub(crate) static KEY: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(concat!(
         r"(?i)\b(sk-[a-z0-9_-]{16,}|gh[pousr]_[a-z0-9]{20,}|github_pat_\w{20,}|glpat-[\w-]{16,}",
         r"|xox[abprs]-[\w-]{10,}|AKIA[0-9A-Z]{16}|AIza[\w-]{30,}|eyJ[\w-]{10,}\.[\w-]{10,}",
@@ -36,7 +36,7 @@ static KEY: LazyLock<Regex> = LazyLock::new(|| {
     ))
     .expect("a valid pattern")
 });
-static TELLING: LazyLock<Regex> = LazyLock::new(|| {
+pub(crate) static TELLING: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)(key|token|secret|passw|credential|authorization|cookie|_pat$)")
         .expect("a valid pattern")
 });

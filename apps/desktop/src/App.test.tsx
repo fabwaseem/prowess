@@ -1069,6 +1069,29 @@ test("a plugin that the project lists is installed only after it was shown", asy
   expect(asked("apply_plugin")).toEqual([]);
 });
 
+test("a setup is saved, and loaded only after a look", async () => {
+  const user = userEvent.setup();
+  answers.save_setup = { path: "C:/x.tar.gz", skills: 2, servers: 1, plugins: 0, sets: 0, instructions: [], own: ["mine"], keys: [["docs", "DOCS_TOKEN"]], left: [] };
+  render(<App start="Settings" />);
+  await user.click(await screen.findByRole("button", { name: "Save" }));
+  expect(await screen.findByText("DOCS_TOKEN, for docs")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Done" }));
+
+  answers.setup_at = {
+    id: 4, skills: ["pdf"], servers: [{ name: "docs", shown: "npx docs" }], plugins: [], instructions: [], sets: [], off: [], here: 3,
+    absent: [], unset: ["DOCS_TOKEN"], left: [], critical: ["pdf: Hidden text"],
+  };
+  await user.click(screen.getByRole("button", { name: "Load" }));
+  await user.type(await screen.findByLabelText("Or a repository"), "me/setup{Enter}");
+  expect(await screen.findByText("npx docs")).toBeTruthy();
+  expect(asked("setup_at")).toEqual([{ address: "me/setup" }]);
+  const add = screen.getByRole<HTMLButtonElement>("button", { name: "Add all" });
+  expect(add.disabled).toBe(true);
+  await user.click(screen.getByLabelText(/want them anyway/));
+  await user.click(add);
+  expect(asked("load_setup")).toEqual([{ id: 4, allowCritical: true }]);
+});
+
 test("instructions are saved to every file that says the same, and shared after a look", async () => {
   const user = userEvent.setup();
   const file = { path: "", bytes: 5, same: "s1", passedOver: [], tooLongFor: [], rule: false };

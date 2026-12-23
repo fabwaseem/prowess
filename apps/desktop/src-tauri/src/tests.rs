@@ -757,3 +757,25 @@ fn a_set_is_switched_once() {
     };
     assert!(world.desk.save_set(None, "Bad", vec![strange]).is_err());
 }
+
+#[test]
+fn a_setup_is_loaded_once_and_after_a_look() {
+    let world = World::new();
+    world.desk.open(None).unwrap();
+    let plan = world.install("a").unwrap();
+    world.desk.apply(plan.id, false, &[]).unwrap();
+    let file = crate::setup::with_ending(world.dir.path().join("mine"));
+    assert!(file.ends_with("mine.tar.gz"));
+    let saved = world.desk.save_setup(&file).unwrap();
+    assert_eq!((saved.skills, saved.own.len()), (1, 1));
+
+    let other = World::new();
+    let plan = other.desk.plan_setup_from(&file).unwrap();
+    assert_eq!(plan.skills, ["a"]);
+    other.desk.open(None).unwrap();
+    assert!(other.desk.load_setup(plan.id, false).is_err(), "forgotten");
+    let plan = other.desk.plan_setup_from(&file).unwrap();
+    other.desk.load_setup(plan.id, false).unwrap();
+    assert_eq!(other.names(), [("a".into(), Condition::Fine)]);
+    assert!(other.desk.plan_setup_at("C:/anything").is_err());
+}

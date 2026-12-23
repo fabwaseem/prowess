@@ -98,6 +98,19 @@ pub enum Command {
         #[arg(short, long, global = true)]
         global: bool,
     },
+    /// Take everything of your account to another computer
+    ///
+    /// Skills, MCP servers, plugins, sets and your own instructions go into a
+    /// folder or a file. Keys do not.
+    #[command(after_help = "Examples:
+  prowess setup save my-setup.tar.gz
+  prowess setup save ~/dotfiles/prowess    a folder that you keep in git
+  prowess setup load my-setup.tar.gz
+  prowess setup load me/my-setup           a repository, also a private one")]
+    Setup {
+        #[command(subcommand)]
+        command: SetupCommand,
+    },
     /// Start a prowess.toml with the skills and MCP servers that are installed here
     Init {
         /// The agents this project installs for
@@ -536,6 +549,22 @@ pub enum InstructionsCommand {
     },
 }
 
+#[derive(Debug, Subcommand)]
+pub enum SetupCommand {
+    /// Write it to a folder, or to a file that ends with .tar.gz
+    Save { path: PathBuf },
+    /// Add what is not here yet; nothing that is here is replaced
+    Load {
+        /// A folder, a file or a repository
+        from: String,
+        #[command(flatten)]
+        approval: ApprovalArgs,
+        /// Go ahead despite critical security findings
+        #[arg(long)]
+        allow_critical: bool,
+    },
+}
+
 #[derive(Debug, Args)]
 pub struct SetMembers {
     #[arg(long, value_delimiter = ',')]
@@ -835,6 +864,7 @@ impl Command {
             Self::Start => "start",
             Self::Report => "report",
             Self::Set { .. } => "set",
+            Self::Setup { .. } => "setup",
             Self::Instructions { .. } => "instructions",
             Self::Init { .. } => "init",
             Self::Tree { .. } => "tree",
