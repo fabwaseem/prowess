@@ -41,7 +41,8 @@ jobs:
           Invoke-RestMethod https://get.scoop.sh -OutFile "$env:RUNNER_TEMP\scoop.ps1"
           & "$env:RUNNER_TEMP\scoop.ps1" -RunAsAdmin
           $env:PATH = "$HOME\scoop\shims;$env:PATH"
-          scoop bucket add prowess $env:GITHUB_WORKSPACE
+          # What `scoop bucket add` does, which takes no folder.
+          git clone -q $env:GITHUB_WORKSPACE "$HOME\scoop\buckets\prowess"
           scoop install prowess/prowess
           $said = prowess --version
           $wanted = (Get-Content bucket/prowess.json | ConvertFrom-Json).version

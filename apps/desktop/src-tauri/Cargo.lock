@@ -2972,14 +2972,14 @@ dependencies = [
 
 [[package]]
 name = "prowess-agents"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "prowess-audit"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "prowess-core",
  "regex",
@@ -2988,7 +2988,7 @@ dependencies = [
 
 [[package]]
 name = "prowess-core"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "regex",
  "serde",
@@ -3000,7 +3000,7 @@ dependencies = [
 
 [[package]]
 name = "prowess-desktop"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "prowess-agents",
  "prowess-audit",
@@ -3026,7 +3026,7 @@ dependencies = [
 
 [[package]]
 name = "prowess-engine"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "keyring",
  "prowess-agents",
@@ -3050,7 +3050,7 @@ dependencies = [
 
 [[package]]
 name = "prowess-plugins"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "jsonc-parser",
  "prowess-agents",
@@ -3068,7 +3068,7 @@ dependencies = [
 
 [[package]]
 name = "prowess-servers"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "base64 0.23.1",
  "jsonc-parser",
@@ -3087,7 +3087,7 @@ dependencies = [
 
 [[package]]
 name = "prowess-source"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "flate2",
  "prowess-core",

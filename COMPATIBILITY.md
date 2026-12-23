@@ -173,6 +173,10 @@ An agent is offered if its program, its desktop app or its editor extension is o
 - **Gemini CLI:** ignores extensions that its own command has not installed.
 - **Claude Code:** downloads its official marketplace again before it installs from it, which takes minutes on a slow connection.
 
+### Plugins that Prowess makes
+
+One made with `prowess plugin new`, with a skill and a server, was installed from its folder on 2026-12-24, and the agent listed both: Claude Code, Codex 0.180.0 and GitHub Copilot 1.0.129, in a Debian container. Codex refuses version 1.1.0 of the shared format, so 1.0.0 is written.
+
 ## Choosing where to install
 
 Given the agents you want and the directories each one reads, Prowess picks the smallest set of directories that covers all of them. Ties go to fewer duplicate sightings, then to the shared `.agents/skills`.
@@ -192,8 +196,8 @@ Given the agents you want and the directories each one reads, Prowess picks the 
 | Linux x64 | All tests pass in a Debian 12 container with git 2.39; four agents checked, see above |
 | macOS arm64 | All tests pass in CI; no agent was run there |
 | Linux ARM64 | All tests pass, and the app is installed and started, each time a version is released; no agent was run there |
-| Windows ARM64 | The same, from the version after 0.9.0 on |
-| Fedora x64 and ARM64 | The app is installed and started from its `.rpm` in a Fedora 43 container, from the version after 0.9.0 on |
+| Windows ARM64 | The same, from 0.10.0 on |
+| Fedora x64 and ARM64 | The app is installed and started from its `.rpm` in a Fedora 43 container, from 0.10.0 on |
 | macOS x64 | Never built |
 
 ## Sources

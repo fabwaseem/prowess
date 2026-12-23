@@ -63,4 +63,4 @@ A plugin brings several skills and MCP servers at once:
 prowess plugin new writing --description "How we write" --skill tone,docx --server notion
 ```
 
-Claude Code installs it from a repository of your own. It also follows the shared format of [agent-plugins.org](https://agent-plugins.org/specification). Keys are left out, and Prowess names what each person has to set.
+Claude Code, Codex and GitHub Copilot install it from a repository of your own. It follows the shared format of [agent-plugins.org](https://agent-plugins.org/specification). Keys are left out, and Prowess names what each person has to set.

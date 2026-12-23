@@ -10,21 +10,21 @@ Prowess is local-first and open source. It needs no account, no background servi
 
 ## Where we stand
 
-After 0.9.0:
+After 0.10.0:
 
 | We are ahead | We are behind |
 |---|---|
 | Skills, MCP servers and plugins as equals in one app | Nothing on GitHub that comments on a pull request |
-| Danger signs before installing, and undo | No list that says where each thing came from |
+| Danger signs before installing, and undo | Only in Homebrew and Scoop through our own repository |
 | Which copy each agent really uses | Our own rules are not measured |
-| Lockfile, policies and CI | Not signed, and in no package manager |
+| Lockfile, policies and CI | Not signed |
 | Tests, context cost, sets, instructions and a move to another computer, for 37 agents | No users yet, so nothing here is confirmed by them |
 
 ## The order
 
 Each version has one subject and is useful alone. IDs point to the [list](docs/roadmap/ideas.md). Within a version, **bold** decides whether it is done; the rest may move.
 
-### 0.8 See what you have (released in 0.9.0)
+### 0.8 See what you have (released in 0.10.0)
 
 *Everything an agent gets, what it costs and whether it works.*
 
@@ -50,7 +50,7 @@ Before 0.9, talk to at least ten people who use two or more agents, found throug
 
 This has not happened. The author chose to go on, so 0.9 was built on such guesses, and the conversations are still worth more than another feature.
 
-### 0.9 One setup everywhere (released in 0.9.0)
+### 0.9 One setup everywhere (released in 0.10.0)
 
 *The right things for each project, on each computer.*
 
@@ -64,42 +64,42 @@ This has not happened. The author chose to go on, so 0.9 was built on such guess
 
 *Done when:* a new computer has the same setup after one command, and changing from one project's set to another's takes one click.
 
-### 0.10 Trust
+### 0.10 Trust (released in 0.10.0, except T1)
 
 *Know more, and be honest about what we do not know.*
 
 - **Measure our rules** and publish the result, also if it is bad (T1). This comes before new rules
-- Built, not released: **tools that change** after you agreed to them (T2)
-- Built, not released: **known malicious** packages of servers (T4). For skills and plugins we found no list that is both checked and names repositories
-- Built, not released: **what they leave behind** (T5) and what agents remember (K5)
-- Built, not released: **hooks outside plugins** (K3)
-- Built, not released: **keys in the system's safe** (T3)
-- Built, not released: **a second opinion** from a model, only when asked for (T6)
-- Built, not released: CycloneDX and SPDX (T11), `pre-commit` (T12)
+- Done: **tools that change** after you agreed to them (T2)
+- Done: **known malicious** packages of servers (T4). For skills and plugins we found no list that is both checked and names repositories
+- Done: **what they leave behind** (T5) and what agents remember (K5)
+- Done: **hooks outside plugins** (K3)
+- Done: **keys in the system's safe** (T3)
+- Done: **a second opinion** from a model, only when asked for (T6)
+- Done: CycloneDX and SPDX (T11), `pre-commit` (T12)
 
 *Done when:* the published figures can be repeated by anyone, and no key has to stand in a file for the agents we tested.
 
-### 0.11 Authors
+### 0.11 Authors (released in 0.10.0)
 
 *Make something good once, for every agent.*
 
-- Built, not released: **make an Agent Plugin** (A1)
-- Built, not released: **test a skill** with your own agent (A2), so far only Claude Code
-- Built, not released: notes about what is new (A5), overlapping skills (S4), a quality score (F1)
-- Built, not released: writing in the app (A3), publishing (A4)
-- Built, not released: recommendations (F3), shared sets (F4), importers for `apm.yml` and `skills-lock.json` (M11)
+- Done: **make an Agent Plugin** (A1)
+- Done: **test a skill** with your own agent (A2), so far only Claude Code
+- Done: notes about what is new (A5), overlapping skills (S4), a quality score (F1)
+- Done: writing in the app (A3), publishing (A4)
+- Done: recommendations (F3), shared sets (F4), importers for `apm.yml` and `skills-lock.json` (M11)
 
-*Done when:* a skill goes from an empty folder to a tested plugin that two different agents load.
+*Done when:* a skill goes from an empty folder to a tested plugin that two different agents load. It does: Claude Code, Codex and GitHub Copilot do.
 
 ### 1.0 Ready for everyone
 
 *Nothing new, everything solid.*
 
 - **Signed** for Windows and macOS (P1), and in WinGet and the main lists of Homebrew and Scoop, where they accept us (P2)
-- Built, not released: Homebrew and Scoop install from this repository (P2)
+- Done: Homebrew and Scoop install from this repository (P2)
 - **Checked by hand** on macOS and Linux (P7), with screen readers (P6). Every page is checked for them in the tests, but nobody has used one with it yet
-- Built, not released: **a stable `prowess.toml`**, with the promise that the lockfile and `--json` have had since 0.1: a version of its own, and no silent breaks
-- Built, not released: Windows on ARM and `.rpm` (P3), a documentation website (P10)
+- Done: **a stable `prowess.toml`**, with the promise that the lockfile and `--json` have had since 0.1: a version of its own, and no silent breaks
+- Done: Windows on ARM and `.rpm` (P3), a documentation website (P10)
 - Intel Macs (P3), other languages (P5)
 
 *Done when:* someone who has never heard of Prowess installs it without a warning from the system.

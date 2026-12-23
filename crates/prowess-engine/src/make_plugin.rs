@@ -16,7 +16,9 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-const FORMAT: &str = "https://agent-plugins.org/schemas/1.1.0";
+/// Not 1.1.0: an agent has to refuse a version that it does not know, as Codex
+/// 0.180 does, and all that is written here is the same in both.
+const FORMAT: &str = "https://agent-plugins.org/schemas/1.0.0";
 const VERSION: &str = "0.1.0";
 
 /// What somebody wants in it.
@@ -112,6 +114,14 @@ fn readme(recipe: &Recipe, made: &Made) -> String {
         "Before you use it, set these environment variables",
         &mut made.needs.iter(),
     );
+    let name = &recipe.name;
+    text.push_str(&format!(
+        "\n## Install\n\nWrite the owner and name of this repository instead of `<owner>/<repository>`.\n\n\
+         | Agent | Commands |\n|---|---|\n\
+         | Claude Code | `claude plugin marketplace add <owner>/<repository>`, then `claude plugin install {name}@{name}` |\n\
+         | Codex | `codex plugin marketplace add <owner>/<repository>`, then `codex plugin add {name}@{name}` |\n\
+         | GitHub Copilot | `copilot plugin marketplace add <owner>/<repository>`, then `copilot plugin install {name}@{name}` |\n"
+    ));
     text
 }
 

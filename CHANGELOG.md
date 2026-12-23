@@ -4,6 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com). Versioning: [SemVer](htt
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-24
+
+0.8.0 and 0.9.0 were not published. What was planned for them is in here.
+
 ### Added
 - **Tools that change.** Testing an MCP server again shows which of its tools, and of what it tells every agent, say something else than at the last test, line by line. Agents follow these texts, so a server that was fine can become another one that way.
 - **Known malicious packages.** "Check packages" and `prowess server check` now also ask [OSV](https://osv.dev), the public list, whether the package of a server was reported as malicious, in the version that you have. Servers that plugins bring are asked about too.
@@ -17,7 +21,7 @@ Format: [Keep a Changelog](https://keepachangelog.com). Versioning: [SemVer](htt
 - **Write a skill in the app.** *Edit* at a skill of your own opens its instructions, shows them as an agent's reader would see them, and says while you type what is wrong and how much it adds to every conversation. What it said before is kept.
 - **Test a skill.** `prowess test`, and *Test* in the editor, ask Claude Code with your own requests whether the skill starts when it should, and not when it should not. It gets only the names and descriptions of the skills you have, so nothing in them is run. It asks you first, because it counts towards your use.
 - **Publish.** `prowess publish` checks every skill in a git repository, writes what is new in each since the last version, and tags it. It sends the tag only with `--push`.
-- **Make a plugin.** `prowess plugin new`, or a button at each set in the window, makes a plugin out of installed skills and servers: a new folder with the files of Claude Code and of the shared format of agent-plugins.org. Keys are left out, and it says which variables others have to set.
+- **Make a plugin.** `prowess plugin new`, or a button at each set in the window, makes a plugin out of installed skills and servers: a new folder with the files of Claude Code and of the shared format of agent-plugins.org. Claude Code, Codex and GitHub Copilot install it. Keys are left out, and it says which variables others have to set.
 - **A second opinion.** `prowess opinion` and "Ask a model" in the window let Claude Code, or a model of Ollama on your computer, read a skill, a server or a plugin and say what it finds suspicious. Only when you ask, after you have seen what it would read, and without any tools for the model. It is an opinion and changes no result of a check.
 - **Keys in the system's safe.** `prowess server protect` and a button in the window move the keys of a server that runs on this computer out of the agent's file, into the Credential Manager, the Keychain or the Secret Service. The agent then starts Prowess, which starts the server with them. `--back` writes them into the file again, and `prowess server keys` lists and deletes what is there.
 - **What agents remember.** The Safety page and `prowess memories` show the memories and later tasks that agents write for themselves, for 15 agents, and check them for danger signs.
@@ -28,16 +32,6 @@ Format: [Keep a Changelog](https://keepachangelog.com). Versioning: [SemVer](htt
 - **Documentation on the website**, at [prowess.fabwaseem.com/docs](https://prowess.fabwaseem.com/docs): first steps, how to write, test and publish a skill, and every command with its options.
 - **`prowess.toml` is stable.** A file of today keeps its meaning in every later version. If that ever has to change, it says `format = 2`, and a version that does not know it stops instead of guessing.
 - **Homebrew and Scoop.** Both install the command line from this repository, see the README.
-
-### Fixed
-- The command line for Linux did not start on Ubuntu 22.04 and Debian 12, because it was built on a newer system. The one inside the desktop app was not affected.
-- Some buttons told a screen reader something else than what is written on them. Every page is now checked for this in the tests.
-
-## [0.9.0] - 2026-12-24
-
-0.8.0 was not published. What was planned for it is in here.
-
-### Added
 - **Test an MCP server.** Prowess shows what it would start or connect to, and after your yes says whether it works, which tools it has, about how many tokens they take, and why it fails: a missing program, a missing key, a sign-in, or its own last words. It uses none of its tools and stops it again. In the app on the page of a server, and with `prowess server try <name>`.
 - **Skills that MCP servers bring.** The same test lists them, checks their files for danger signs and against what the server announced, says which are new, changed or gone since the last test, and shows the rule that keeps Claude Code from using them.
 - **Many at once.** Choose several MCP servers or plugins with their boxes, Ctrl or Shift, as you could with skills, and turn them on or off, remove them, give servers to an agent or update plugins with one yes. One that fails does not stop the others in the app. `server share`, `remove`, `enable` and `disable`, and `plugin update`, `remove`, `enable` and `disable`, take several names.
@@ -66,6 +60,8 @@ Format: [Keep a Changelog](https://keepachangelog.com). Versioning: [SemVer](htt
 - **Context cost.** How much each skill, MCP server and plugin adds to what an agent reads at the start of every conversation, for each agent, the largest first. It warns when Claude Code or Codex has more skills than its list has room for, and so leaves some out. A server is counted once it was tested. In the app on the new page Context, and with `prowess context`.
 
 ### Fixed
+- The command line for Linux did not start on Ubuntu 22.04 and Debian 12, because it was built on a newer system. The one inside the desktop app was not affected.
+- Some buttons told a screen reader something else than what is written on them. Every page is now checked for this in the tests.
 - `prowess` built without optimisation crashed at the start on Windows. Released versions were not affected.
 
 ## [0.7.0] - 2026-12-23
