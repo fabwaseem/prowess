@@ -570,3 +570,8 @@ div.nothing { display: grid; justify-items: center; gap: 12px; }
 .quality li { display: flex; align-items: center; gap: 8px; }
 .quality li svg { flex: none; color: var(--amber-edge); }
 .quality li[data-good] svg { color: var(--good); }
+.recommended { margin-top: 26px; }
+.recommended > .soft { margin-bottom: 10px; }
+.recommended h3 { margin: 14px 0 6px; font-size: 13.5px; }
+.recommended h3 span { font-weight: 400; }
+.recommended .wanted small { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }

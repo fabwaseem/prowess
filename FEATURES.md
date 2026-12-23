@@ -44,6 +44,7 @@
 - [x] Packages of MCP servers that were reported as malicious, from OSV, also those of plugins. Tried with a real report. There is no such list for skills and plugins that is checked and names repositories
 - [x] Hooks outside of plugins: shown and checked, with the scripts they start. Written after the documentation of 15 agents, and not tried with each of them
 - [x] Take over `apm.yml` and `skills-lock.json`. Tried with an `apm.yml` for real packages
+- [x] Recommendations for a project across skills, servers and plugins
 - [x] Share a set with somebody who has other agents
 - [x] How a skill is made, skills that compete, and what is new in an update
 - [x] Make a plugin from skills and servers. Tried: Claude Code installs it, and it fits the published schemas of Agent Plugins 1.1

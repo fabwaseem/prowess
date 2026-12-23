@@ -161,6 +161,11 @@ fn project(desk: State<'_, Desk>) -> Answer<Option<ProjectView>> {
 }
 
 #[tauri::command(async)]
+fn recommend(desk: State<'_, Desk>) -> Answer<Vec<view::Recommended>> {
+    desk.recommend()
+}
+
+#[tauri::command(async)]
 fn start_project_file(desk: State<'_, Desk>, import: bool) -> Answer<Vec<String>> {
     desk.start_project_file(import)
 }
@@ -699,6 +704,7 @@ fn main() {
             news,
             project,
             start_project_file,
+            recommend,
             recent,
             open_recent,
             reveal,

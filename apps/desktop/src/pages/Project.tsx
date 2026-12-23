@@ -7,6 +7,7 @@ import { api, type Ask, count, folderName, plainSource, type Run } from "../api"
 import type { Overview, ProjectView } from "../bindings";
 import { Glyph } from "../parts/Glyph";
 import { Icon } from "../parts/Icon";
+import { Recommended } from "../parts/Recommended";
 import { type Chosen, keyOf, usePluginPlan } from "../usePluginPlan";
 
 interface Props {
@@ -19,6 +20,8 @@ interface Props {
   showPlugin: (plugin: Chosen) => void;
   /** Reads the plugins again. */
   pluginsChanged: () => Promise<void>;
+  /** Finds something in Discover. */
+  look: (kind: string, search: string) => void;
 }
 
 const STATES: Record<string, [text: string, style: string]> = {
@@ -28,7 +31,7 @@ const STATES: Record<string, [text: string, style: string]> = {
 };
 
 /** The file that lets everyone in a project have the same skills, servers and plugins. */
-export function ProjectPage({ overview, busy, run, ask, show, showServer, showPlugin, pluginsChanged }: Props) {
+export function ProjectPage({ overview, busy, run, ask, show, showServer, showPlugin, pluginsChanged, look }: Props) {
   const [project, setProject] = useState<ProjectView | null>();
   const load = useCallback(() => run("Reading the project file", async () => setProject(await api.project())), [run]);
   // `overview` is new after every change, and the file may be too.
@@ -174,6 +177,7 @@ export function ProjectPage({ overview, busy, run, ask, show, showServer, showPl
           )}
         </>
       )}
+      <Recommended key={overview.project} run={run} busy={busy} look={look} />
       {dialogs}
     </div>
   );

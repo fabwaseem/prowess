@@ -423,6 +423,7 @@ export function App({ start = "Home" }: { start?: Page }) {
               showServer={showServer}
               showPlugin={showPlugin}
               pluginsChanged={installed.pluginsChanged}
+              look={(kind, search) => discover(kind === "skill" ? "Discover skills" : kind === "server" ? "Discover MCP servers" : "Discover plugins", search)}
             />
           )}
           {overview && page === "Safety" && (

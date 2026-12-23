@@ -1369,6 +1369,18 @@ test("a set is shared, and one from somebody else is loaded", async () => {
   expect(asked("share_set")).toEqual([{ name: "Writing" }]);
 });
 
+test("a project gets recommendations with their reasons", async () => {
+  const user = userEvent.setup();
+  answers.overview = { ...overview, project: "C:/work/shop" };
+  answers.project = { file: "C:/work/shop/prowess.toml", exists: false, policy: false, wanted: [], unlisted: [], unlistedServers: [], servers: [], plugins: [], others: [] };
+  answers.recommend = [{ technology: "react", evidence: "react in package.json", things: [{ kind: "skill", name: "react-forms", search: "react-forms", about: "d" }] }];
+  render(<App start="Project" />);
+  await user.click(await screen.findByRole("button", { name: "Find something" }));
+  expect(await screen.findByText("because of react in package.json")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Look at react-forms" }));
+  expect(((await screen.findByRole("searchbox")) as HTMLInputElement).value).toBe("react-forms");
+});
+
 test("a set becomes a plugin", async () => {
   const user = userEvent.setup();
   const skill = { kind: "skill", name: "tone", agent: null, on: true };

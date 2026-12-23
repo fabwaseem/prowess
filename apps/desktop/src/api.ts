@@ -29,6 +29,7 @@ import type {
   Hooks,
   KeptView,
   SafeKeys,
+  Recommended,
   MadePlugin,
   PluginRecipe,
   ModelView,
@@ -97,6 +98,8 @@ export const api = {
   news: (id: number, name: string) => invoke<string[]>("news", { id, name }),
   compare: (id: number, name: string, path: string) => invoke<DiffLine[]>("compare", { id, name, path }),
   project: () => invoke<ProjectView | null>("project"),
+  /** Asks the public lists. */
+  recommend: () => invoke<Recommended[]>("recommend"),
   startProjectFile: (withOthers: boolean) => invoke<string[]>("start_project_file", { import: withOthers }),
   recent: () => invoke<string[]>("recent"),
   openRecent: (path: string) => invoke<void>("open_recent", { path }),

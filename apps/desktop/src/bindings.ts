@@ -679,6 +679,22 @@ needs: Array<string>, notes: Array<string>, };
 
 export type Trait = { good: boolean, text: string, };
 
+export type Recommended = { technology: string, 
+/**
+ * The file that shows it.
+ */
+evidence: string, things: Array<RecommendedThing>, };
+
+export type RecommendedThing = { 
+/**
+ * `skill`, `server` or `plugin`.
+ */
+kind: string, name: string, 
+/**
+ * Finds it in Discover.
+ */
+search: string, about: string, };
+
 export type KeptView = { agent: string, 
 /**
  * Something to do later, and not a memory.

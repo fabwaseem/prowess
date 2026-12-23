@@ -4,7 +4,10 @@
 //! The open project: its file, and the projects opened before.
 
 use crate::desk::{Answer, Desk, display, say};
-use crate::view::{ProjectView, WantedPlugin, WantedRow, WantedServer};
+use crate::look::visible;
+use crate::view::{
+    ProjectView, Recommended, RecommendedThing, WantedPlugin, WantedRow, WantedServer,
+};
 use prowess_engine::FOREIGN_FILES;
 use std::path::{Path, PathBuf};
 
@@ -70,6 +73,44 @@ impl Desk {
             },
             unlisted: if exists { drift.extra } else { Vec::new() },
         }))
+    }
+
+    /// What others use for the things this project is built with.
+    pub fn recommend(&self) -> Answer<Vec<Recommended>> {
+        let context = self.context()?;
+        let all = self.stoppable(|| self.engine.recommend(&context, 3).map_err(say))?;
+        let show = |kind: &str, name: String, search: String, about: &str| RecommendedThing {
+            kind: kind.into(),
+            name: visible(&name),
+            search,
+            about: visible(about),
+        };
+        let one = |one: prowess_engine::Recommended| {
+            let mut things = Vec::new();
+            for skill in one.skills {
+                let search = skill.name.clone();
+                things.push(show("skill", skill.name, search, &skill.description));
+            }
+            for server in one.servers {
+                let short = server.title.clone().unwrap_or_else(|| server.name.clone());
+                things.push(show("server", short, server.name, &server.description));
+            }
+            for plugin in one.plugins {
+                let name = plugin.offer.name.clone();
+                things.push(show(
+                    "plugin",
+                    name.clone(),
+                    name,
+                    &plugin.offer.description,
+                ));
+            }
+            Recommended {
+                technology: one.technology.word.into(),
+                evidence: one.technology.evidence,
+                things,
+            }
+        };
+        Ok(all.found.into_iter().map(one).collect())
     }
 
     /// Writes `prowess.toml` from what is installed. Never replaces one.

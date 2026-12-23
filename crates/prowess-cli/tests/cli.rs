@@ -877,8 +877,48 @@ fn recommendations_name_their_evidence() {
     world.commit("v1.1.0");
     world.write("project/package.json", r#"{"dependencies":{"react":"19"}}"#);
     assert_eq!(world.run(&["source", "add", &world.url()]).code, 0);
-    let data = world.json(&["recommend"], 0);
-    let first = &data["results"][0];
+    let write = |name: &str, list: Value| {
+        world.write(&format!("web/{name}.json"), &list.to_string());
+    };
+    let skill = |name: &str, danger: Value| serde_json::json!({ "name": name, "description": "d", "path": "s", "installs": 9, "danger": danger });
+    let skills = [
+        skill("react-forms", Value::Null),
+        skill("reactive", Value::Null),
+        skill("react-bad", "critical".into()),
+    ];
+    write(
+        "skills",
+        serde_json::json!({ "version": 2, "made": "2026-12-23", "repositories": [
+            { "source": "o/r", "checked": "2026-12-23", "failed": 0, "official": false, "skills": skills }] }),
+    );
+    let server = |name: &str, stars: Value| {
+        serde_json::json!({ "name": name, "title": null, "description": "d", "runs": ["npm"], "key": false,
+            "updated": "2026-12-01", "repository": name, "stars": stars, "verified": false })
+    };
+    let servers = [
+        server("io.x/react", 30.into()),
+        server("io.y/react", 3.into()),
+    ];
+    write(
+        "servers",
+        serde_json::json!({ "version": 1, "made": "2026-12-23", "servers": servers }),
+    );
+    let web = format!("http://{}", serve(world.path("web")));
+    let mut command = world.command("project", &["recommend", "--json"]);
+    command
+        .env("PROWESS_CATALOGUE", format!("{web}/skills.json"))
+        .env("PROWESS_SERVERS", format!("{web}/servers.json"))
+        .env("PROWESS_PLUGINS", &web);
+    let run: Run = command.output().unwrap().into();
+    assert_eq!(run.code, 0, "{}", run.err);
+    let data: Value = serde_json::from_str(&run.out).unwrap();
+    let first = &data["data"]["results"][0];
+    let names = |kind: &str| -> Vec<Value> {
+        let all = first["listed"][kind].as_array().unwrap().iter();
+        all.map(|one| one["name"].clone()).collect()
+    };
+    assert_eq!(names("skills"), ["react-forms"]);
+    assert_eq!(names("servers"), ["io.x/react"]);
     assert_eq!(first["technology"]["evidence"], "react in package.json");
     assert_eq!(first["skills"][0]["name"], "r");
     assert_eq!(first["skills"].as_array().unwrap().len(), 1);

@@ -23,37 +23,68 @@ impl App<'_> {
     pub fn recommend(&self, limit: usize) -> Result<Outcome, Failure> {
         let root = find_project_root(&self.cwd, &self.engine.environment().home);
         let catalog = self.catalog()?;
+        let context = self
+            .engine
+            .project(&root)
+            .unwrap_or_else(|_| self.engine.user());
+        self.ui.progress("Getting the lists…");
+        let known = self.engine.recommend(&context, limit)?;
+        for reason in &known.missing {
+            self.ui.warn(clean(reason));
+        }
         let mut results = Vec::new();
         for technology in technologies(&root)? {
             let hits = catalog.search(technology.word, limit)?;
-            if !hits.is_empty() {
-                self.ui.data(format!(
-                    "{} {}",
-                    paint(BOLD, technology.word),
-                    paint(DIM, format!("because of {}", technology.evidence))
-                ));
+            let listed = known.found.iter().find(|one| one.technology == technology);
+            if hits.is_empty() && listed.is_none() {
+                continue;
             }
+            self.ui.data(format!(
+                "{} {}",
+                paint(BOLD, technology.word),
+                paint(DIM, format!("because of {}", technology.evidence))
+            ));
+            let row = |kind: &str, name: &str, from: String, about: &str| {
+                self.ui.data(format!(
+                    "  {kind} {} {}",
+                    clean(name),
+                    paint(DIM, clean(&from))
+                ));
+                self.ui.table(&[vec![format!("    {}", clean(about))]]);
+            };
+            let plain = |source: &str| {
+                let short = source.strip_prefix("github:");
+                short.unwrap_or(source).to_string()
+            };
             for hit in &hits {
-                let source = hit.source.strip_prefix("github:").unwrap_or(&hit.source);
-                self.ui.data(format!(
-                    "  {} {}",
-                    clean(&hit.name),
-                    paint(DIM, clean(source))
-                ));
-                self.ui
-                    .table(&[vec![format!("    {}", clean(&hit.description))]]);
+                row("skill", &hit.name, plain(&hit.source), &hit.description);
             }
-            results.push(json!({ "technology": technology, "skills": hits }));
+            for one in listed.iter().flat_map(|one| &one.skills) {
+                let from = format!("{}, {} installs", plain(&one.source), one.installs);
+                row("skill", &one.name, from, &one.description);
+            }
+            for one in listed.iter().flat_map(|one| &one.servers) {
+                let from = format!("{} stars", one.stars.unwrap_or_default());
+                row("server", &one.name, from, &one.description);
+            }
+            for one in listed.iter().flat_map(|one| &one.plugins) {
+                let from = format!("for {}", one.agent);
+                row("plugin", &one.id(), from, &one.offer.description);
+            }
+            results.push(json!({
+                "technology": technology,
+                "skills": hits,
+                "listed": listed,
+            }));
         }
-        if catalog.sources()?.is_empty() {
-            self.ui.say(NO_SOURCES);
-        } else if results.is_empty() {
-            self.ui
-                .say("Nothing in this project's files names a technology I know.");
+        if results.is_empty() {
+            self.ui.say(
+                "Nothing in this project's files names a technology I know, or nothing fits it.",
+            );
         } else {
-            self.ui.say("Found by words alone. `prowess inspect` and `prowess audit` show more about a source.");
+            self.ui.say("Chosen by name and by how many use it, not by quality. `prowess inspect` and `prowess server show` tell more, and a plugin is looked into before it is installed.");
         }
-        Outcome::ok(json!({ "results": results }))
+        Outcome::ok(json!({ "results": results, "missing": known.missing }))
     }
 
     pub fn search(&self, words: &[String], limit: usize) -> Result<Outcome, Failure> {

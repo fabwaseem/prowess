@@ -39,6 +39,7 @@ mod plan;
 mod plugins;
 mod policy;
 mod popular;
+mod recommend;
 mod related;
 mod report;
 mod resolve;
@@ -89,6 +90,7 @@ pub use plan::{Action, FileChanges, Plan, PlanItem, Problem, ProblemKind, Target
 pub use plugins::{PluginChange, PluginDone, PluginOffer, PluginOffers, PluginPlan};
 pub use policy::{Policies, Subject, Violation, now};
 pub use popular::{Popular, PopularSkill};
+pub use recommend::{Recommendations, Recommended};
 pub use related::{Companion, Relation, Why};
 pub use resolve::{Reason, Requirement};
 pub use server_list::{ListedServer, ServerListing};

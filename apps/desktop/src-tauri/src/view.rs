@@ -182,6 +182,27 @@ pub struct ProjectView {
     pub others: Vec<String>,
 }
 
+/// What fits one thing that a project is built with.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct Recommended {
+    pub technology: String,
+    /// The file that shows it.
+    pub evidence: String,
+    pub things: Vec<RecommendedThing>,
+}
+
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct RecommendedThing {
+    /// `skill`, `server` or `plugin`.
+    pub kind: String,
+    pub name: String,
+    /// Finds it in Discover.
+    pub search: String,
+    pub about: String,
+}
+
 /// A plugin that the file lists, for an agent that is on this computer.
 #[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -767,6 +788,8 @@ mod tests {
             crate::own::PluginRecipe::decl(&config),
             crate::own::MadePlugin::decl(&config),
             Trait::decl(&config),
+            Recommended::decl(&config),
+            RecommendedThing::decl(&config),
             KeptView::decl(&config),
             crate::servers::SafeKeys::decl(&config),
             TraceView::decl(&config),

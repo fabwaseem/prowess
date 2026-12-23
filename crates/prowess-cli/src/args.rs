@@ -446,7 +446,10 @@ pub enum Command {
         #[arg(long, default_value_t = 20)]
         limit: usize,
     },
-    /// Search for skills that fit this project, judging by its own files
+    /// Find skills, MCP servers and plugins that fit this project, judging by its own files
+    ///
+    /// Reads which packages it uses, and looks for them in your sources and in
+    /// the public lists. Nothing about the project is sent anywhere.
     Recommend {
         /// Most results to show for each technology
         #[arg(long, default_value_t = 3)]
