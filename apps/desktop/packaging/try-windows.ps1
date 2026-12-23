@@ -58,9 +58,17 @@ Test-Command
 if (-not (Get-List).StartsWith($listBefore)) { throw 'the other folders were changed' }
 'Terminals find the command line.'
 Start-Process $exe
+# A clean computer sees the first start.
+Press (Need-Button 'Go to Home')
 [void](Need-Button 'Show your Skills')
 Shot 'windows'
 'It starts.'
+Start-Process 'prowess://skill/anthropics/skills/pdf'
+[void](Need-Button 'Look at it')
+Shot 'link'
+Press (Need-Button 'Not now')
+if (@(Get-Process prowess-desktop).Count -ne 1) { throw 'the link started it twice' }
+'A link opens it, and only asks.'
 
 if ($Site) {
   foreach ($bad in Get-ChildItem $Site -Filter 'bad-*.json') {
@@ -104,4 +112,5 @@ $end = (Get-Date).AddSeconds(30)
 while ((Test-Path $exe) -and (Get-Date) -lt $end) { Start-Sleep 1 }
 if (Test-Path $exe) { throw 'it is still there after removing it' }
 if ((Get-List) -ne $listBefore) { throw 'it left its folder in the list for terminals' }
+if (Test-Path 'HKCU:\Software\Classes\prowess') { throw 'links still point to it' }
 'It can be removed.'

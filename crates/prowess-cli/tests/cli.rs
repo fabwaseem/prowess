@@ -1716,7 +1716,10 @@ fn what_is_installed_is_searched_inside_and_labelled() {
         "---\nname: own\ndescription: d\n---\nSay hello.\n",
     );
     let url = world.url();
-    world.json(&["install", &url, "--all", "-g", "-a", "claude", "--yes"], 0);
+    world.json(
+        &["install", &url, "--all", "-g", "-a", "claude", "--yes"],
+        0,
+    );
 
     let grep = |words: &str| world.json(&["grep", words, "-g"], 0)["found"].clone();
     let found = grep("TWO digits");

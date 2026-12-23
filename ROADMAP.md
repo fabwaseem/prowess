@@ -10,35 +10,37 @@ Prowess is local-first and open source. It needs no account, no background servi
 
 ## Where we stand
 
+After 0.9.0:
+
 | We are ahead | We are behind |
 |---|---|
-| Skills, MCP servers and plugins as equals in one app | No instructions such as `AGENTS.md` |
-| Danger signs before installing, and undo | No sets to switch between |
-| Which copy each agent really uses | No way to move to another computer |
+| Skills, MCP servers and plugins as equals in one app | Nothing on GitHub that comments on a pull request |
+| Danger signs before installing, and undo | No list that says where each thing came from |
+| Which copy each agent really uses | Danger signs in tools of MCP servers are not looked for |
 | Lockfile, policies and CI | Not signed, and in no package manager |
-| 31 agents | No users yet, so nothing here is confirmed by them |
+| Tests, context cost, sets, instructions and a move to another computer, for 37 agents | No users yet, so nothing here is confirmed by them |
 
 ## The order
 
 Each version has one subject and is useful alone. IDs point to the [list](docs/roadmap/ideas.md). Within a version, **bold** decides whether it is done; the rest may move.
 
-### 0.8 See what you have
+### 0.8 See what you have (released in 0.9.0)
 
 *Everything an agent gets, what it costs and whether it works.*
 
-- Built, not released: **Skills that MCP servers bring** (S3). First, because Claude Code turns them on for Team and Enterprise plans on 21 January 2027, and no check at install sees them
-- Built, not released: **Try a server:** does it start, what tools does it have, why does it fail (S2). S1 and S3 need this
-- Built, not released: **Context cost** for each skill, server and plugin, and what to turn off (S1)
-- Built, not released: **A first start** that shows what was found and what to do next (P4)
-- Built, not released: **Claude Desktop** (X1)
-- Built, not released: **moving from Gemini CLI to Antigravity** (M5), or between any two agents
-- Built, not released: **servers that nobody looks after any more** (T7)
-- Built, not released: **many at once** (M8)
-- Built, not released: **trending** (F2)
-- Built, not released: **`.zip` and `.skill` files** (M10), **stopping a download** (P8)
-- Built, not released: **a report for bugs** (P11)
-- Built, not released: **agents can suggest servers and plugins**, with a skill that teaches them how (G1, G2)
-- Built: weekly checks with the real agents (X3)
+- Done: **Skills that MCP servers bring** (S3). First, because Claude Code turns them on for Team and Enterprise plans on 21 January 2027, and no check at install sees them
+- Done: **Try a server:** does it start, what tools does it have, why does it fail (S2). S1 and S3 need this
+- Done: **Context cost** for each skill, server and plugin, and what to turn off (S1)
+- Done: **A first start** that shows what was found and what to do next (P4)
+- Done: **Claude Desktop** (X1)
+- Done: **moving from Gemini CLI to Antigravity** (M5), or between any two agents
+- Done: **servers that nobody looks after any more** (T7)
+- Done: **many at once** (M8)
+- Done: **trending** (F2)
+- Done: **`.zip` and `.skill` files** (M10), **stopping a download** (P8)
+- Done: **a report for bugs** (P11)
+- Done: **agents can suggest servers and plugins**, with a skill that teaches them how (G1, G2)
+- Done: weekly checks with the real agents (X3)
 
 *Done when:* someone with 5 servers and 20 skills sees within a minute what each agent loads, how large it is, and which server is broken.
 
@@ -46,17 +48,19 @@ Each version has one subject and is useful alone. IDs point to the [list](docs/r
 
 Before 0.9, talk to at least ten people who use two or more agents, found through the launch, issues and comments. If they need something else more, this order changes. Without that, 0.9 to 0.11 are informed guesses.
 
-### 0.9 One setup everywhere
+This has not happened. The author chose to go on, so 0.9 was built on such guesses, and the conversations are still worth more than another feature.
+
+### 0.9 One setup everywhere (released in 0.9.0)
 
 *The right things for each project, on each computer.*
 
-- Built, not released: **sets** of skills, servers and plugins, turned on as one (M1)
-- Built, not released: **instructions,** `AGENTS.md`, `CLAUDE.md` and others, and which one each agent reads (M2)
-- Built, not released: **move to a new computer,** without keys in the file (M3)
-- Built, not released: plugins in `prowess.toml` (M6)
-- Built, not released: own agents and folders (M9), six more agents (X2)
-- Built, not released: links that open the app (M7)
-- Built, not released: search in everything installed (S5), own tags, notes and favourites (S8)
+- Done: **sets** of skills, servers and plugins, turned on as one (M1)
+- Done: **instructions,** `AGENTS.md`, `CLAUDE.md` and others, and which one each agent reads (M2)
+- Done: **move to a new computer,** without keys in the file (M3)
+- Done: plugins in `prowess.toml` (M6)
+- Done: own agents and folders (M9), six more agents (X2)
+- Done: links that open the app (M7)
+- Done: search in everything installed (S5), own tags, notes and favourites (S8)
 
 *Done when:* a new computer has the same setup after one command, and changing from one project's set to another's takes one click.
 
