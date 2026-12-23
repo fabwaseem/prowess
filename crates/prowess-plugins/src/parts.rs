@@ -4,12 +4,16 @@
 //! What is in a plugin. Agents share most of the format: a manifest, and
 //! folders with fixed names that the manifest can add to.
 
-use crate::files::Files;
-use prowess_core::Skill;
+use crate::files::{Files, Folder};
+use prowess_core::{Listed, Skill};
 use prowess_servers::{Entry, File, store};
 use serde::Serialize;
 use serde_json::{Map, Value};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
+
+const COMMANDS: &[&str] = &[".md", ".toml"];
+const AGENTS: &[&str] = &[".md"];
 
 /// Each is a place where some agent looks for the manifest, the shared one of
 /// agent-plugins.org last because the others say more.
@@ -87,15 +91,17 @@ fn paths(value: Option<&Value>) -> Vec<String> {
     }
 }
 
-pub fn parts(files: &dyn Files) -> Parts {
+fn manifest(files: &dyn Files) -> Map<String, Value> {
     let manifests = MANIFESTS.iter().filter_map(|path| json(&files.text(path)?));
-    let manifest = manifests
-        .filter_map(|value| match value {
-            Value::Object(map) => Some(map),
-            _ => None,
-        })
-        .next()
-        .unwrap_or_default();
+    let mut maps = manifests.filter_map(|value| match value {
+        Value::Object(map) => Some(map),
+        _ => None,
+    });
+    maps.next().unwrap_or_default()
+}
+
+pub fn parts(files: &dyn Files) -> Parts {
+    let manifest = manifest(files);
     let text = |key: &str| {
         let text = manifest.get(key)?.as_str()?.trim();
         (!text.is_empty()).then(|| text.to_string())
@@ -106,8 +112,8 @@ pub fn parts(files: &dyn Files) -> Parts {
         description: text("description"),
         enabled_by_default: manifest.get("defaultEnabled").and_then(Value::as_bool),
         skills: skills(files, &manifest),
-        commands: documents(files, &manifest, "commands", &[".md", ".toml"]),
-        agents: documents(files, &manifest, "agents", &[".md"]),
+        commands: names(documents(files, &manifest, "commands", COMMANDS)),
+        agents: names(documents(files, &manifest, "agents", AGENTS)),
         hooks: hooks(files, &manifest),
         servers: servers(files, &manifest),
         ..Parts::default()
@@ -148,17 +154,32 @@ fn plain(names: Vec<String>) -> Vec<String> {
 }
 
 fn skills(files: &dyn Files, manifest: &Map<String, Value>) -> Vec<String> {
-    let mut found = BTreeSet::new();
+    let names = skill_files(files, manifest)
+        .into_iter()
+        .map(|(path, bytes)| {
+            let name = Skill::parse(&bytes).map(|skill| skill.name.to_string());
+            name.unwrap_or_else(|_| folder_name(&path).to_string())
+        });
+    names.collect::<BTreeSet<_>>().into_iter().collect()
+}
+
+/// `skills/pdf/SKILL.md` is in `pdf`.
+fn folder_name(path: &str) -> &str {
+    let folder = path.rsplit_once('/').map_or("", |(folder, _)| folder);
+    folder.rsplit('/').next().unwrap_or(folder)
+}
+
+/// Every `SKILL.md` of the plugin, with its path.
+fn skill_files(files: &dyn Files, manifest: &Map<String, Value>) -> BTreeMap<String, Vec<u8>> {
+    let mut found = BTreeMap::new();
     let mut folders = vec!["skills".to_string()];
     folders.extend(paths(manifest.get("skills")));
     let mut look = |folder: &str| {
-        let Some(bytes) = files.read(&format!("{folder}/SKILL.md")) else {
-            return false;
-        };
-        let name = Skill::parse(&bytes).map(|skill| skill.name.to_string());
-        let last = folder.rsplit('/').next().unwrap_or(folder);
-        found.insert(name.unwrap_or_else(|_| last.to_string()));
-        true
+        let path = format!("{folder}/SKILL.md");
+        let bytes = files.read(&path);
+        let is_there = bytes.is_some();
+        found.extend(bytes.map(|bytes| (path, bytes)));
+        is_there
     };
     for folder in folders {
         // The manifest may name one skill, or a folder with several.
@@ -170,17 +191,46 @@ fn skills(files: &dyn Files, manifest: &Map<String, Value>) -> Vec<String> {
             }
         }
     }
-    found.into_iter().collect()
+    found
 }
 
-/// Commands and agents: files with text, by their names.
+/// What the agent lists of a plugin.
+#[derive(Debug, Clone, Default)]
+pub struct Listing {
+    /// Commands are skills by now.
+    pub skills: Vec<Listed>,
+    pub subagents: Vec<Listed>,
+}
+
+/// Of a plugin on this computer.
+pub fn listed(folder: &Path) -> Listing {
+    let files = Folder(folder.into());
+    let manifest = manifest(&files);
+    let skills = skill_files(&files, &manifest).into_iter();
+    let skills = skills.map(|(path, bytes)| Listed::read(&bytes, folder_name(&path)));
+    let read = |kind, ends| {
+        let documents = documents(&files, &manifest, kind, ends).into_iter();
+        let read = |(name, path): (String, String)| Some(Listed::read(&files.read(&path)?, &name));
+        documents.filter_map(read).collect::<Vec<_>>()
+    };
+    Listing {
+        skills: skills.chain(read("commands", COMMANDS)).collect(),
+        subagents: read("agents", AGENTS),
+    }
+}
+
+fn names(documents: BTreeMap<String, String>) -> Vec<String> {
+    documents.into_keys().collect()
+}
+
+/// Commands and agents: the paths of files with text, by their names.
 fn documents(
     files: &dyn Files,
     manifest: &Map<String, Value>,
     kind: &str,
     ends: &[&str],
-) -> Vec<String> {
-    let mut found = BTreeSet::new();
+) -> BTreeMap<String, String> {
+    let mut found = BTreeMap::new();
     let stem = |name: &str| {
         let stem = ends.iter().find_map(|end| name.strip_suffix(end))?;
         Some(stem.trim_end_matches(".agent").to_string())
@@ -189,7 +239,7 @@ fn documents(
     places.extend(paths(manifest.get(kind)));
     for place in places {
         if let Some(name) = place.rsplit('/').next().and_then(stem) {
-            found.insert(name);
+            found.insert(name, place);
             continue;
         }
         for name in files.names(&place) {
@@ -197,15 +247,15 @@ fn documents(
                 Some(folder) => {
                     let inner = files.names(&format!("{place}/{folder}"));
                     found.extend(inner.iter().filter_map(|name| {
-                        let name = stem(name)?;
-                        Some(format!("{folder}:{name}"))
+                        let path = format!("{place}/{folder}/{name}");
+                        Some((format!("{folder}:{}", stem(name)?), path))
                     }));
                 }
-                None => found.extend(stem(&name)),
+                None => found.extend(stem(&name).map(|stem| (stem, format!("{place}/{name}")))),
             }
         }
     }
-    found.into_iter().collect()
+    found
 }
 
 /// The values under `key`: written into the manifest, in a file that it names,
@@ -381,6 +431,32 @@ mod tests {
             parts.servers[0].link.as_ref().unwrap().shown(),
             "npx -y files"
         );
+    }
+
+    #[test]
+    fn what_an_agent_lists_is_read_from_its_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let write = |path: &str, text: &str| {
+            let path = dir.path().join(path);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, text).unwrap();
+        };
+        write(
+            "skills/a/SKILL.md",
+            "---\nname: a\ndescription: four\nwhen_to_use: five.\n---\n",
+        );
+        write("commands/go.md", "# Go\n\nMore text.\n");
+        write(
+            "agents/critic.md",
+            "---\ndescription: Looks.\n---\nLong text.\n",
+        );
+        let listing = listed(dir.path());
+        let short = |all: &[Listed]| {
+            let one = |one: &Listed| (one.name.clone(), one.described);
+            all.iter().map(one).collect::<Vec<_>>()
+        };
+        assert_eq!(short(&listing.skills), [("a".into(), 9), ("go".into(), 4)]);
+        assert_eq!(short(&listing.subagents), [("critic".into(), 6)]);
     }
 
     #[test]

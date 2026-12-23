@@ -40,6 +40,46 @@ pub struct Skill {
     pub repaired: bool,
 }
 
+/// What an agent can say about a skill, command or subagent without reading
+/// all of it. Sizes are in characters.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Listed {
+    pub name: String,
+    /// The description, and when to use it.
+    pub described: usize,
+    /// Only a person may start it.
+    pub hidden: bool,
+    /// The whole file.
+    pub size: usize,
+}
+
+impl Listed {
+    /// Forgives what [`Skill::parse`] does not: agents do so as well.
+    pub fn read(bytes: &[u8], name: &str) -> Self {
+        let text = String::from_utf8_lossy(bytes);
+        let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
+        let (yaml, body) = split_frontmatter(text).unwrap_or(("", text));
+        let fields = parse_yaml(yaml).or_else(|_| parse_yaml(&quote_plain_values(yaml)));
+        let fields = fields.unwrap_or_default();
+        let field = |name: &str| fields.get(name).and_then(scalar).unwrap_or_default();
+        let length = |text: &str| text.trim().chars().count();
+        let described = match length(&field("description")) {
+            0 => {
+                let lines = body.lines().map(str::trim);
+                lines.filter(|line| !line.is_empty()).map(length).next()
+            }
+            some => Some(some),
+        };
+        let own = field("name");
+        Self {
+            name: if own.is_empty() { name.into() } else { own },
+            described: described.unwrap_or(0) + length(&field("when_to_use")),
+            hidden: fields.get("disable-model-invocation") == Some(&Value::Bool(true)),
+            size: text.chars().count(),
+        }
+    }
+}
+
 impl Skill {
     pub fn parse(bytes: &[u8]) -> Result<Self, SkillError> {
         if bytes.len() > MAX_SKILL_FILE {

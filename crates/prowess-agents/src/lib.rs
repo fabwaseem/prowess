@@ -5,11 +5,13 @@
 //! put a skill so that every requested agent finds it.
 
 mod detect;
+mod habit;
 mod installed;
 mod placement;
 mod registry;
 
 pub use detect::{Detection, detect, find_program};
+pub use habit::{Habit, SkillList, ToolList, habit};
 pub use installed::{app_folders, program_folders};
 pub use placement::place;
 pub use registry::{AGENTS, find};

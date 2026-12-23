@@ -7,6 +7,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod accepted;
+mod cost;
 mod desk;
 mod discover;
 mod look;
@@ -23,6 +24,7 @@ mod trial;
 mod update;
 mod view;
 
+use cost::CostView;
 use desk::Desk;
 use plugins::{PluginPlanView, PluginQuery, PluginRequest, PluginShelf, PluginSigns, Plugins};
 use prowess_engine::Engine;
@@ -342,6 +344,11 @@ fn plan_trial(desk: State<'_, Desk>, name: &str, agent: &str, path: &str) -> Ans
     desk.plan_trial(name, agent, path)
 }
 
+#[tauri::command(async)]
+fn costs(desk: State<'_, Desk>, agents: Vec<String>) -> Answer<Vec<CostView>> {
+    desk.costs(&agents)
+}
+
 /// Runs the server, which can take a minute.
 #[tauri::command(async)]
 fn try_server(desk: State<'_, Desk>, id: u32, allow_critical: bool) -> Answer<TrialView> {
@@ -451,6 +458,7 @@ fn main() {
             undo_server,
             plan_trial,
             try_server,
+            costs,
             plugins,
             plugin_signs,
             discover_plugins,

@@ -4,6 +4,7 @@
 mod author;
 mod change;
 mod check;
+mod cost;
 mod discover;
 mod look;
 mod mcp;
@@ -106,6 +107,9 @@ pub fn run(command: Command, ui: &Ui) -> Result<Outcome, Failure> {
             clear_default,
             project,
         } => app.agents(&set_default, clear_default, project),
+        Command::Context { agent, all, scope } => {
+            app.context_cost(&app.scope(scope.global)?, &agent, all)
+        }
         Command::Discover { words, only, limit } => app.discover(&words, &only, limit),
         Command::Search { words, limit } => app.search(&words, limit),
         Command::Popular { words, limit } => app.popular(&words, limit),

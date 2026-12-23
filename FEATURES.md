@@ -62,6 +62,7 @@
 - [x] Keys as environment variables; warnings about open versions, shells, plain keys and unencrypted addresses
 - [x] Skills and servers that belong together, removed and restored as one
 - [x] Test a server after a yes: whether it works, its tools and what they take, and why it fails. Servers that still use the old way to connect with server-sent events cannot be tested
+- [x] Context cost: what each skill, server and plugin adds to the start of a conversation, for each agent, estimated, with a warning when the list of skills is too long. Servers inside plugins are not counted
 - [x] Skills that a server brings: listed, checked, and compared with the last test
 - [x] In `prowess.toml`, for everyone on a project; in `status`, `doctor`, `audit` and SARIF
 - [x] Policies for servers: allowed sources, exact versions, risk, exceptions

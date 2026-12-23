@@ -7,6 +7,7 @@ Format: [Keep a Changelog](https://keepachangelog.com). Versioning: [SemVer](htt
 ### Added
 - **Test an MCP server.** Prowess shows what it would start or connect to, and after your yes says whether it works, which tools it has, about how many tokens they take, and why it fails: a missing program, a missing key, a sign-in, or its own last words. It uses none of its tools and stops it again. In the app on the page of a server, and with `prowess server try <name>`.
 - **Skills that MCP servers bring.** The same test lists them, checks their files for danger signs and against what the server announced, says which are new, changed or gone since the last test, and shows the rule that keeps Claude Code from using them.
+- **Context cost.** How much each skill, MCP server and plugin adds to what an agent reads at the start of every conversation, for each agent, the largest first. It warns when Claude Code or Codex has more skills than its list has room for, and so leaves some out. A server is counted once it was tested. In the app on the new page Context, and with `prowess context`.
 
 ### Fixed
 - `prowess` built without optimisation crashed at the start on Windows. Released versions were not affected.

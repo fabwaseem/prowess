@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import {
+  ChartRingIcon,
   Clock04Icon,
   FileValidationIcon,
   Home01Icon,
@@ -28,6 +29,7 @@ export const PAGE_ICONS: Record<Page, IconSvgElement> = {
   "Discover plugins": PuzzleIcon,
   Agents: Robot01Icon,
   Project: FileValidationIcon,
+  Context: ChartRingIcon,
   Safety: Shield01Icon,
   Health: Pulse01Icon,
   History: Clock04Icon,
@@ -44,7 +46,7 @@ const GROUPS: { heading?: string; pages: Partial<Record<Page, string>> }[] = [
   },
   {
     heading: "Manage",
-    pages: { Agents: "Agents", Project: "Project", Safety: "Safety", Health: "Health", History: "History" },
+    pages: { Agents: "Agents", Project: "Project", Context: "Context", Safety: "Safety", Health: "Health", History: "History" },
   },
 ];
 

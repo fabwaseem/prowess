@@ -706,3 +706,86 @@ fn skills_of_other_tools_can_be_removed_and_come_back() {
         .plan_remove(&context, &["none".into()], Copies::All, false);
     assert!(matches!(nothing, Err(EngineError::NotInstalled(_))));
 }
+
+fn cost_of<'a>(costs: &'a [AgentCost], agent: &str, name: &str) -> &'a Part {
+    let cost = costs.iter().find(|cost| cost.agent == agent).unwrap();
+    cost.parts.iter().find(|part| part.name == name).unwrap()
+}
+
+#[test]
+fn each_agent_is_counted_by_its_own_habits() {
+    let world = World::new();
+    let long = "x".repeat(2000);
+    for dir in [".claude", ".agents", ".gemini"] {
+        let write = |name: &str, more: &str, text: &str| {
+            let text = format!("---\nname: {name}\ndescription: {text}\n{more}---\nBody.\n");
+            world.write(&format!("home/{dir}/skills/{name}/SKILL.md"), &text);
+        };
+        write("long", "", &long);
+        write("mine", "disable-model-invocation: true\n", "Only for me.");
+        write("odd", "", "Off in the settings.");
+    }
+    // The same one again must not be counted twice.
+    let twice = "---\nname: long\ndescription: y\n---\n";
+    world.write("project/.gemini/skills/long/SKILL.md", twice);
+    let off = r#"{"skillOverrides":{"odd":"off"}}"#;
+    world.write("home/.claude/settings.json", off);
+
+    let agents = ["claude-code", "codex", "gemini-cli"].map(|id| find(id).unwrap());
+    let costs = world.engine.costs(&world.engine.user(), &agents).unwrap();
+    let start = |agent, name| cost_of(&costs, agent, name).start.unwrap();
+    assert_eq!(start("claude-code", "long"), (4 + 1536_usize).div_ceil(4));
+    assert_eq!(start("claude-code", "mine"), 0, "only a person starts it");
+    assert!(costs[0].parts.iter().all(|part| part.name != "odd"));
+    assert!(start("codex", "long") < 100, "the name and the folder");
+    assert_eq!(start("gemini-cli", "long"), (4 + 2000_usize).div_ceil(4));
+    assert!(start("gemini-cli", "mine") > 0);
+    assert!(
+        costs
+            .iter()
+            .all(|cost| cost.parts[0].name == "long" || cost.agent == "codex")
+    );
+    assert_eq!(costs[0].skill_limit, Some(2000));
+    assert!(!costs[0].at_most);
+
+    let project = world.engine.costs(&world.project(), &agents[2..]).unwrap();
+    let long: Vec<_> = project[0]
+        .parts
+        .iter()
+        .filter(|part| part.name == "long")
+        .collect();
+    assert_eq!(long.len(), 1);
+    assert_eq!(
+        long[0].scope,
+        prowess_agents::Scope::Project,
+        "that one is used"
+    );
+}
+
+#[test]
+fn a_server_is_counted_once_it_was_tested() {
+    let world = World::new();
+    let server = r#"{"mcpServers":{"web":{"command":"no-such-program"}}}"#;
+    world.write("project/.mcp.json", server);
+    let agents = [find("claude-code").unwrap()];
+    let project = world.project();
+    let web = || world.engine.costs(&project, &agents).unwrap();
+    assert_eq!(cost_of(&web(), "claude-code", "web").start, None);
+
+    // One that fails says nothing about its size.
+    let plan = world
+        .engine
+        .plan_trial(&project, "web", None, None)
+        .unwrap();
+    let limit = std::time::Duration::from_secs(5);
+    assert!(
+        world
+            .engine
+            .try_server(&plan, false, limit)
+            .unwrap()
+            .trial
+            .trouble
+            .is_some()
+    );
+    assert_eq!(cost_of(&web(), "claude-code", "web").start, None);
+}

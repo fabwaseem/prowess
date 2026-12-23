@@ -224,6 +224,21 @@ pub enum Command {
         #[arg(short, long)]
         yes: bool,
     },
+    /// Show how much each skill, server and plugin adds to what an agent reads at the start
+    ///
+    /// In a project, what you have for your account counts too, because the
+    /// agent reads both. Nothing is started: a server is counted once
+    /// `prowess server try` has asked it.
+    Context {
+        /// Only these agents, instead of all that are on this computer
+        #[arg(short, long, value_delimiter = ',')]
+        agent: Vec<String>,
+        /// Show everything, not only what adds the most
+        #[arg(long)]
+        all: bool,
+        #[command(flatten)]
+        scope: ScopeArg,
+    },
     /// List supported agents and which are on this computer
     Agents {
         /// Install for these when --agent is not given
@@ -674,6 +689,7 @@ impl Command {
             Self::History { .. } => "history",
             Self::Doctor { .. } => "doctor",
             Self::Agents { .. } => "agents",
+            Self::Context { .. } => "context",
             Self::Recommend { .. } => "recommend",
             Self::Discover { .. } => "discover",
             Self::Search { .. } => "search",

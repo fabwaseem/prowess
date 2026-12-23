@@ -404,6 +404,55 @@ export type ServerStepView = {
  */
 kind: string, agents: Array<string>, path: string, };
 
+export type CostView = { agent: string, 
+/**
+ * The largest first. Those of unknown size come last.
+ */
+parts: Array<PartView>, 
+/**
+ * Tokens at the start of every conversation.
+ */
+start: number, 
+/**
+ * It can be less than that.
+ */
+atMost: boolean, 
+/**
+ * Tokens of the list of skills, and how many it may have in a window of
+ * 200,000. `null` if the agent names no limit.
+ */
+skillList: number, skillLimit: number | null, };
+
+export type PartView = { 
+/**
+ * `skill`, `server` or `plugin`.
+ */
+kind: string, name: string, 
+/**
+ * What a plugin is known by.
+ */
+id: string | null, 
+/**
+ * It is on the pages that are open now, and not only in the account.
+ */
+here: boolean, 
+/**
+ * `null` if it is not known.
+ */
+start: number | null, 
+/**
+ * Tokens if the agent reads all of it.
+ */
+whole: number | null, tools: number | null, 
+/**
+ * Skills, commands and subagents of a plugin.
+ */
+inside: number, 
+/**
+ * Servers of a plugin, which are not counted.
+ */
+servers: number, };
+
 export type TrialPlanView = { id: number, name: string, what: string, local: boolean, values: Array<[string, string]>, 
 /**
  * Environment variables that it needs and that are not set.

@@ -1361,6 +1361,17 @@ fn a_server_is_tried_only_after_a_yes() {
     assert_eq!(tried["report"]["tools"].as_array().unwrap().len(), 4);
     assert_eq!(tried["report"]["skills"], serde_json::Value::Null);
 
+    // Now it is known how much it adds, and of the others that it is not.
+    let context = world.json(&["context", "--agent", "claude", "--all"], 0);
+    let parts = context["agents"][0]["parts"].as_array().unwrap();
+    let part = |name: &str| parts.iter().find(|part| part["name"] == name).unwrap();
+    assert_eq!(part("own")["tools"], 4);
+    let (start, whole) = (&part("own")["start"], &part("own")["whole"]);
+    assert!(start.as_u64().unwrap() > 0 && start.as_u64() < whole.as_u64());
+    assert_eq!(part("gone")["start"], serde_json::Value::Null);
+    let shown = world.run(&["context", "--agent", "claude"]);
+    assert!(shown.out.contains("prowess server try"), "{}", shown.out);
+
     let gone = world.json(&["server", "try", "gone", "--yes"], 1);
     assert_eq!(gone["report"]["trouble"]["kind"], "no-program");
     assert_eq!(world.run(&["server", "try", "nobody", "--yes"]).code, 1);

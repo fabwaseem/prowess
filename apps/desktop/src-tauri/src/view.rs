@@ -628,6 +628,7 @@ mod tests {
         ServerRequest, ServerRow, ServerStepView, ServerWay, Servers,
     };
 
+    use crate::cost::{CostView, PartView};
     use crate::trial::{ServedSkillView, ToolView, TrialPlanView, TrialView};
 
     /// Fails when the file is out of date. `UPDATE_BINDINGS=1` rewrites it.
@@ -681,6 +682,8 @@ mod tests {
             ServerRequest::decl(&config),
             ServerPlanView::decl(&config),
             ServerStepView::decl(&config),
+            CostView::decl(&config),
+            PartView::decl(&config),
             TrialPlanView::decl(&config),
             TrialView::decl(&config),
             ToolView::decl(&config),

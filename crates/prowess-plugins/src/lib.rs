@@ -20,7 +20,7 @@ pub use market::{
     understand,
 };
 pub use orders::{Order, Orders, program};
-pub use parts::{Hook, Parts, parts};
+pub use parts::{Hook, Listing, Parts, listed, parts};
 pub use signs::{Sign, signs};
 
 use serde::{Deserialize, Serialize};

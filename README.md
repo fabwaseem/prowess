@@ -205,6 +205,15 @@ prowess server undo
 
 Prowess shows which files it will change, leaves everything else in them as it is, and warns about servers without a fixed version or with a key in plain text. `server try` starts a server only after your yes, uses none of its tools, and also checks the skills that it brings. All this works with 29 agents, among them Claude Code, Codex, GitHub Copilot, OpenCode, Cline and Cursor; [COMPATIBILITY.md](COMPATIBILITY.md#mcp-servers) says which of them were tested.
 
+### See what fills the context
+
+```sh
+prowess context                                               # for every agent on this computer
+prowess context --agent claude --all
+```
+
+Every skill, server and plugin adds to what an agent reads before you have asked it anything. `prowess context` estimates how much, by what each agent's documentation says it lists, and says when Claude Code or Codex has more skills than its list has room for. Servers are counted once `prowess server try` has tested them. The app shows the same on the page Context.
+
 ### Manage plugins
 
 ![Plugins for Claude Code in the Prowess desktop app, the most popular first](docs/images/discover-plugins.png)

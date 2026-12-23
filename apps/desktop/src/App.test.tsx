@@ -414,6 +414,32 @@ test("a server is given to another agent, switched off, and removed with its ski
   expect(await screen.findByText(/^Done/)).toBeTruthy();
 });
 
+test("the context page shows what adds the most, and leads to it", async () => {
+  const user = userEvent.setup();
+  const part = (kind: string, name: string, start: number | null, more = {}) => ({
+    kind, name, id: null, here: true, start, whole: start && start * 10, tools: null, inside: 0, servers: 0, ...more,
+  });
+  answers.costs = [
+    {
+      agent: "claude-code", start: 3100, atMost: true, skillList: 2500, skillLimit: 2000,
+      parts: [part("plugin", "kit", 2400, { id: "kit@x", inside: 12, servers: 2 }), part("skill", "pdf", 100), part("skill", "far", 0, { here: false }), part("server", "tracker", null)],
+    },
+    { agent: "codex", start: 0, atMost: false, skillList: 0, skillLimit: 4000, parts: [] },
+  ];
+  answers.servers = servers;
+  render(<App start="Context" />);
+  expect(await screen.findByText("kit")).toBeTruthy();
+  expect(asked("costs").at(-1)).toEqual({ agents: ["claude-code", "codex"] });
+  expect(screen.getByRole("button", { name: /Claude Code.*at most 3,100/ })).toBeTruthy();
+  expect(screen.getByText(/leaves some of it out/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "far" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: /Codex/ }));
+  expect(screen.getByText(/has no skills, servers or plugins/)).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: /Claude Code/ }));
+  await user.click(screen.getByRole("button", { name: "Test tracker" }));
+  expect(await screen.findByRole("complementary", { name: "About tracker" })).toBeTruthy();
+});
+
 test("a server is tested only after a yes, and shows its tools and skills", async () => {
   const user = userEvent.setup();
   const trialPlan = {

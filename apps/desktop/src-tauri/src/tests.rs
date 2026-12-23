@@ -654,3 +654,35 @@ fn a_server_is_tried_as_it_was_shown() {
     assert!(desk.try_server(plan.id, false).is_err(), "only once");
     assert!(desk.plan_trial("y", "claude-code", &path).is_err());
 }
+
+#[test]
+fn the_context_page_knows_what_it_can_open() {
+    let world = World::new();
+    let write = |path: &str, text: &str| {
+        let path = world.dir.path().join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    };
+    let skill = |name: &str| format!("---\nname: {name}\ndescription: Does it.\n---\nText\n");
+    write("home/.claude/skills/mine/SKILL.md", &skill("mine"));
+    write("project/.claude/skills/ours/SKILL.md", &skill("ours"));
+    write(
+        "project/.mcp.json",
+        r#"{"mcpServers":{"web":{"command":"x"}}}"#,
+    );
+    let costs = world.desk.costs(&["claude-code".into()]).unwrap();
+    let part = |name: &str| {
+        costs[0]
+            .parts
+            .iter()
+            .find(|part| part.name == name)
+            .unwrap()
+    };
+    assert!(part("ours").here && !part("mine").here);
+    assert!(part("mine").start > Some(0));
+    assert_eq!(
+        (part("web").start, part("web").kind.as_str()),
+        (None, "server")
+    );
+    assert!(world.desk.costs(&["nobody".into()]).is_err());
+}

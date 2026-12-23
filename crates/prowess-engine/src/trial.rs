@@ -5,6 +5,7 @@
 //! code, so it happens in two steps, and a person agrees in between.
 
 use crate::context::{Engine, ScopeContext};
+use crate::cost::Measured;
 use crate::error::{EngineError, IoContext};
 use crate::fsx::write_atomic;
 use crate::policy::Violation;
@@ -73,6 +74,9 @@ struct Known {
     time: u64,
     /// By address. The name is for people.
     skills: BTreeMap<String, (String, Option<String>)>,
+    /// How much an agent reads of it, if a test has counted that.
+    #[serde(default)]
+    size: Option<Measured>,
 }
 
 type Memory = BTreeMap<String, Known>;
@@ -102,8 +106,12 @@ impl TrialPlan {
 
     /// Keys are covered in it, so a new key does not make a new server.
     fn key(&self) -> String {
-        sha256_hex(format!("{}\n{}", self.name, self.link.shown()).as_bytes())
+        key(&self.name, &self.link)
     }
+}
+
+fn key(name: &str, link: &Link) -> String {
+    sha256_hex(format!("{name}\n{}", link.shown()).as_bytes())
 }
 
 impl Engine {
@@ -207,8 +215,8 @@ impl Engine {
             before: known.as_ref().map(|known| known.time),
             trial,
         };
-        if whole && (skills.is_some() || known.is_some()) {
-            let now = Known::now(skills.as_deref().unwrap_or_default());
+        if whole {
+            let now = Known::now(skills.as_deref().unwrap_or_default(), &report.trial);
             if let Some(known) = &known {
                 let gone = known
                     .skills
@@ -229,6 +237,14 @@ impl Engine {
         };
         report.skills = skills.map(|skills| skills.into_iter().map(checked).collect());
         Ok(report)
+    }
+
+    /// Looks up what the last test of a server has found out about its size.
+    pub(crate) fn measured(
+        &self,
+    ) -> Result<impl Fn(&str, &Link) -> Option<Measured> + use<>, EngineError> {
+        let memory = self.served()?;
+        Ok(move |name: &str, link: &Link| memory.get(&key(name, link))?.size)
     }
 
     fn served_path(&self) -> PathBuf {
@@ -254,7 +270,7 @@ impl Engine {
 }
 
 impl Known {
-    fn now(skills: &[ServedSkill]) -> Self {
+    fn now(skills: &[ServedSkill], trial: &Trial) -> Self {
         let time = SystemTime::now().duration_since(UNIX_EPOCH);
         let skill = |skill: &ServedSkill| {
             let print = skill.fingerprint.clone();
@@ -263,6 +279,12 @@ impl Known {
         Self {
             time: time.map_or(0, |time| time.as_secs()),
             skills: skills.iter().map(skill).collect(),
+            size: Some(Measured {
+                tools: trial.tools.len(),
+                names: trial.tools.iter().map(|tool| tool.name.len()).sum(),
+                whole: trial.tools.iter().map(|tool| tool.size).sum(),
+                instructions: trial.instructions.as_ref().map_or(0, String::len),
+            }),
         }
     }
 }
@@ -340,7 +362,7 @@ mod tests {
             skill("b", Some("1")),
             skill("c", None),
         ];
-        let known = Known::now(&now);
+        let known = Known::now(&now, &Trial::default());
         assert_eq!(change(None, &now[0]), SkillChange::First);
         let told = |uri, print| change(Some(&known), &skill(uri, print));
         assert_eq!(told("a", Some("1")), SkillChange::Same);
@@ -372,5 +394,12 @@ mod tests {
         assert!(!findings.is_empty());
         let about = |finding: &Finding| finding.file == "tool send" && finding.line.is_none();
         assert!(findings.iter().all(about), "{findings:?}");
+    }
+
+    #[test]
+    fn a_memory_without_sizes_can_still_be_read() {
+        let old = r#"{"key":{"time":1,"skills":{}}}"#;
+        let memory: Memory = serde_json::from_str(old).unwrap();
+        assert_eq!(memory["key"].size, None);
     }
 }

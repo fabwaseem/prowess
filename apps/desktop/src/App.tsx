@@ -15,6 +15,7 @@ import { api, count, type Run } from "./api";
 import type { Offer, PlanView, Request, SkillRow, Update } from "./bindings";
 import { Agents } from "./pages/Agents";
 import { DiscoverPlugins } from "./pages/DiscoverPlugins";
+import { Context } from "./pages/Context";
 import { DiscoverServers } from "./pages/DiscoverServers";
 import { DiscoverSkills } from "./pages/DiscoverSkills";
 import { checkHealth, HealthPage } from "./pages/Health";
@@ -406,6 +407,9 @@ export function App({ start = "Home" }: { start?: Page }) {
               : <p className="nothing">Reading the plugins of your agents…</p>
           )}
           {overview && page === "Agents" && <Agents overview={overview} servers={servers} plugins={plugins} busy={!!busy} run={run} choose={chooseAgents} showSkills={(id) => go({ page: "Skills", filter: `agent:${id}` })} />}
+          {overview && page === "Context" && (
+            <Context key={overview.project} overview={overview} reads={reads} show={visit} showServer={showServer} showPlugin={showPlugin} />
+          )}
           {page === "Health" && <HealthPage key={overview?.project} found={health} setFound={setHealth} run={run} busy={!!busy} />}
           {overview && page === "History" && (
             <History changes={overview.history} servers={servers?.history ?? []} busy={!!busy} undo={() => ask({ kind: "undo" })} undoServer={undoServer} />

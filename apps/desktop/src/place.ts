@@ -15,6 +15,7 @@ export type Page =
   | "Discover plugins"
   | "Agents"
   | "Project"
+  | "Context"
   | "Safety"
   | "Health"
   | "History"

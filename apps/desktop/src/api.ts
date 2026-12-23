@@ -3,6 +3,7 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import type {
+  CostView,
   Adopted,
   AppInfo,
   Details,
@@ -100,6 +101,8 @@ export const api = {
   /** `also` are skills to remove as well. */
   applyServer: (id: number, allowCritical: boolean, also: string[]) =>
     invoke<void>("apply_server", { id, allowCritical, also }),
+  /** What everything adds to the start of these agents. */
+  costs: (agents: string[]) => invoke<CostView[]>("costs", { agents }),
   /** What testing this copy would start. Starts nothing. */
   planTrial: (name: string, agent: string, path: string) => invoke<TrialPlanView>("plan_trial", { name, agent, path }),
   /** Can take a minute, if a program has to be downloaded first. */
