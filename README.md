@@ -270,6 +270,17 @@ prowess audit --sarif prowess.sarif   # exit 4 on high or critical findings
 prowess policy                        # exit 4 if a rule is broken
 ```
 
+With [pre-commit](https://pre-commit.com), the same checks run before each commit, with the `prowess` that you have installed:
+
+```yaml
+repos:
+  - repo: https://github.com/fabwaseem/prowess
+    rev: v0.10.0
+    hooks: [{ id: prowess-audit }, { id: prowess-policy }, { id: prowess-status }]
+```
+
+`prowess bom` writes a list of everything installed as CycloneDX or SPDX.
+
 GitHub code scanning can read `prowess.sarif`. For exit codes and JSON output, see [API.md](API.md).
 
 ### Let your agent suggest things (MCP)

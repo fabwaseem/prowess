@@ -1464,6 +1464,39 @@ fn discover_looks_through_skills_servers_and_plugins() {
 }
 
 #[test]
+fn everything_is_listed_for_other_tools() {
+    let world = World::new();
+    let url = world.url();
+    world.json(&["install", &url, "--all", "-a", "claude", "--yes"], 0);
+    let file = serde_json::json!({ "mcpServers": {
+        "docs": { "type": "http", "url": "https://docs.example/mcp?key=hunter2hunter2" },
+        "browser": { "command": "npx", "args": ["-y", "@playwright/mcp@1.2.3"], "env": { "TOKEN": "hunter2hunter2" } },
+        "mine": { "command": "/home/someone/server.sh" },
+    } });
+    fs::write(world.path("project/.mcp.json"), file.to_string()).unwrap();
+
+    let list = world.json(&["bom"], 0)["document"].clone();
+    assert_eq!(list["specVersion"], "1.6");
+    let parts = list["components"].as_array().unwrap();
+    let part = |name: &str| parts.iter().find(|part| part["name"] == name).unwrap();
+    assert_eq!(part("browser")["purl"], "pkg:npm/%40playwright/mcp@1.2.3");
+    assert_eq!(part("a")["type"], "application");
+    assert_eq!(list["services"][0]["name"], "docs");
+    let spdx = world.json(&["bom", "--format", "spdx"], 0)["document"].clone();
+    assert_eq!(spdx["packages"].as_array().unwrap().len(), parts.len() + 1);
+    for text in [list.to_string(), spdx.to_string()] {
+        assert!(
+            !text.contains("hunter2") && !text.contains("someone"),
+            "{text}"
+        );
+        assert!(!text.contains("repo"), "a folder of this computer: {text}");
+    }
+    world.run(&["bom", "--out", "bom.json"]);
+    let written = fs::read_to_string(world.path("project/bom.json")).unwrap();
+    assert!(written.starts_with("{\n  \"$schema\""));
+}
+
+#[test]
 fn a_server_is_tried_only_after_a_yes() {
     let world = World::new();
     let me = env!("CARGO_BIN_EXE_prowess");

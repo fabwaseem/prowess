@@ -285,6 +285,20 @@ pub enum Command {
         #[command(flatten)]
         scope: ScopeArg,
     },
+    /// List everything installed as CycloneDX or SPDX, for other tools
+    ///
+    /// Such a list, an SBOM, says what is there and where it came from. No
+    /// folders and no commands are in it.
+    Bom {
+        #[arg(long, value_enum, default_value_t = BomFormat::Cyclonedx)]
+        format: BomFormat,
+        /// Write it to this file
+        #[arg(short, long, value_name = "FILE")]
+        out: Option<PathBuf>,
+        /// Your user account instead of the current project
+        #[arg(short, long)]
+        global: bool,
+    },
     /// Check that installed skills and MCP servers are allowed by the policies
     Policy {
         #[command(flatten)]
@@ -921,6 +935,14 @@ pub enum KindArg {
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
+pub enum BomFormat {
+    /// CycloneDX 1.6
+    Cyclonedx,
+    /// SPDX 2.3
+    Spdx,
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
 pub enum SeverityArg {
     Info,
     Low,
@@ -947,6 +969,7 @@ impl Command {
             Self::Start => "start",
             Self::Report => "report",
             Self::Set { .. } => "set",
+            Self::Bom { .. } => "bom",
             Self::Grep { .. } => "grep",
             Self::Label(_) => "label",
             Self::Setup { .. } => "setup",

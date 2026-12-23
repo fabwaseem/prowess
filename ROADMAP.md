@@ -73,7 +73,8 @@ This has not happened. The author chose to go on, so 0.9 was built on such guess
 - **Known malicious** skills, servers and plugins (T4), and **what they leave behind** (T5, K5)
 - **Hooks outside plugins** (K3)
 - **Keys in the system's safe** (T3)
-- A second opinion from a model, off by default (T6), CycloneDX and SPDX (T11), `pre-commit` (T12)
+- A second opinion from a model, off by default (T6)
+- Built, not released: CycloneDX and SPDX (T11), `pre-commit` (T12)
 
 *Done when:* the published figures can be repeated by anyone, and no key has to stand in a file for the agents we tested.
 

@@ -1,0 +1,23 @@
+# Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+# SPDX-License-Identifier: AGPL-3.0-only
+
+# For https://pre-commit.com. They use the prowess that is installed, and
+# download none.
+- id: prowess-audit
+  name: Look for danger signs in skills and MCP servers
+  entry: prowess audit
+  language: system
+  pass_filenames: false
+  always_run: true
+- id: prowess-policy
+  name: Check skills and MCP servers against the policy
+  entry: prowess policy
+  language: system
+  pass_filenames: false
+  always_run: true
+- id: prowess-status
+  name: Compare skills with prowess.lock
+  entry: prowess status
+  language: system
+  pass_filenames: false
+  always_run: true

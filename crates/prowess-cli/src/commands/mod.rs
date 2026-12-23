@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 mod author;
+mod bom;
 mod change;
 mod check;
 mod cost;
@@ -57,6 +58,11 @@ pub fn run(command: Command, ui: &Ui) -> Result<Outcome, Failure> {
         Command::Start => app.first_look(),
         Command::Report => app.report(),
         Command::Set { command, global } => app.sets(command, global),
+        Command::Bom {
+            format,
+            out,
+            global,
+        } => app.bom(format, out.as_deref(), global),
         Command::Grep { words, global } => app.grep(&words, global),
         Command::Label(args) => app.label(&args),
         Command::Setup { command } => app.setup(command),

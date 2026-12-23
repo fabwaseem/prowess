@@ -550,6 +550,15 @@ fn today() -> String {
     date_of(elapsed.map_or(0, |elapsed| elapsed.as_secs() / 86_400))
 }
 
+/// The time in UTC, as `2026-01-31T12:00:00Z`.
+pub fn now() -> String {
+    let elapsed = SystemTime::now().duration_since(UNIX_EPOCH);
+    let seconds = elapsed.map_or(0, |elapsed| elapsed.as_secs());
+    let (day, rest) = (date_of(seconds / 86_400), seconds % 86_400);
+    let (hour, minute, second) = (rest / 3600, rest / 60 % 60, rest % 60);
+    format!("{day}T{hour:02}:{minute:02}:{second:02}Z")
+}
+
 /// The date `days` after 1970-01-01, in UTC.
 fn date_of(mut days: u64) -> String {
     let leap = |year: u64| {
