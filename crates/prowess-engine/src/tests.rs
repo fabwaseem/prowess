@@ -850,3 +850,120 @@ fn claude_desktop_gets_programs_but_no_websites_and_no_skills() {
         "{error}"
     );
 }
+
+#[test]
+fn a_new_agent_gets_what_the_old_one_has() {
+    let world = World::new();
+    let user = world.engine.user();
+    world.skill("managed", "");
+    world
+        .plan(&user, &["gemini-cli"], false)
+        .unwrap()
+        .apply(&user, false)
+        .unwrap();
+    // The source moves on, and is even gone: neither matters.
+    fs::remove_dir_all(world.path("source")).unwrap();
+    let own = format!("---\nname: own\n{BODY}");
+    world.write("home/.gemini/skills/own/SKILL.md", &own);
+    world.write("home/.gemini/skills/broken/SKILL.md", "nothing");
+    let settings = r#"{"theme": "x", "mcpServers": {
+        "program": {"command": "npx", "args": ["-y", "a@1.0.0"], "env": {"K": "v"}},
+        "website": {"httpUrl": "https://x.example/mcp"},
+        "older": {"url": "https://x.example/sse"},
+        "named": {"command": "a", "env": {"K": "$KEY"}},
+        "taken": {"command": "a"}
+    }}"#;
+    world.write("home/.gemini/settings.json", settings);
+    let theirs =
+        "{\n  \"mcpServers\": {\n    \"taken\": {\n      \"command\": \"b\"\n    }\n  }\n}\n";
+    world.write("home/.gemini/config/mcp_config.json", theirs);
+    let before = fs::read_to_string(world.path("home/.gemini/config/mcp_config.json")).unwrap();
+
+    let (from, to) = (find("gemini-cli").unwrap(), find("antigravity").unwrap());
+    let plan = world.engine.plan_migration(&user, from, to).unwrap();
+    let names: Vec<_> = plan
+        .skills
+        .items
+        .iter()
+        .map(|item| item.name.as_str())
+        .collect();
+    assert_eq!(names, ["managed", "own"]);
+    let names: Vec<_> = plan.servers.iter().map(|plan| plan.name.as_str()).collect();
+    assert_eq!(names, ["program", "website"]);
+    let left = plan.left_out.join("\n");
+    for (name, why) in [
+        ("broken", ""),
+        ("older", "SSE"),
+        ("named", "does not read variables"),
+        ("taken", "another server"),
+    ] {
+        let line = plan.left_out.iter().find(|line| line.starts_with(name));
+        assert!(
+            line.is_some_and(|line| line.contains(why)),
+            "{name}: {left}"
+        );
+    }
+    assert_eq!(plan.left_out.len(), 4, "{left}");
+
+    let change = world
+        .engine
+        .install_together(&user, Some(plan.skills), &plan.servers, false)
+        .unwrap();
+    for name in ["managed", "own"] {
+        assert!(
+            world
+                .path(&format!("home/.gemini/config/skills/{name}/SKILL.md"))
+                .is_file()
+        );
+    }
+    assert_eq!(
+        fs::read_to_string(world.path("home/.gemini/skills/own/SKILL.md")).unwrap(),
+        own
+    );
+    assert_eq!(
+        fs::read_to_string(world.path("home/.gemini/settings.json")).unwrap(),
+        settings
+    );
+    let after = fs::read_to_string(world.path("home/.gemini/config/mcp_config.json")).unwrap();
+    let after: serde_json::Value = serde_json::from_str(&after).unwrap();
+    assert_eq!(
+        after["mcpServers"]["website"]["serverUrl"],
+        "https://x.example/mcp"
+    );
+    assert_eq!(after["mcpServers"]["taken"]["command"], "b");
+
+    let again = world.engine.plan_migration(&user, from, to).unwrap();
+    assert!(again.skills.is_empty() && again.servers.is_empty());
+
+    // It is one step for the user.
+    let back = world.engine.plan_rollback(&user, change, false).unwrap();
+    back.apply(&user, false).unwrap();
+    world
+        .engine
+        .put_back_servers(&user, change.unwrap())
+        .unwrap();
+    assert!(!world.path("home/.gemini/config/skills/own").exists());
+    let now = fs::read_to_string(world.path("home/.gemini/config/mcp_config.json")).unwrap();
+    assert_eq!(now, before);
+}
+
+#[test]
+fn only_what_a_new_agent_does_not_see_in_a_project_is_brought() {
+    let world = World::new();
+    let context = world.project();
+    for (dir, name) in [(".gemini", "old"), (".agents", "shared")] {
+        world.write(
+            &format!("project/{dir}/skills/{name}/SKILL.md"),
+            &format!("---\nname: {name}\n{BODY}"),
+        );
+    }
+    let (from, to) = (find("gemini-cli").unwrap(), find("antigravity").unwrap());
+    let plan = world.engine.plan_migration(&context, from, to).unwrap();
+    assert_eq!(plan.skills.items.len(), 1);
+    let entry = plan.skills.items[0].after.as_ref().unwrap();
+    assert_eq!(
+        (entry.name.as_str(), entry.source.as_str()),
+        ("old", "path:./.gemini/skills/old")
+    );
+    assert_eq!(entry.targets, [".agents/skills"]);
+}

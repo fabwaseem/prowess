@@ -3,11 +3,12 @@
 
 import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
 import { Fragment, useId, useState } from "react";
-import { count, takesSkills, type Run } from "../api";
+import { count, takesSkills, type Ask, type Run } from "../api";
 import type { AgentRow, Overview, Plugins, Servers } from "../bindings";
 import { Connect } from "../parts/Connect";
 import { NO_SKILLS, Unknown, pluginsOf } from "../parts/PluginCount";
 import { AgentIcon, Icon } from "../parts/Icon";
+import { Successor } from "../parts/Successor";
 
 interface Props {
   overview: Overview;
@@ -15,11 +16,12 @@ interface Props {
   plugins?: Plugins;
   busy: boolean;
   run: Run;
+  ask: Ask;
   choose: (ids: string[]) => void;
   showSkills: (id: string) => void;
 }
 
-export function Agents({ overview, servers, plugins, busy, run, choose, showSkills }: Props) {
+export function Agents({ overview, servers, plugins, busy, run, ask, choose, showSkills }: Props) {
   const [open, setOpen] = useState<string>();
   const { agents, skills, defaultAgents } = overview;
   // One that gets new things belongs to the others, found or not.
@@ -75,6 +77,7 @@ export function Agents({ overview, servers, plugins, busy, run, choose, showSkil
           </button>
         )}
       </div>
+      <Successor {...{ overview, servers, busy, ask }} />
       {used.length > 0 ? table(used, "Your agents") : <p className="soft">No agent was found on this computer.</p>}
       {rest.length > 0 && (
         <details className="more-agents">

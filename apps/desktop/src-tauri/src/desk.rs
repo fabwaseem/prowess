@@ -309,6 +309,20 @@ impl Desk {
                 let chosen = chosen.map_err(say)?;
                 engine.plan_install(&context, &fetched, &chosen, &known(&agents)?, false)
             }
+            Request::Migrate { from, to } => {
+                let agents = known(&[from, to])?;
+                let found = engine.plan_migration(&context, agents[0], agents[1]);
+                found.map(|found| {
+                    servers.plans = found.servers;
+                    servers.left_out = found.left_out;
+                    if !found.plugins.is_empty() {
+                        let names = found.plugins.join(", ");
+                        let line = format!("Plugins stay with {}: {names}", agents[0].name);
+                        servers.left_out.push(line);
+                    }
+                    found.skills
+                })
+            }
             Request::Sync { prune } => {
                 let manifest = context.manifest().map_err(say)?;
                 let manifest = manifest.ok_or("this project has no prowess.toml")?;

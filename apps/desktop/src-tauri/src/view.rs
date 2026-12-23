@@ -267,6 +267,11 @@ pub enum Request {
         name: String,
         agents: Vec<String>,
     },
+    /// Give one agent the skills and servers that another one has.
+    Migrate {
+        from: String,
+        to: String,
+    },
     /// Install what the project file lists.
     Sync {
         prune: bool,

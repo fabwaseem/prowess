@@ -126,6 +126,25 @@ test("an app without a folder for skills is not offered any, but has servers", a
   expect(within(row).getAllByRole("img", { name: "not managed" }).length).toBeGreaterThan(0);
 });
 
+test("offers to bring what Gemini CLI has to Antigravity, if that is installed", async () => {
+  const user = userEvent.setup();
+  const agents = [agent("gemini-cli", "Gemini CLI", true), agent("antigravity", "Antigravity", true)];
+  const skills = [{ ...overview.skills[0]!, visibleTo: ["gemini-cli"] }];
+  answers.overview = { ...overview, agents, skills };
+  const copy = { ...servers.servers[0]!.copies[0]!, agent: "gemini-cli" };
+  answers.servers = { ...servers, servers: [{ ...servers.servers[0]!, copies: [copy] }] };
+  const { unmount } = render(<App start="Agents" />);
+  expect(await screen.findByText(/has 1 skill and 1 MCP server that Antigravity lacks/)).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Bring them to Antigravity" }));
+  expect(asked("plan")).toEqual([{ request: { kind: "migrate", from: "gemini-cli", to: "antigravity" } }]);
+  unmount();
+
+  answers.overview = { ...overview, agents: [agents[0]!, { ...agents[1]!, found: false }], skills };
+  render(<App start="Agents" />);
+  expect(await screen.findByRole("heading", { name: "Agents" })).toBeTruthy();
+  expect(screen.queryByText(/Antigravity lacks/)).toBeNull();
+});
+
 test("changes nothing until the plan is confirmed", async () => {
   const user = userEvent.setup();
   render(<App start="Skills" />);

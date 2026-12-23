@@ -31,7 +31,7 @@ Each version has one subject and is useful alone. IDs point to the [list](docs/r
 - Built, not released: **Context cost** for each skill, server and plugin, and what to turn off (S1)
 - Built, not released: **A first start** that shows what was found and what to do next (P4)
 - Built, not released: **Claude Desktop** (X1)
-- Moving from Gemini CLI to Antigravity (M5)
+- Built, not released: **moving from Gemini CLI to Antigravity** (M5), or between any two agents
 - Abandoned servers (T7), many at once (M8), trending (F2), `.zip` files (M10), stopping a download (P8), a report for bugs (P11)
 - Agents can suggest servers and plugins, with a skill that teaches them how (G1, G2)
 - Weekly checks with the real agents (X3)

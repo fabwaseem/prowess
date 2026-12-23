@@ -1517,3 +1517,26 @@ fn the_first_look_starts_with_the_most_important() {
     let shown = run(&["start"]).out;
     assert!(shown.contains("Agents Claude Code"), "{shown}");
 }
+
+#[test]
+fn another_agent_gets_what_the_first_one_has() {
+    let world = World::new();
+    world.write(
+        "project/.gemini/skills/own/SKILL.md",
+        &format!("---\nname: own\n{HEAD}"),
+    );
+    world.write(
+        "project/.gemini/settings.json",
+        r#"{"mcpServers": {"a": {"command": "a"}, "b": {"url": "https://x.example/sse"}}}"#,
+    );
+    let to = ["migrate", "gemini-cli", "antigravity"];
+    let done = world.json(&[&to[..], &["--yes"]].concat(), 0);
+    assert_eq!(done["applied"], true);
+    assert_eq!(done["left_out"].as_array().unwrap().len(), 1);
+    assert!(world.path("project/.agents/skills/own/SKILL.md").is_file());
+    assert!(world.path("project/.agents/mcp_config.json").is_file());
+    assert!(world.path("project/.gemini/skills/own/SKILL.md").is_file());
+    let again = world.json(&to, 0);
+    assert_eq!(again["applied"], false);
+    assert_eq!(world.run(&["migrate", "codex", "codex"]).code, 2);
+}

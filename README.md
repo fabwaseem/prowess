@@ -182,6 +182,7 @@ For skills:
 | `prowess install web:example.com --all` | Install from a website that publishes skills |
 | `prowess popular`, `popular react` | List the most installed skills, or those that fit your words |
 | `prowess list`, `status` | Show what is installed, and what was edited or is missing |
+| `prowess migrate gemini-cli antigravity` | Give one agent the skills and MCP servers that another one has |
 | `prowess outdated`, `update` | Look for new versions, then update |
 | `prowess disable`, `enable` | Hide a skill from agents for a while |
 | `prowess remove` | Remove a skill; `--all-copies` also takes those of other tools, `--with-servers` the MCP servers that go with it |

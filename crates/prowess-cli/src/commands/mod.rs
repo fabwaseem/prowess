@@ -8,6 +8,7 @@ mod cost;
 mod discover;
 mod look;
 mod mcp;
+mod migrate;
 #[cfg(windows)]
 mod path;
 mod plugins;
@@ -58,6 +59,12 @@ pub fn run(command: Command, ui: &Ui) -> Result<Outcome, Failure> {
             deep,
             allow_critical,
         } => app.adopt(&names, &change, deep, allow_critical),
+        Command::Migrate {
+            from,
+            to,
+            change,
+            allow_critical,
+        } => app.migrate(&from, &to, &change, allow_critical),
         Command::Disable { names, change } => app.disable(&names, &change),
         Command::Enable {
             names,

@@ -431,7 +431,7 @@ export function App({ start = "Home" }: { start?: Page }) {
               ? <PluginsPage key={`${overview.project} ${startPlugin}`} overview={overview} found={plugins} allSigns={signs} busy={!!busy} run={run} mark={mark} start={startPlugin} discover={() => open("Discover plugins")} changed={installed.pluginsChanged} />
               : <p className="nothing">Reading the plugins of your agents…</p>
           )}
-          {overview && page === "Agents" && <Agents overview={overview} servers={servers} plugins={plugins} busy={!!busy} run={run} choose={chooseAgents} showSkills={(id) => go({ page: "Skills", filter: `agent:${id}` })} />}
+          {overview && page === "Agents" && <Agents overview={overview} servers={servers} plugins={plugins} busy={!!busy} run={run} ask={ask} choose={chooseAgents} showSkills={(id) => go({ page: "Skills", filter: `agent:${id}` })} />}
           {overview && page === "Context" && (
             <Context key={overview.project} overview={overview} reads={reads} show={visit} showServer={showServer} showPlugin={showPlugin} />
           )}

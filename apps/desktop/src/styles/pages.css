@@ -422,6 +422,12 @@ div.nothing { display: grid; justify-items: center; gap: 12px; }
 @media (max-width: 900px) { .home-columns { grid-template-columns: minmax(0, 1fr); } }
 
 /* The agents page has more to press than the same table on Home. */
+.successor { display: flex; align-items: center; gap: 14px; margin-bottom: 20px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; }
+.successor > div { flex: 1; min-width: 0; }
+.successor h2 { margin: 0 0 2px; font-size: 14px; }
+.successor p { margin: 0; }
+.successor button { flex: none; }
+
 .agents { table-layout: fixed; }
 .agents th:first-child { width: 40%; }
 .agents tbody :is(th, td) { height: 48px; padding-block: 0; }

@@ -71,6 +71,7 @@ Not checked: the Copilot and Cline extensions for editors, which may differ from
 
 Notes:
 - **Gemini CLI:** its docs say it was replaced by Antigravity CLI on 2026-06-18. The adapter stays for existing installs.
+- **From Gemini CLI to Antigravity:** `prowess migrate` follows [Google's guide](https://antigravity.google/docs/cli/gcli-migration). It copies skills to `~/.gemini/config/skills`, which the app and the CLI both read; the CLI alone also reads the old `~/.gemini/skills`. Servers with the older protocol (SSE) stay behind, because Antigravity does not support it, and so do those that need a variable, because its documentation does not say that it replaces them. `GEMINI.md` works unchanged. Hooks are not brought along, and for extensions there is `agy plugin import gemini`. Not tried with the real Antigravity.
 - **Continue:** other tools list `.continue/skills`, but the Continue docs we read describe rules, not skills. We do not offer it.
 - **Cline:** reads `.agents/skills` too, which its documentation does not mention.
 - **Trust:** Gemini CLI and Cline ignore project skills until you trust the folder in the agent.

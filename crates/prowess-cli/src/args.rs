@@ -96,6 +96,21 @@ pub enum Command {
         #[arg(long)]
         allow_critical: bool,
     },
+    /// Give one agent the skills and MCP servers that another one has
+    #[command(
+        after_help = "The first agent keeps everything it has.\n\nExample:\n  prowess migrate gemini-cli antigravity --global"
+    )]
+    Migrate {
+        /// The agent that has them
+        from: String,
+        /// The agent that gets them
+        to: String,
+        #[command(flatten)]
+        change: ChangeArgs,
+        /// Go ahead despite critical security findings
+        #[arg(long)]
+        allow_critical: bool,
+    },
     /// Take skills away from the agents without forgetting them
     Disable {
         #[arg(required = true)]
@@ -676,6 +691,7 @@ impl Command {
             Self::Why { .. } => "why",
             Self::Install(_) => "install",
             Self::Adopt { .. } => "adopt",
+            Self::Migrate { .. } => "migrate",
             Self::Disable { .. } => "disable",
             Self::Enable { .. } => "enable",
             Self::Remove { .. } => "remove",

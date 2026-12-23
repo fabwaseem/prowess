@@ -82,6 +82,7 @@
 
 ## Agents
 
+- [x] Give one agent the skills and MCP servers of another, such as Antigravity those of Gemini CLI. Plugins, hooks and instructions are not part of it
 - [x] 31 agents in the table, detected by their program, app or extension
 - [x] Skills checked against the real programs of eleven agents
 - [x] Default agents for the user or for a project: `agents --set-default`
