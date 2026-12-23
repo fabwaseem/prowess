@@ -627,6 +627,30 @@ scripts: Array<string>, findings: Array<FindingView>, };
 
 export type Hooks = { hooks: Array<HookView>, unreadable: Array<string>, };
 
+export type KeptView = { agent: string, 
+/**
+ * Something to do later, and not a memory.
+ */
+isTask: boolean, 
+/**
+ * As it is shown. It is asked for by this.
+ */
+path: string, name: string, 
+/**
+ * What the agent calls the project it is about.
+ */
+of: string | null, size: number, 
+/**
+ * In seconds since 1970.
+ */
+changed: number | null, findings: Array<FindingView>, };
+
+export type TraceView = { 
+/**
+ * What it is, in words.
+ */
+what: string, place: string, lines: Array<FoundLineView>, more: number, findings: Array<FindingView>, };
+
 export type TrialPlanView = { id: number, name: string, what: string, local: boolean, values: Array<[string, string]>, 
 /**
  * Environment variables that it needs and that are not set.

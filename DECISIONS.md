@@ -75,6 +75,7 @@ Newest last. Changing one means adding an entry that replaces it.
 | D-069 | Hooks are read and checked, not changed | They stand in the settings files of agents, between things we know nothing about. Taking one out of there is one edit for the user, and for us a new way to break 15 formats | To remove one, people have to open the file |
 | D-070 | A list of parts has the host of a server, not its address | The rest of an address can be a key, and such a list is made to be passed on | Two servers on one host look alike but for their names |
 | D-071 | Only OSV says what is malicious. We read other lists, and use none of them for repositories | The one with most repositories says itself that it did not check them, and that an entry accuses nobody. A wrong warning about a person's work is worse than none | A known bad skill is found by its danger signs or not at all |
+| D-072 | What starts with the computer is shown only if it has danger signs or speaks of what is looked for | Everything else in there is nobody's business, and a long list hides what matters | A bad program under a harmless name is not seen |
 
 ## Differences from the original brief
 

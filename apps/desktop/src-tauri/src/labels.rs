@@ -3,7 +3,7 @@
 
 //! Favourites, tags and notes in the window, and the search inside the files.
 
-use crate::desk::{Answer, Desk, say};
+use crate::desk::{Answer, Desk, display, say};
 use crate::look::visible;
 use crate::sets::{MemberView, member, view};
 use prowess_engine::{Label, Member, Place};
@@ -47,6 +47,16 @@ fn label_view(thing: Member, label: Label) -> LabelView {
     }
 }
 
+impl From<prowess_engine::FoundLine> for FoundLineView {
+    fn from(line: prowess_engine::FoundLine) -> Self {
+        Self {
+            file: visible(&line.file),
+            line: u32::try_from(line.line).unwrap_or(u32::MAX),
+            text: visible(&line.text),
+        }
+    }
+}
+
 impl Desk {
     pub fn labels(&self) -> Answer<Vec<LabelView>> {
         let labels = self.engine.labels().map_err(say)?.into_iter();
@@ -73,12 +83,11 @@ impl Desk {
             let (thing, name) = match one.place {
                 Place::Thing(thing) => (Some(view(thing.clone(), None)), thing.name().into()),
                 Place::Instructions { instructions } => (None, instructions),
+                // They have a search of their own.
+                Place::Kept { path, .. } | Place::Hook { path, .. } => (None, display(&path)),
+                Place::StartUp { start_up } => (None, display(&start_up)),
             };
-            let lines = one.lines.into_iter().map(|line| FoundLineView {
-                file: visible(&line.file),
-                line: u32::try_from(line.line).unwrap_or(u32::MAX),
-                text: visible(&line.text),
-            });
+            let lines = one.lines.into_iter().map(FoundLineView::from);
             FoundView {
                 thing,
                 name,

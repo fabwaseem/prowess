@@ -27,6 +27,8 @@ import type {
   PluginRequest,
   PluginShelf,
   Hooks,
+  KeptView,
+  TraceView,
   PluginSigns,
   Plugins,
   ProjectView,
@@ -165,6 +167,9 @@ export const api = {
   applyServer: (id: number, allowCritical: boolean, also: string[]) =>
     invoke<void>("apply_server", { id, allowCritical, also }),
   /** What everything adds to the start of these agents. */
+  kept: () => invoke<KeptView[]>("kept"),
+  keptText: (path: string) => invoke<string>("kept_text", { path }),
+  traces: (names: string) => invoke<TraceView[]>("traces", { names }),
   hooks: () => invoke<Hooks>("hooks"),
   costs: (agents: string[]) => invoke<CostView[]>("costs", { agents }),
   /** What testing this copy would start. Starts nothing. */

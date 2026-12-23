@@ -8,6 +8,7 @@ use crate::error::EngineError;
 use crate::labels::{Label, Labels};
 use crate::ops::parallel;
 use crate::sets::Member;
+use prowess_agents::KeptKind;
 use prowess_audit::excerpt;
 use prowess_core::{FileSet, Limits};
 use serde::Serialize;
@@ -24,6 +25,22 @@ pub enum Place {
     /// A file such as `AGENTS.md`.
     Instructions {
         instructions: String,
+    },
+    /// Something that an agent has written for itself.
+    Kept {
+        kept: KeptKind,
+        agent: String,
+        path: PathBuf,
+    },
+    /// A command that an agent runs by itself, and when.
+    Hook {
+        hook: String,
+        agent: String,
+        path: PathBuf,
+    },
+    /// Something that starts with the computer or a terminal.
+    StartUp {
+        start_up: PathBuf,
     },
 }
 
@@ -49,17 +66,17 @@ pub struct Found {
 }
 
 /// Something to look through.
-struct Heap {
-    place: Place,
-    name: String,
+pub(crate) struct Heap {
+    pub place: Place,
+    pub name: String,
     /// Texts about it that are not in its files.
-    about: Vec<String>,
+    pub about: Vec<String>,
     /// A folder, or one file.
-    path: Option<PathBuf>,
+    pub path: Option<PathBuf>,
 }
 
 impl Heap {
-    fn look(&self, words: &[String]) -> Option<Found> {
+    pub fn look(&self, words: &[String]) -> Option<Found> {
         let name = self.name.to_lowercase();
         let named = words.iter().all(|word| name.contains(word));
         let mut lines = Vec::new();

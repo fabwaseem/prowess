@@ -50,11 +50,8 @@ fn view(hook: &AgentHook) -> HookView {
 impl Desk {
     /// Those of the account run in a project too.
     pub fn hooks(&self) -> Answer<Hooks> {
-        let context = self.context()?;
-        let mut lists = vec![self.engine.hooks(&context)];
-        if context.scope == Scope::Project {
-            lists.push(self.engine.hooks(&self.engine.user()));
-        }
+        let scopes = self.all_scopes()?;
+        let lists: Vec<_> = scopes.iter().map(|it| self.engine.hooks(it)).collect();
         let here = self.engine.detected_agents();
         let is_here = |hook: &&AgentHook| here.iter().any(|agent| agent.id == hook.agent);
         let hooks = lists.iter().flat_map(|list| &list.hooks);

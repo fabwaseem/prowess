@@ -19,6 +19,7 @@ mod growth;
 mod hooks;
 mod instructions;
 mod inventory;
+mod kept;
 mod known;
 mod labels;
 mod links;
@@ -67,6 +68,7 @@ pub use instructions::{
     ShareKind, SharePlan,
 };
 pub use inventory::{Installed, Inventory, TargetState, TargetStatus, Unmanaged};
+pub use kept::Kept;
 pub use labels::{Label, Labels};
 pub use lockfile::{LockEntry, Lockfile};
 pub use manifest::{Drift, Manifest};

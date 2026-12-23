@@ -293,6 +293,24 @@ pub enum Command {
         #[command(flatten)]
         scope: ScopeArg,
     },
+    /// Show what agents have written down by themselves
+    ///
+    /// Memories, and tasks that they do later. What is only on a server or in
+    /// a database is not in it.
+    Memories {
+        /// Only your user account, not the current project
+        #[arg(short, long)]
+        global: bool,
+    },
+    /// Look for what is left of something after it was removed
+    ///
+    /// Searches memories, tasks, hooks, instructions, and what starts with the
+    /// computer or a terminal. Changes nothing.
+    Traces {
+        /// A name, a website, a file: anything it could be spoken of by
+        #[arg(required = true)]
+        names: Vec<String>,
+    },
     /// List everything installed as CycloneDX or SPDX, for other tools
     ///
     /// Such a list, an SBOM, says what is there and where it came from. No
@@ -978,6 +996,8 @@ impl Command {
             Self::Report => "report",
             Self::Set { .. } => "set",
             Self::Hooks { .. } => "hooks",
+            Self::Memories { .. } => "memories",
+            Self::Traces { .. } => "traces",
             Self::Bom { .. } => "bom",
             Self::Grep { .. } => "grep",
             Self::Label(_) => "label",

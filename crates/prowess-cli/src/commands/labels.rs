@@ -23,6 +23,8 @@ impl App<'_> {
                 Place::Instructions { instructions } => {
                     format!("instructions {}", clean(instructions))
                 }
+                // These are not installed, and have a search of their own.
+                Place::Kept { .. } | Place::Hook { .. } | Place::StartUp { .. } => continue,
             };
             self.ui.data(paint(BOLD, what));
             for line in &one.lines {

@@ -7,6 +7,7 @@ import { bySeverity, count, type Mark } from "../api";
 import type { FindingView, Overview, PluginSigns, Scanned, ServerRow, Servers } from "../bindings";
 import { AgentHooks } from "../parts/AgentHooks";
 import { Findings } from "../parts/Findings";
+import { Kept } from "../parts/Kept";
 import { Glyph } from "../parts/Glyph";
 import { AgentIcon, Icon } from "../parts/Icon";
 import { serverFindings } from "../useInstalled";
@@ -121,6 +122,7 @@ export function Safety({ overview, scan, servers: found, signs, failed, show, sh
           <Risks of={settled} {...{ show, showServer, showPlugin, mark }} />
         </>
       )}
+      <Kept overview={overview} />
     </div>
   );
 }

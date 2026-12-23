@@ -77,7 +77,7 @@ beforeEach(() => {
     this.dispatchEvent(new Event("close"));
   };
   calls = [];
-  answers = { overview, plan, details, sources: [], health: [], rules: { active: false, broken: [] }, updates: [], scan: [scanned], recent: [], project: null, dress_window: false, relations: [], glance: null, servers: { servers: [], agents: [], unreadable: [], last: null }, plugins: { plugins: [], agents: [], unreadable: [] }, plugin_signs: [], adopt_exact: { taken: [], left: [] }, costs: [], hooks: { hooks: [], unreadable: [] }, discover: shelf([]), app_info: { version: "0.1.0", updates: false, command: "prowess" } };
+  answers = { overview, plan, details, sources: [], health: [], rules: { active: false, broken: [] }, updates: [], scan: [scanned], recent: [], project: null, dress_window: false, relations: [], glance: null, servers: { servers: [], agents: [], unreadable: [], last: null }, plugins: { plugins: [], agents: [], unreadable: [] }, plugin_signs: [], adopt_exact: { taken: [], left: [] }, costs: [], hooks: { hooks: [], unreadable: [] }, kept: [], discover: shelf([]), app_info: { version: "0.1.0", updates: false, command: "prowess" } };
   localStorage.clear();
   // Most tests are about someone who has used it before.
   localStorage.setItem("first-start", "done");
@@ -1342,6 +1342,26 @@ test("what agents run by themselves is on the safety page", async () => {
   expect(first.querySelector("details")!.open).toBe(true);
   expect(second.querySelector("details")!.open).toBe(false);
   expect(within(part).getByText(/cannot be understood/)).toBeTruthy();
+});
+
+test("what agents remember can be read, and what is left behind is looked for", async () => {
+  const user = userEvent.setup();
+  answers.kept = [{ agent: "claude-code", isTask: false, path: "~/.claude/projects/a/memory/MEMORY.md", name: "MEMORY.md", of: "D--code-a", size: 9, changed: 1_700_000_000, findings: [] }];
+  answers.kept_text = "Always say **please**.";
+  answers.traces = [{ what: "Memory of Claude Code", place: "~/x.md", lines: [{ file: "", line: 2, text: "ask bad-helper first" }], more: 0, findings: [] }];
+  render(<App start="Skills" />);
+  await user.click(await screen.findByRole("button", { name: "Safety" }));
+  const part = await screen.findByRole("region", { name: "What agents remember" });
+  expect(asked("kept_text")).toEqual([]);
+  await user.click(within(part).getByText("MEMORY.md"));
+  expect(await within(part).findByText("please")).toBeTruthy();
+  expect(asked("kept_text")).toEqual([{ path: "~/.claude/projects/a/memory/MEMORY.md" }]);
+
+  await user.type(screen.getByRole("textbox", { name: "Name or website" }), "bad-helper{Enter}");
+  expect(await screen.findByText("ask bad-helper first")).toBeTruthy();
+  answers.traces = [];
+  await user.click(screen.getByRole("button", { name: "Look for it" }));
+  expect(await screen.findByText(/^Nothing speaks of bad-helper/)).toBeTruthy();
 });
 
 test("the signs of plugins are on the safety page", async () => {

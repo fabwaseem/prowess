@@ -12,6 +12,7 @@ mod desk;
 mod discover;
 mod hooks;
 mod instructions;
+mod kept;
 mod labels;
 mod link;
 mod look;
@@ -707,6 +708,9 @@ fn main() {
             try_server,
             costs,
             hooks,
+            kept::kept,
+            kept::kept_text,
+            kept::traces,
             plugins,
             plugin_signs,
             discover_plugins,

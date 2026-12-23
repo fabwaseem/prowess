@@ -71,7 +71,7 @@ This has not happened. The author chose to go on, so 0.9 was built on such guess
 - **Measure our rules** and publish the result, also if it is bad (T1). This comes before new rules
 - Built, not released: **tools that change** after you agreed to them (T2)
 - Built, not released: **known malicious** packages of servers (T4). For skills and plugins we found no list that is both checked and names repositories
-- **What they leave behind** (T5, K5)
+- Built, not released: **what they leave behind** (T5) and what agents remember (K5)
 - Built, not released: **hooks outside plugins** (K3)
 - **Keys in the system's safe** (T3)
 - A second opinion from a model, off by default (T6)
