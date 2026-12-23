@@ -42,6 +42,7 @@ mod transaction;
 mod trial;
 mod upkeep;
 mod wanted;
+mod wanted_plugins;
 
 pub use accepted::{Accepted, mark};
 pub use adopt::Adopted;
@@ -74,3 +75,4 @@ pub use transaction::{HistoryItem, HistoryRecord};
 pub use trial::{CheckedSkill, SkillChange, TrialPlan, TrialReport};
 pub use upkeep::{CheckedServer, UpkeepReport};
 pub use wanted::{ServerDrift, WantedServers};
+pub use wanted_plugins::{Listed, WantedPlugins};

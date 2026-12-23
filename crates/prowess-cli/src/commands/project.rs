@@ -6,10 +6,12 @@
 
 use super::App;
 use super::change::Also;
-use crate::args::InstallArgs;
+use crate::args::{ApprovalArgs, InstallArgs};
 use crate::failure::{Failure, Outcome};
 use crate::ui::{BOLD, DIM, clean, paint, path};
-use prowess_engine::{EngineError, Lockfile, Plan, ScopeContext, WantedServers, find_projects};
+use prowess_engine::{
+    EngineError, Lockfile, Plan, ScopeContext, WantedPlugins, WantedServers, find_projects,
+};
 use serde_json::{Value, json};
 
 impl App<'_> {
@@ -52,16 +54,40 @@ impl App<'_> {
             self.ui
                 .warn(format!("left out the MCP server {}", clean(problem)));
         }
+        let plugins = match context.manifest()? {
+            Some(manifest) if !manifest.plugins.is_empty() => {
+                self.ui.progress("Looking for the plugins in prowess.toml…");
+                self.engine.plan_wanted_plugins(context, &manifest)
+            }
+            _ => WantedPlugins::default(),
+        };
+        for problem in &plugins.left_out {
+            self.ui
+                .warn(format!("left out the plugin {}", clean(problem)));
+        }
         let approved = args.change.yes || args.frozen;
         let also = Also::Install(&servers.plans);
-        self.carry_out_with(
+        let mut done = self.carry_out_with(
             context,
             plan,
             also,
             &args.change,
             approved,
             args.allow_critical,
-        )
+        )?;
+        if plugins.plans.is_empty() {
+            return Ok(done);
+        }
+        // Apart from the rest, because no rollback takes these back.
+        let approval = ApprovalArgs {
+            yes: approved,
+            dry_run: args.change.dry_run,
+        };
+        let plans = &plugins.plans;
+        let more = self.carry_out_plugins(context, plans, &approval, args.allow_critical)?;
+        done.data["plugins"] = more.data;
+        done.exit = done.exit.max(more.exit);
+        Ok(done)
     }
 
     fn project_plan(&self, context: &ScopeContext, args: &InstallArgs) -> Result<Plan, Failure> {

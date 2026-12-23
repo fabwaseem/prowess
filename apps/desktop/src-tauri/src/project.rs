@@ -4,7 +4,7 @@
 //! The open project: its file, and the projects opened before.
 
 use crate::desk::{Answer, Desk, display, say};
-use crate::view::{ProjectView, WantedRow, WantedServer};
+use crate::view::{ProjectView, WantedPlugin, WantedRow, WantedServer};
 use std::path::{Path, PathBuf};
 
 const REMEMBERED: usize = 8;
@@ -41,7 +41,17 @@ impl Desk {
             what: link.shown(),
             state: state(name).into(),
         });
+        let missing = self.engine.missing_plugins(&context, &manifest.plugins);
+        let agents = self.engine.detected_agents();
+        let mut plugins = manifest.plugins.clone();
+        plugins.retain(|one| agents.iter().any(|agent| agent.id == one.agent));
+        let plugins = plugins.into_iter().map(|one| WantedPlugin {
+            is_here: !missing.contains(&one),
+            agent: one.agent.into(),
+            id: one.id,
+        });
         Ok(Some(ProjectView {
+            plugins: plugins.collect(),
             file: display(&path),
             exists,
             policy: manifest.policy.is_some(),

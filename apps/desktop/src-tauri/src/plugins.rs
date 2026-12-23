@@ -168,6 +168,11 @@ pub enum PluginRequest {
         id: String,
         reach: String,
     },
+    /// One that the project file lists.
+    Listed {
+        agent: String,
+        id: String,
+    },
     Enable {
         agent: String,
         id: String,
@@ -493,6 +498,7 @@ impl PluginRequest {
     fn id(&self) -> &str {
         match self {
             Self::Install { id, .. }
+            | Self::Listed { id, .. }
             | Self::Enable { id, .. }
             | Self::Disable { id, .. }
             | Self::Remove { id, .. }
@@ -593,6 +599,10 @@ impl Desk {
                     _ => return Err("this is no place for a plugin".into()),
                 };
                 let plan = self.engine.plan_plugin_install(&context, offer, reach);
+                return Ok(self.keep_plugin_plan(plan.map_err(say)?, context));
+            }
+            PluginRequest::Listed { agent, id } => {
+                let plan = self.engine.plan_listed_plugin(&context, &agent, &id);
                 return Ok(self.keep_plugin_plan(plan.map_err(say)?, context));
             }
             PluginRequest::Enable { agent, id } => (agent, id, PluginChange::Enable),

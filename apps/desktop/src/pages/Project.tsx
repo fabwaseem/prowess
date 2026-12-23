@@ -7,6 +7,7 @@ import { api, type Ask, count, folderName, plainSource, type Run } from "../api"
 import type { Overview, ProjectView } from "../bindings";
 import { Glyph } from "../parts/Glyph";
 import { Icon } from "../parts/Icon";
+import { type Chosen, keyOf, usePluginPlan } from "../usePluginPlan";
 
 interface Props {
   overview: Overview;
@@ -15,6 +16,9 @@ interface Props {
   ask: Ask;
   show: (skill: string) => void;
   showServer: (server: string) => void;
+  showPlugin: (plugin: Chosen) => void;
+  /** Reads the plugins again. */
+  pluginsChanged: () => Promise<void>;
 }
 
 const STATES: Record<string, [text: string, style: string]> = {
@@ -23,12 +27,16 @@ const STATES: Record<string, [text: string, style: string]> = {
   changed: ["Differs", "tag warn"],
 };
 
-/** The file that lets everyone in a project have the same skills and servers. */
-export function ProjectPage({ overview, busy, run, ask, show, showServer }: Props) {
+/** The file that lets everyone in a project have the same skills, servers and plugins. */
+export function ProjectPage({ overview, busy, run, ask, show, showServer, showPlugin, pluginsChanged }: Props) {
   const [project, setProject] = useState<ProjectView | null>();
   const load = useCallback(() => run("Reading the project file", async () => setProject(await api.project())), [run]);
   // `overview` is new after every change, and the file may be too.
   useEffect(() => void load(), [load, overview]);
+  const changed = useCallback(async () => {
+    await Promise.all([load(), pluginsChanged()]);
+  }, [load, pluginsChanged]);
+  const { ask: askPlugin, nameOf, dialogs } = usePluginPlan({ overview, busy, run, changed });
   if (!project) return null;
 
   const missing = project.wanted.filter((skill) => !skill.inStep);
@@ -39,6 +47,8 @@ export function ProjectPage({ overview, busy, run, ask, show, showServer }: Prop
   ]
     .filter(Boolean)
     .join(" and ");
+  const plugins = project.plugins.filter((plugin) => !plugin.isHere);
+  const differs = [open, plugins.length > 0 && count(plugins.length, "plugin")].filter(Boolean).join(" and ");
   const unlisted = [...project.unlisted, ...project.unlistedServers.map((name) => `${name} (MCP server)`)];
   const installed = new Set(overview.skills.map((skill) => skill.name));
   return (
@@ -59,10 +69,10 @@ export function ProjectPage({ overview, busy, run, ask, show, showServer }: Prop
         <div className="verdict" data-level="warning">
           <Icon of={FileValidationIcon} size={34} />
           <div>
-            <h2>This project has no list of skills and servers yet</h2>
+            <h2>This project has no list of skills, servers and plugins yet</h2>
             <p>
-              A <code>prowess.toml</code> in the project lets everyone who works on it install the same skills and MCP servers. It is
-              made from what is installed here now, and stays up to date by itself.
+              A <code>prowess.toml</code> in the project lets everyone who works on it install the same skills, MCP servers and
+              plugins. It is made from what is installed here now, and stays up to date by itself.
             </p>
           </div>
           <button
@@ -82,11 +92,11 @@ export function ProjectPage({ overview, busy, run, ask, show, showServer }: Prop
         </div>
       ) : (
         <>
-          <div className="verdict" data-level={open ? "warning" : "ok"}>
-            <Icon of={open ? Alert02Icon : CheckmarkCircle02Icon} size={34} />
+          <div className="verdict" data-level={differs ? "warning" : "ok"}>
+            <Icon of={differs ? Alert02Icon : CheckmarkCircle02Icon} size={34} />
             <div>
               <h2>
-                {open ? `${open} not as the file says` : "Installed just as the file says"}
+                {differs ? `${differs} not as the file says` : "Installed just as the file says"}
               </h2>
               <p>{project.policy ? "The file also has a policy; Health shows what it finds." : "The file sets no policy."}</p>
             </div>
@@ -131,6 +141,26 @@ export function ProjectPage({ overview, busy, run, ask, show, showServer }: Prop
           {project.servers.length === 0 && (
             <p className="nothing">The file lists no servers yet. Add one under MCP servers and it appears here.</p>
           )}
+          {project.plugins.length > 0 && <h2>Plugins in prowess.toml</h2>}
+          <ul className="wanted">
+            {project.plugins.map((plugin) => (
+              <li key={keyOf(plugin)}>
+                <Glyph name={plugin.id} />
+                <div>
+                  <b>{plugin.id}</b>
+                  <small>For {nameOf(plugin.agent)}</small>
+                </div>
+                <span className={plugin.isHere ? "tag new" : "tag warn"}>{plugin.isHere ? "Installed" : "Not installed"}</span>
+                {plugin.isHere ? (
+                  <button onClick={() => showPlugin(plugin)}>Open</button>
+                ) : (
+                  <button disabled={busy} aria-label={`Install ${plugin.id}`} onClick={() => askPlugin({ kind: "listed", agent: plugin.agent, id: plugin.id })}>
+                    Install
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
           {unlisted.length > 0 && (
             <>
               <h2>Installed, but not in the file</h2>
@@ -142,6 +172,7 @@ export function ProjectPage({ overview, busy, run, ask, show, showServer }: Prop
           )}
         </>
       )}
+      {dialogs}
     </div>
   );
 }

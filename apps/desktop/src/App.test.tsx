@@ -1028,7 +1028,7 @@ test("the project file lists servers, and installs them in one step with the ski
   const user = userEvent.setup();
   answers.overview = { ...overview, project: "C:/work/shop" };
   answers.project = {
-    file: "C:/work/shop/prowess.toml", exists: true, policy: false, wanted: [], unlisted: [], unlistedServers: ["old"],
+    file: "C:/work/shop/prowess.toml", exists: true, policy: false, wanted: [], unlisted: [], unlistedServers: ["old"], plugins: [],
     servers: [
       { name: "docs", what: "https://mcp.example.com/mcp", state: "missing" },
       { name: "tracker", what: "npx tracker@1.0.0", state: "fine" },
@@ -1049,6 +1049,24 @@ test("the project file lists servers, and installs them in one step with the ski
   await user.click(within(dialog).getByRole("button", { name: "Install 1 server" }));
   expect(asked("plan")).toEqual([{ request: { kind: "sync", prune: false } }]);
   expect(asked("apply")).toEqual([{ id: 7, allowCritical: false, also: [] }]);
+});
+
+test("a plugin that the project lists is installed only after it was shown", async () => {
+  const user = userEvent.setup();
+  answers.overview = { ...overview, project: "C:/work/shop" };
+  answers.project = {
+    file: "C:/work/shop/prowess.toml", exists: true, policy: false, wanted: [], unlisted: [], unlistedServers: [], servers: [],
+    plugins: [{ agent: "claude-code", id: "tool@m", isHere: false }, { agent: "claude-code", id: "there@m", isHere: true }],
+  };
+  answers.plan_plugin = { ...pluginPlan, kind: "install" };
+  answers.apply_plugin = [];
+  render(<App start="Skills" />);
+  await user.click(await screen.findByRole("button", { name: "Project" }));
+  expect(await screen.findByText("1 plugin not as the file says")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Install tool@m" }));
+  await screen.findByRole("dialog");
+  expect(asked("plan_plugin")).toEqual([{ request: { kind: "listed", agent: "claude-code", id: "tool@m" } }]);
+  expect(asked("apply_plugin")).toEqual([]);
 });
 
 test("Safety shows servers next to skills, once for all agents", async () => {

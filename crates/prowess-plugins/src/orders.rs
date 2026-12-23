@@ -85,6 +85,11 @@ fn is_plain(word: &str) -> bool {
     !word.is_empty() && !word.starts_with('-') && word.chars().all(usual)
 }
 
+/// Whether the agent can have a plugin in one project only.
+pub fn for_projects(agent: &str) -> bool {
+    !matches!(agent, "codex" | "github-copilot" | "grok")
+}
+
 impl Orders {
     pub fn new(
         agent: &'static str,
@@ -110,7 +115,7 @@ impl Orders {
         if agent == "droid" && reach == Reach::Local {
             return cannot("Droid has plugins for the user or for everybody in the project");
         }
-        if reach != Reach::User && matches!(agent, "codex" | "github-copilot" | "grok") {
+        if reach != Reach::User && !for_projects(agent) {
             return cannot("this agent has plugins only for the user, not for one project");
         }
         let run = |words: &[&str]| Step::Run(words.iter().map(ToString::to_string).collect());

@@ -1610,6 +1610,44 @@ fn plugins_are_listed_and_switched() {
 }
 
 #[test]
+fn a_project_lists_the_plugins_it_needs() {
+    use serde_json::json;
+    let world = World::new();
+    world.write("home/.local/bin/claude", "");
+    world.write("home/.local/bin/claude.cmd", "");
+    world.write("repo/.claude-plugin/plugin.json", r#"{"name":"tickets"}"#);
+    world.commit("v2.0.0");
+    let plugin = json!({ "name": "tickets", "description": "Ticket help",
+        "source": { "source": "url", "url": world.url() } });
+    let market = json!({ "name": "m", "plugins": [plugin] });
+    world.write("web/claude-code.json", &market.to_string());
+    world.write(
+        "project/prowess.toml",
+        "[plugins]\nclaude = [\"tickets@claude-plugins-official\", \"gone@m\"]\ncodex = [\"x@m\"]\n",
+    );
+    let web = format!("http://{}", serve(world.path("web")));
+    let run = |args: &[&str]| -> Run {
+        let mut command = world.command("project", args);
+        command.env("PROWESS_PLUGINS", &web);
+        command.output().unwrap().into()
+    };
+    let plan = run(&["install", "--dry-run", "--json"]);
+    assert_eq!(plan.code, 0, "{}{}", plan.out, plan.err);
+    let plan: Value = serde_json::from_str(&plan.out).unwrap();
+    let plugin = &plan["data"]["plugins"];
+    assert_eq!(plugin["id"], "tickets@claude-plugins-official");
+    assert_eq!(plugin["applied"], false);
+    let commands = plugin["commands"].to_string();
+    assert!(commands.contains("project"), "{commands}");
+    // An agent that is not on this computer needs nothing.
+    let plan = run(&["install", "--dry-run"]);
+    assert!(plan.err.contains("gone@m"), "{}", plan.err);
+    assert!(!plan.err.contains("x@m"), "{}", plan.err);
+    // Without a yes nothing is run.
+    assert_ne!(run(&["install"]).code, 0);
+}
+
+#[test]
 fn a_set_is_turned_on_and_off_as_one() {
     let world = World::new();
     let state = || {

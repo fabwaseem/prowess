@@ -1,0 +1,14 @@
+# Eight more agents: what their documentation says
+
+Read on 24 December 2026, for idea X2 in the [roadmap](../../ROADMAP.md). "Not said" means that the pages do not say it. Nothing here was tried yet.
+
+| Agent | Program, own folder | Skills | MCP servers | Can be supported |
+|---|---|---|---|---|
+| [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) | `dsh`, `~/.dsh` (`DSH_HOME`) | First wins: `.dsh/skills`, `.agents/skills`, `~/.dsh/skills`, `~/.agents/skills` | YAML of its own in `cordis.patch.yml`, for the user | Skills. Servers need a new way of writing |
+| [MiniMax Code](https://code.minimax.io/docs/code/agents/mcp) | `mcode`, `~/.minimax` (`MINIMAX_DATA_DIR`) | `~/.minimax/skills` wins, then `.minimax/skills`, `.claude/skills`, `.agents/skills`, and the same for the user with `.codex/skills` | JSON `mcpServers`: `~/.minimax/mcp.json`, project `.mcp.json`; `type`, `enabled`, `${VAR}` | Both |
+| [CodeBuddy](https://www.codebuddy.ai/docs/cli/mcp) | `codebuddy`, `cbc`; `~/.codebuddy` (`CODEBUDDY_CONFIG_DIR`) | `.codebuddy/skills`, `~/.codebuddy/skills`; the project wins | JSON `mcpServers`, first that exists: `~/.codebuddy/.mcp.json`, `~/.codebuddy/mcp.json`, `~/.codebuddy.json`; project `.mcp.json`, `mcp.json`. The editor reads another file than the command line | Both, for the command line |
+| [WorkBuddy](https://www.workbuddy.cn/docs) | Not said | Not said | `~/.workbuddy/mcp.json`, `.workbuddy/mcp.json`; only local servers are described | Servers, local ones |
+| [ZCode](https://zcode.z.ai/en/docs/skill) | Not said, `~/.zcode` | `~/.zcode/skills`, `.zcode/skills`; `.agents/skills` without saying where | `~/.zcode/cli/config.json`, `.zcode/config.json`, key `mcp.servers`; the keys of a server on the web are not said | Skills. Servers once those keys are known |
+| [Oh My Pi](https://github.com/can1357/oh-my-pi) | `omp`, `~/.omp/agent` (`PI_CODING_AGENT_DIR`) | `.omp/skills`, `~/.omp/agent/skills`, then `.claude/skills`, `.agents/skills` | JSON `mcpServers`: `~/.omp/agent/mcp.json`, `.omp/mcp.json`; `type`, `enabled`, `${VAR}` | Both |
+| [MiMo Code](https://github.com/XiaomiMiMo/MiMo-Code) | `mimo`, `~/.config/mimocode` (`MIMOCODE_HOME`) | Later wins: `~/.agents/skills`, `.agents/skills`, `~/.config/mimocode/skills`, `.mimocode/skills`, `~/.mimocode/skills` | As OpenCode 1: `mimocode.json`, key `mcp`, `type: local` or `remote`, `enabled`, `{env:VAR}` | Both |
+| [Rovo Dev](https://support.atlassian.com/rovo/docs/extend-rovo-dev-cli-with-agent-skills/) | `acli rovodev`, `~/.rovodev`; [Rovo CLI](https://community.atlassian.com/forums/discussion/3315222/introducing-rovo-cli-beta) replaces it | `.rovodev/skills`, `.agents/skills`, and the same for the user, who wins | Two pages name two different files | Neither, until Rovo CLI is out of beta |

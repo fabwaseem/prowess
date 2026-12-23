@@ -415,7 +415,7 @@ impl App<'_> {
     }
 
     /// Asks once for all of them.
-    fn carry_out_plugins(
+    pub fn carry_out_plugins(
         &self,
         context: &ScopeContext,
         plans: &[PluginPlan],
@@ -509,11 +509,7 @@ fn name_of(agent: &str) -> &str {
 }
 
 pub fn id_of(one: &PluginOffer) -> String {
-    if one.market.is_empty() {
-        one.offer.name.clone()
-    } else {
-        format!("{}@{}", one.offer.name, one.market)
-    }
+    one.id()
 }
 
 /// `3 skills, 1 hook`

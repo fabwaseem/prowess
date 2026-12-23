@@ -53,7 +53,8 @@ Before 0.9, talk to at least ten people who use two or more agents, found throug
 - Built, not released: **sets** of skills, servers and plugins, turned on as one (M1)
 - **Instructions:** `AGENTS.md`, `CLAUDE.md` and others, and which one each agent reads (M2)
 - **Move to a new computer,** without keys in the file (M3)
-- Plugins in `prowess.toml` (M6), own agents and folders (M9), install links (M7), more agents (X2), search in everything installed (S5), tags (S8)
+- Built, not released: plugins in `prowess.toml` (M6)
+- Own agents and folders (M9), install links (M7), more agents (X2), search in everything installed (S5), tags (S8)
 
 *Done when:* a new computer has the same setup after one command, and changing from one project's set to another's takes one click.
 

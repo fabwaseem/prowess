@@ -406,7 +406,16 @@ export function App({ start = "Home" }: { start?: Page }) {
             />
           )}
           {project && overview && page === "Project" && (
-            <ProjectPage overview={overview} busy={!!busy} run={run} ask={ask} show={visit} showServer={showServer} />
+            <ProjectPage
+              overview={overview}
+              busy={!!busy}
+              run={run}
+              ask={ask}
+              show={visit}
+              showServer={showServer}
+              showPlugin={showPlugin}
+              pluginsChanged={installed.pluginsChanged}
+            />
           )}
           {overview && page === "Safety" && (
             <Safety scan={scan} servers={servers} signs={signs} failed={installed.failed} show={visit} showServer={showServer} showPlugin={showPlugin} mark={mark} />

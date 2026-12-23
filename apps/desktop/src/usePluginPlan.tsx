@@ -15,7 +15,7 @@ export const keyOf = ({ agent, id }: Chosen) => `${agent} ${id}`;
 
 const isSwitch = (request: PluginRequest) => request.kind === "enable" || request.kind === "disable";
 const doing = (request: PluginRequest) =>
-  request.kind === "install" ? "Looking into the plugin" : isSwitch(request) ? "Changing it" : "Working out what would change";
+  request.kind === "install" || request.kind === "listed" ? "Looking into the plugin" : isSwitch(request) ? "Changing it" : "Working out what would change";
 
 interface Props {
   overview: Overview;
@@ -86,7 +86,7 @@ export function usePluginPlan({ overview, busy, run, changed }: Props) {
       plan={wanted.plan}
       agent={nameOf(wanted.plan.agent)}
       busy={busy}
-      inProject={!!overview.project}
+      inProject={!!overview.project && wanted.request.kind === "install"}
       changeReach={(reach) => wanted.request.kind === "install" && ask({ ...wanted.request, reach })}
       openConnectors={() => void run("Opening the page", () => api.openConnectors(wanted.plan.agent))}
       apply={confirm}

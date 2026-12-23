@@ -166,6 +166,16 @@ pub struct ProjectView {
     pub servers: Vec<WantedServer>,
     /// Shared with the project, but not in the file.
     pub unlisted_servers: Vec<String>,
+    pub plugins: Vec<WantedPlugin>,
+}
+
+/// A plugin that the file lists, for an agent that is on this computer.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct WantedPlugin {
+    pub agent: String,
+    pub id: String,
+    pub is_here: bool,
 }
 
 #[derive(Debug, Clone, Serialize, TS)]
@@ -671,6 +681,7 @@ mod tests {
             ProjectView::decl(&config),
             WantedRow::decl(&config),
             WantedServer::decl(&config),
+            WantedPlugin::decl(&config),
             Update::decl(&config),
             Rules::decl(&config),
             Change::decl(&config),

@@ -63,7 +63,7 @@ unlisted: Array<string>, servers: Array<WantedServer>,
 /**
  * Shared with the project, but not in the file.
  */
-unlistedServers: Array<string>, };
+unlistedServers: Array<string>, plugins: Array<WantedPlugin>, };
 
 export type WantedRow = { name: string, source: string, follows: string | null, 
 /**
@@ -80,6 +80,8 @@ what: string,
  * `fine`, `missing` or `changed`.
  */
 state: string, };
+
+export type WantedPlugin = { agent: string, id: string, isHere: boolean, };
 
 export type Update = { name: string, 
 /**
@@ -652,7 +654,7 @@ source: string,
  */
 closed: string | null, };
 
-export type PluginRequest = { "kind": "install", number: number, id: string, reach: string, } | { "kind": "enable", agent: string, id: string, } | { "kind": "disable", agent: string, id: string, } | { "kind": "remove", agent: string, id: string, } | { "kind": "update", agent: string, id: string, };
+export type PluginRequest = { "kind": "install", number: number, id: string, reach: string, } | { "kind": "listed", agent: string, id: string, } | { "kind": "enable", agent: string, id: string, } | { "kind": "disable", agent: string, id: string, } | { "kind": "remove", agent: string, id: string, } | { "kind": "update", agent: string, id: string, };
 
 export type PluginPlanView = { id: number, agent: string, plugin: string, name: string, 
 /**

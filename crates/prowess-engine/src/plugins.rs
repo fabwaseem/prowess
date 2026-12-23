@@ -12,6 +12,7 @@ use crate::error::EngineError;
 use crate::fsx::write_atomic;
 use crate::ops::parallel;
 use crate::policy::Violation;
+use crate::wanted_plugins::Listed;
 use prowess_agents::{Scope, find as find_agent};
 use prowess_audit::Severity;
 use prowess_core::{FileSet, Limits, sha256_hex};
@@ -41,6 +42,17 @@ pub struct PluginOffer {
     pub market: String,
     #[serde(flatten)]
     pub offer: Offer,
+}
+
+impl PluginOffer {
+    /// What the agent calls it once it is installed.
+    pub fn id(&self) -> String {
+        if self.market.is_empty() {
+            self.offer.name.clone()
+        } else {
+            format!("{}@{}", self.offer.name, self.market)
+        }
+    }
 }
 
 #[derive(Debug, Default)]
@@ -517,6 +529,14 @@ impl Engine {
         if !is_so {
             let why = "the agent reported no problem, but nothing has changed. It may have a question: run its command in a terminal to see";
             return Err(PluginError::Cannot(why.into()).into());
+        }
+        // On and off is for each person to say, so it is not in the file.
+        if matches!(plan.change, None | Some(PluginChange::Remove)) {
+            let plugin = Listed {
+                agent: plan.agent,
+                id: plan.id.clone(),
+            };
+            self.note_plugin(context, &plugin)?;
         }
         let folder = now.and_then(|plugin| plugin.path.as_deref());
         Ok(PluginDone {

@@ -48,6 +48,21 @@ notes = { command = "npx", args = ["-y", "notes-mcp@1.2.0"], env = { NOTES_DIR =
 - `server add`, `share`, `remove` and `undo` in the project change the file to match. `rollback` takes back skills and servers that were installed together.
 - `status` exits 5 if no agent has a listed server, or if one has something else under its name.
 - `install --prune` also removes servers that are not listed, but only if the file has a `[servers]` table. What Claude Code keeps for you alone in this project stays.
+
+## Plugins
+
+`[plugins]` lists what each agent needs, by the names that its own commands use.
+
+```toml
+[plugins]
+claude-code = ["review-kit@claude-plugins-official"]
+```
+
+- `prowess install` shows what is in each plugin that is missing, asks, and lets the agent install it: for the project if the agent can do that, or else for you. `prowess rollback` cannot undo it.
+- Only agents that are on this computer get theirs.
+- No version is pinned. The marketplace decides what there is, so look at what is shown.
+- `--prune` leaves plugins alone.
+- A plugin that you install for the whole project with Prowess is added to the list, and one that you remove is taken off.
 - A server that you turned off in an agent stays off. Cline has no servers for a single project, so it is left out.
 
 ## Skills that need other skills

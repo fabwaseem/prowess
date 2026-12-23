@@ -14,6 +14,9 @@
 //!
 //! [servers]
 //! docs = "https://mcp.example.com/mcp"
+//!
+//! [plugins]
+//! claude-code = ["review-kit@claude-plugins-official"]
 //! ```
 
 use crate::context::{Engine, ScopeContext};
@@ -24,6 +27,7 @@ use crate::ops::{Selection, lock_source, new_entry, usable};
 use crate::plan::{Plan, Planner};
 use crate::policy::{self, Policy};
 use crate::resolve::{Sources, parse_request, requirements};
+use crate::wanted_plugins::{self, Listed};
 use prowess_agents::{Agent, Scope, find, place};
 use prowess_core::is_valid_name;
 use prowess_servers::{Link, is_server_name};
@@ -44,6 +48,8 @@ pub struct Manifest {
     pub servers: BTreeMap<String, Link>,
     /// There is a list of servers, even if it is empty.
     pub lists_servers: bool,
+    /// See `wanted_plugins.rs`.
+    pub plugins: Vec<Listed>,
     pub policy: Option<Policy>,
 }
 
@@ -160,6 +166,10 @@ fn parse(document: &DocumentMut) -> Result<Manifest, String> {
                         .map_err(|reason| format!("the server `{shown}`: {reason}"))?;
                     manifest.servers.insert(name.into(), link);
                 }
+            }
+            "plugins" => {
+                let table = item.as_table_like().ok_or("`plugins` is not a table")?;
+                manifest.plugins = wanted_plugins::read(table)?;
             }
             "policy" => manifest.policy = policy::from_manifest(&document.to_string())?,
             // A misspelled key would otherwise be ignored without a word.
@@ -286,6 +296,10 @@ impl Engine {
         let (servers, left_out) = self.servers_to_list(context);
         if !servers.is_empty() {
             document.insert("servers", Item::Table(servers));
+        }
+        let plugins = self.project_plugins(context);
+        if !plugins.is_empty() {
+            document.insert("plugins", Item::Table(wanted_plugins::write(&plugins)));
         }
         write_atomic(&path, format!("{HEADER}{document}").as_bytes())?;
         Ok((path, left_out))
@@ -418,6 +432,7 @@ mod tests {
             "servers = 1",
             "[servers]\n\"a b\" = \"https://a.example\"",
             "[servers]\na = \"npx a\"",
+            "plugins = []",
         ] {
             assert!(parse(&bad.parse().unwrap()).is_err(), "{bad}");
         }
