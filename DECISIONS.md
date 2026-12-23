@@ -16,7 +16,7 @@ Newest last. Changing one means adding an entry that replaces it.
 | D-010 | Default to the default branch, pinned to a commit | Many skill repositories have no useful tags | `update` follows a moving branch |
 | D-011 | No manifest in Phase 1; the lockfile records what was requested | A manifest is only worth it with dependencies | Phase 3 adds one |
 | D-012 | Block installs only on Critical | High false-positive rates teach people to click through | High findings rely on the reader |
-| D-013 | MIT | Simple, well known, and open to everyone | Anyone may copy the code, also into a competing or closed product |
+| D-013 | MIT; replaced by D-046 | Simple, well known, and open to everyone | Anyone may copy the code, also into a competing or closed product |
 | D-014 | The name is Prowess; the working name was SkillForge | SkillForge is taken on crates.io and by an established GitHub project. Prowess was free on crates.io, npm and PyPI on 2026-12-22 | Trademarks and domains are unchecked, and nothing is reserved yet |
 | D-015 | No telemetry | Trust matters more than usage numbers | We rely on issues for feedback |
 | D-016 | Installs always name a source | Removes dependency confusion as a class | No `install react` shortcut |
@@ -48,6 +48,9 @@ Newest last. Changing one means adding an entry that replaces it.
 | D-042 | Skills, MCP servers and plugins are equal: the same places in the sidebar, the same page to find them, and one Home for all | Prowess began with skills, and the rest looked like an addition to it | The names of some commands still come from that time: `install` is for skills |
 | D-043 | MCP servers come from a list that a workflow makes each day, like skills. Stars count only if the publisher owns the repository | The registry cannot sort or filter and knows no popularity, and a file tells nobody what is searched. Anyone can point to a famous repository | A new server appears a day later; one without a repository of its publisher has no number |
 | D-044 | The app goes by names, sizes and times of files, and reads a folder again only if one of these changed. The command line and every change read the files themselves | Thousands of files take long to read after a start of the computer | Whoever changes a file and puts back its size and time is not noticed by the app. `prowess status` and `prowess audit` do notice |
+| D-045 | How each agent writes MCP servers is a row in a table, not code | 29 agents differ only in names, formats and switches. A new one needs a row and a test | Agents with really unusual files need code after all |
+| D-046 | AGPL-3.0 replaces MIT (D-013) from 0.7.0 on | The author wants changed versions to stay open, also when they run as a service | Companies with a rule against the AGPL cannot use it. Copies up to 0.6.2 stay under MIT. Contributions are taken under the same licence |
+| D-047 | An agent is there if its program, app or extension is, not because of its settings | Leftover folders filled the pages with agents nobody has | A program in an unusual place has to be turned on by hand |
 
 ## Differences from the original brief
 

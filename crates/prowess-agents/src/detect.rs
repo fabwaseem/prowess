@@ -1,21 +1,24 @@
+use crate::installed;
 use crate::{AGENTS, Agent, Environment, Scope};
 use serde::Serialize;
 use std::collections::HashSet;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
-/// Evidence that an agent is present. Both parts are shown to the user, since
-/// neither proves the agent is in use.
+/// Evidence that an agent is present.
 #[derive(Debug, Clone, Serialize)]
 pub struct Detection {
     pub agent: &'static Agent,
+    /// Its program, desktop app or extension.
     pub executable: Option<PathBuf>,
     pub config: Option<PathBuf>,
 }
 
 impl Detection {
+    /// Whether it is installed. Settings alone prove nothing: they stay when an
+    /// agent is removed, and other tools write some for agents nobody has.
     pub fn found(&self) -> bool {
-        self.executable.is_some() || self.config.is_some()
+        self.executable.is_some()
     }
 }
 
@@ -24,17 +27,27 @@ pub fn detect(env: &Environment) -> Vec<Detection> {
     let programs = Programs::of(env);
     AGENTS
         .iter()
-        .map(|agent| Detection {
-            agent,
-            executable: agent
-                .executables
-                .iter()
-                .find_map(|name| programs.find(name)),
-            config: agent
+        .map(|agent| {
+            let config = agent
                 .config_dirs
                 .iter()
                 .map(|dir| env.resolve(Scope::User, Path::new(""), dir))
-                .find(|dir| has_real_config(dir)),
+                .find(|dir| has_real_config(dir));
+            let mut names = agent.executables.iter();
+            let program = names.find_map(|name| programs.find(name));
+            // `goose` is also a tool for databases.
+            let program = program.filter(|_| agent.id != "goose" || config.is_some());
+            // The Claude app is also for those who only chat.
+            let app = || {
+                let app = installed::app(env, agent);
+                let app = app.filter(|_| agent.id != "claude-code" || config.is_some());
+                app.or_else(|| installed::extension(env, agent))
+            };
+            Detection {
+                agent,
+                executable: program.or_else(app),
+                config,
+            }
         })
         .collect()
 }
@@ -103,4 +116,48 @@ pub fn find_program(env: &Environment, name: &str) -> Option<PathBuf> {
                 .map(move |ext| dir.join(format!("{name}{ext}")))
         })
         .find(|candidate| candidate.is_file())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_what_is_installed_counts() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let at = |path: &str| dir.path().join(path);
+        let write = |path: &str| {
+            std::fs::create_dir_all(at(path).parent().expect("a parent")).expect("a folder");
+            std::fs::write(at(path), "x").expect("written");
+        };
+        let env = Environment {
+            home: at("home"),
+            path: vec![at("bin")],
+            apps: vec![at("apps")],
+            ..Environment::default()
+        };
+        let found = || {
+            let all = detect(&env).into_iter().filter(Detection::found);
+            all.map(|one| one.agent.id).collect::<Vec<_>>()
+        };
+        for left in [".factory", ".cursor", ".config/opencode", ".claude"] {
+            write(&format!("home/{left}/settings.json"));
+        }
+        assert_eq!(found(), Vec::<&str>::new());
+
+        let end = SUFFIXES[0];
+        write(&format!("bin/droid{end}"));
+        write(&format!("bin/goose{end}"));
+        write("home/.vscode/extensions/saoudrizwan.claude-dev-3.4.0/package.json");
+        write("home/.vscode/extensions/github.copilot-theme-1.0.0/package.json");
+        if cfg!(windows) {
+            write("apps/cursor/Cursor.exe");
+            write("apps/Windsurf/Uninstall Windsurf.exe");
+        } else {
+            write("apps/Cursor.app/Contents/Info.plist");
+        }
+        assert_eq!(found(), ["cursor", "cline", "droid"]);
+        write("home/.config/goose/config.yaml");
+        assert_eq!(found(), ["cursor", "cline", "goose", "droid"]);
+    }
 }

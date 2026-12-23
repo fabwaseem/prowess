@@ -3,6 +3,7 @@
 
 use crate::PluginError;
 use crate::agents;
+use crate::files::Files;
 use crate::parts::json;
 use prowess_agents::Environment;
 use serde::Serialize;
@@ -15,6 +16,8 @@ const LISTS: &[&str] = &[
     ".claude-plugin/marketplace.json",
     ".agents/plugins/marketplace.json",
     ".github/plugin/marketplace.json",
+    ".factory-plugin/marketplace.json",
+    ".qoder-plugin/marketplace.json",
     "marketplace.json",
 ];
 
@@ -68,6 +71,34 @@ pub static SHELVES: &[Shelf] = &[
         address: "https://geminicli.com/extensions.json",
         counts: None,
         about: "Found by a program that looks for extensions on GitHub. Nobody has reviewed them.",
+    },
+    Shelf {
+        agent: "droid",
+        market: "factory-plugins",
+        source: "Factory-AI/factory-plugins",
+        address: "https://raw.githubusercontent.com/Factory-AI/factory-plugins/HEAD/.factory-plugin/marketplace.json",
+        counts: None,
+        about: "Kept by Factory.",
+    },
+    // Qwen takes Gemini's extensions as they are.
+    Shelf {
+        agent: "qwen-code",
+        market: "",
+        source: "",
+        address: "https://geminicli.com/extensions.json",
+        counts: None,
+        about: "Extensions for Gemini CLI, which Qwen Code can use too. Nobody has reviewed them.",
+    },
+    // Grok takes Claude's plugins as they are, from their address.
+    Shelf {
+        agent: "grok",
+        market: "claude-plugins-official",
+        source: "anthropics/claude-plugins-official",
+        address: "https://raw.githubusercontent.com/anthropics/claude-plugins-official/main/.claude-plugin/marketplace.json",
+        counts: Some(
+            "https://raw.githubusercontent.com/anthropics/claude-plugins-official/refs/heads/stats/stats/plugin-installs.json",
+        ),
+        about: "Kept by Anthropic for Claude Code. Grok Build can use them too.",
     },
 ];
 
@@ -292,6 +323,19 @@ fn of_folder(folder: &Path) -> Result<Market, PluginError> {
     read(&text, &Base::Folder(folder))
 }
 
+/// What a repository calls the plugin that it is itself, if it is also a
+/// marketplace. Qwen Code asks for one otherwise, and nobody could answer.
+pub fn own_name(files: &dyn Files) -> Option<String> {
+    let list = json(&files.text(LISTS[0])?)?;
+    let is_all = |entry: &&Value| {
+        let source = entry.get("source").and_then(Value::as_str);
+        source.is_some_and(|path| path.trim_matches(['.', '/']).is_empty())
+    };
+    let plugins = list.get("plugins")?.as_array()?;
+    let own = plugins.iter().find(is_all)?;
+    Some(own.get("name")?.as_str()?.into())
+}
+
 /// Where a marketplace on this computer has a plugin.
 pub(crate) fn folder_of(market: &Path, plugin: &str) -> Option<PathBuf> {
     let offers = of_folder(market).ok()?.offers;
@@ -350,6 +394,18 @@ mod tests {
         assert_eq!(market.offers[6].title.as_deref(), Some("Gee"));
         assert_eq!(market.offers[0].author.as_deref(), Some("Ann"));
         assert!(understand("{}", "o/r").is_err());
+    }
+
+    #[test]
+    fn a_repository_can_be_a_marketplace_of_itself() {
+        let dir = tempfile::tempdir().unwrap();
+        let folder = crate::files::Folder(dir.path().into());
+        assert_eq!(own_name(&folder), None);
+        std::fs::create_dir(dir.path().join(".claude-plugin")).unwrap();
+        let list =
+            r#"{"plugins":[{"name":"part","source":"./part"},{"name":"all","source":"./"}]}"#;
+        std::fs::write(dir.path().join(LISTS[0]), list).unwrap();
+        assert_eq!(own_name(&folder).as_deref(), Some("all"));
     }
 
     #[test]

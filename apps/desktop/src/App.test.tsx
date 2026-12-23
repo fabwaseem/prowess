@@ -566,7 +566,8 @@ test("Home shows skills, servers and plugins alike, and what is wrong with any o
   expect([size("Skills"), size("MCP servers"), size("Plugins")]).toEqual(["2", "1", "1"]);
   const rows = screen.getAllByRole("row").map((row) => row.textContent);
   expect(rows).toContain("Claude Code101");
-  expect(rows).toContain("Codex010");
+  // Nobody has looked at its plugins, so there is no number.
+  expect(rows).toContain("Codex01–");
   expect(screen.getByText("add tracker (MCP server)")).toBeTruthy();
 
   await user.click(screen.getByRole("button", { name: "History" }));
@@ -1008,4 +1009,25 @@ test("the buttons that a release is tried with exist", async () => {
   await user.click(await screen.findByRole("button", { name: "Prowess 0.2.0 is ready" }));
   await need("Update and restart");
   expect([...names]).toEqual([]);
+});
+
+test("many agents fit in one dropdown, and only installed ones are in it", async () => {
+  const user = userEvent.setup();
+  const names = ["One", "Two", "Three", "Four", "Five", "Six", "Seven"];
+  answers.overview = {
+    ...overview,
+    agents: [...names.map((name) => agent(name.toLowerCase(), name, true)), agent("cursor", "Cursor", false)],
+    skills: [
+      { ...overview.skills[0]!, visibleTo: ["seven"] },
+      { ...overview.skills[1]!, visibleTo: ["one"] },
+    ],
+  } satisfies Overview;
+  render(<App start="Skills" />);
+  await screen.findByRole("button", { name: "mine" });
+  await user.click(screen.getByRole("button", { name: /^Agent: / }));
+  const menu = screen.getByRole("menu");
+  expect(within(menu).queryByRole("menuitemradio", { name: /Cursor/ })).toBeNull();
+  await user.click(within(menu).getByRole("menuitemradio", { name: /Seven/ }));
+  expect(screen.getByRole("button", { name: "pdf" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "mine" })).toBeNull();
 });

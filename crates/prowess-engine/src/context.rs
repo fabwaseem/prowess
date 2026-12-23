@@ -3,7 +3,7 @@ use crate::fsx::write_atomic;
 use crate::known::Known;
 use crate::lockfile::Lockfile;
 use crate::manifest::MANIFEST;
-use prowess_agents::{Environment, Scope};
+use prowess_agents::{Environment, Scope, app_folders, program_folders};
 use prowess_core::sha256_hex;
 use prowess_servers::Registry;
 use prowess_source::Git;
@@ -79,15 +79,18 @@ impl Engine {
         let state =
             variable("PROWESS_HOME").map_or_else(|| home.join(".prowess"), |path| cwd.join(path));
         let env = Environment {
-            home,
+            apps: app_folders(&home),
             claude_config_dir: variable("CLAUDE_CONFIG_DIR").map(PathBuf::from),
             moved: prowess_servers::variables()
                 .chain(prowess_plugins::variables())
                 .filter_map(|name| Some((name, PathBuf::from(variable(name)?))))
                 .collect(),
-            path: variable("PATH")
-                .map(|path| std::env::split_paths(&path).collect())
-                .unwrap_or_default(),
+            path: {
+                let path = variable("PATH");
+                let path = path.iter().flat_map(std::env::split_paths);
+                path.chain(program_folders(&home)).collect()
+            },
+            home,
         };
         let mut engine = Self::new(state, env);
         engine.registry = std::env::var("PROWESS_MCP_REGISTRY")

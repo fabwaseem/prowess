@@ -475,8 +475,12 @@ fn project_roots() {
 #[test]
 fn doctor_explains_which_copy_wins() {
     let world = World::new();
-    world.write("home/.claude/settings.json", "{}");
-    world.write("home/.config/opencode/opencode.json", "{}");
+    for extension in ["anthropic.claude-code", "sst-dev.opencode"] {
+        world.write(
+            &format!("home/.vscode/extensions/{extension}-1.0.0/package.json"),
+            "{}",
+        );
+    }
     world.write(
         "home/.claude/skills/a/SKILL.md",
         &format!("---\nname: a\n{BODY}mine"),

@@ -2,7 +2,7 @@
 # Installs from a .dmg on a clean computer and starts it. For CI only.
 set -euo pipefail
 package=$1 shots=$2
-mkdir -p "$shots" "$HOME/.claude" && echo '{}' > "$HOME/.claude/settings.json"
+mkdir -p "$shots" "$HOME/.vscode/extensions/anthropic.claude-code-2.1.0"
 
 disk=$(mktemp -d)
 hdiutil attach -nobrowse -quiet -mountpoint "$disk" "$package"

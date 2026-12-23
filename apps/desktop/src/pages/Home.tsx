@@ -3,6 +3,7 @@ import type { IconSvgElement } from "@hugeicons/react";
 import type { ReactNode } from "react";
 import { type Ask, count, folderName, plainSource } from "../api";
 import type { Overview, Plugins, Servers, Update } from "../bindings";
+import { Unknown, pluginsOf } from "../parts/PluginCount";
 import { AgentIcon, Icon } from "../parts/Icon";
 import { PAGE_ICONS } from "../parts/Sidebar";
 import { MAC } from "../parts/TitleBar";
@@ -142,7 +143,7 @@ export function Home({ overview, servers, plugins, risky, test, updates, busy, a
                     </th>
                     <td>{skills.filter((skill) => skill.visibleTo.includes(id)).length.toLocaleString()}</td>
                     <td>{servers?.servers.filter((server) => server.copies.some((copy) => copy.agent === id)).length.toLocaleString()}</td>
-                    <td>{plugins?.plugins.filter((plugin) => plugin.agent === id).length.toLocaleString()}</td>
+                    <td>{plugins && (pluginsOf(plugins, id)?.toLocaleString() ?? <Unknown />)}</td>
                   </tr>
                 ))}
               </tbody>

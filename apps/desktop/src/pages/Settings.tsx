@@ -117,7 +117,7 @@ export function Settings({ run, busy, updates, showNew, adoption }: Props) {
       </Group>
 
       <Group title="About">
-        <Setting title="Free and open source" text="Under the MIT licence, and built on the work of many others.">
+        <Setting title="Free and open source" text="© 2026 Waseem Anjum, under the GNU AGPL-3.0 and without any warranty. The source is at github.com/fabwaseem/prowess. Built on the work of many others.">
           <button onClick={() => run("Reading the licences", async () => setLicences(await api.licences()))}>
             Show licences
           </button>

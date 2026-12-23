@@ -7,13 +7,16 @@ package=$(realpath "$1") shots=$(mkdir -p "$2" && realpath "$2")
 sudo apt-get install -y "$package" xvfb xdotool imagemagick dbus-x11 >/dev/null
 test -s "$(dpkg -L prowess | grep THIRD-PARTY.txt)"
 prowess --version
-mkdir -p "$HOME/.claude" && echo '{}' > "$HOME/.claude/settings.json"
+mkdir -p "$HOME/.vscode/extensions/anthropic.claude-code-2.1.0"
 
 export shots
 xvfb-run -a -s "-screen 0 1280x860x24" dbus-run-session bash -euo pipefail -c '
   prowess-desktop & app=$!
-  for _ in $(seq 60); do xdotool search --onlyvisible --name "^Prowess$" >/dev/null 2>&1 && break; sleep 1; done
-  xdotool search --onlyvisible --name "^Prowess$" >/dev/null
+  # xdotool fails if some other window closes while it looks, so one good
+  # answer is enough.
+  seen=
+  for _ in $(seq 60); do xdotool search --onlyvisible --name "^Prowess$" >/dev/null 2>&1 && seen=1 && break; sleep 1; done
+  test -n "$seen"
   sleep 12
   kill -0 "$app"
   import -window root "$shots/linux.png"

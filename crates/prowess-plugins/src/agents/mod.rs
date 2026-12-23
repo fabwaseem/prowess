@@ -3,7 +3,9 @@
 mod claude;
 mod codex;
 mod copilot;
+mod droid;
 mod gemini;
+mod grok;
 mod opencode;
 
 pub(crate) use codex::switched as switched_codex;
@@ -24,6 +26,9 @@ const VARIABLES: &[&str] = &[
     "CODEX_HOME",
     "COPILOT_HOME",
     "GEMINI_CLI_HOME",
+    "GROK_HOME",
+    "QODER_CONFIG_DIR",
+    "QWEN_HOME",
 ];
 
 pub(crate) type Problem = (PathBuf, PluginError);
@@ -35,6 +40,10 @@ const READERS: &[(&str, Reader)] = &[
     ("github-copilot", copilot::installed),
     ("gemini-cli", gemini::installed),
     ("opencode", opencode::installed),
+    ("droid", droid::installed),
+    ("qwen-code", gemini::qwen),
+    ("grok", grok::installed),
+    ("qoder", claude::qoder),
 ];
 
 /// Whether this crate knows the plugins of an agent.
@@ -168,5 +177,6 @@ fn plugin(agent: &'static str, id: &str, path: Option<PathBuf>) -> Plugin {
 pub(crate) fn markets(env: &Environment) -> Vec<MarketPlace> {
     let mut all = claude::markets(env);
     all.extend(codex::markets(env));
+    all.extend(droid::markets(env));
     all
 }

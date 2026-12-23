@@ -30,4 +30,9 @@ cargo about generate --locked --fail -c packaging/about.toml -m ../../crates/pro
   echo "Fonts, icons and web libraries"
   echo
   tail -n +5 "$list"
+  echo
+  # The package of the logos does not bring its own.
+  echo "## @lobehub/icons-static-svg"
+  echo
+  cat src/logos/LICENSE.txt
 } > THIRD-PARTY.txt

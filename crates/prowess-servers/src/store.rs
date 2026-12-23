@@ -1,5 +1,6 @@
 //! Where each agent keeps its servers, and in which words.
 
+use crate::style::Words;
 use prowess_agents::Environment;
 use std::path::PathBuf;
 
@@ -25,25 +26,6 @@ struct UserFile {
     usual: &'static [&'static str],
 }
 
-/// Which words an agent uses for an entry.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Words {
-    /// `type` and `url`; `${NAME}`.
-    Claude,
-    Copilot,
-    Gemini,
-    /// `[mcp_servers.name]` in TOML; variables have keys of their own.
-    Codex,
-    /// `command` is a list and has a `type`; `{env:NAME}`.
-    OpenCode,
-    /// `streamableHttp`; only its editor extension reads `${env:NAME}`.
-    Cline,
-    /// `transport` instead of `type`; `${env:NAME}`.
-    Devin,
-    /// No `type`; `${env:NAME}`.
-    Cursor,
-}
-
 /// How a server is turned off without removing it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Switch {
@@ -51,21 +33,6 @@ pub(crate) enum Switch {
     Key(&'static str, bool),
     /// Not in a way that other programs can use.
     None,
-}
-
-impl Words {
-    pub fn is_toml(self) -> bool {
-        self == Self::Codex
-    }
-
-    /// The key that holds all servers.
-    pub fn section(self) -> &'static str {
-        match self {
-            Self::Codex => "mcp_servers",
-            Self::OpenCode => "mcp",
-            _ => "mcpServers",
-        }
-    }
 }
 
 pub static STORES: &[Store] = &[
@@ -171,6 +138,261 @@ pub static STORES: &[Store] = &[
         words: Words::Cursor,
         switch: Switch::None,
     },
+    Store {
+        agent: "antigravity",
+        user: UserFile {
+            moved_by: &[],
+            usual: &[".gemini/config/mcp_config.json"],
+        },
+        project: &[".agents/mcp_config.json"],
+        words: Words::Antigravity,
+        switch: Switch::Key("disabled", true),
+    },
+    Store {
+        agent: "kilo",
+        user: UserFile {
+            moved_by: &[("XDG_CONFIG_HOME", "kilo/kilo.jsonc")],
+            usual: &[
+                ".config/kilo/kilo.jsonc",
+                ".config/kilo/kilo.json",
+                ".config/kilo/opencode.json",
+                ".config/kilo/opencode.jsonc",
+                ".config/kilo/config.json",
+            ],
+        },
+        project: &[
+            "kilo.jsonc",
+            "kilo.json",
+            ".kilo/kilo.jsonc",
+            ".kilo/kilo.json",
+        ],
+        words: Words::OpenCode,
+        switch: Switch::Key("enabled", false),
+    },
+    Store {
+        agent: "kiro",
+        user: UserFile {
+            moved_by: &[],
+            usual: &[".kiro/settings/mcp.json"],
+        },
+        project: &[".kiro/settings/mcp.json"],
+        words: Words::Kiro,
+        switch: Switch::Key("disabled", true),
+    },
+    Store {
+        agent: "amp",
+        user: UserFile {
+            moved_by: &[],
+            usual: &[".config/amp/settings.json", ".config/amp/settings.jsonc"],
+        },
+        project: &[".amp/settings.json", ".amp/settings.jsonc"],
+        words: Words::Amp,
+        switch: Switch::None,
+    },
+    Store {
+        agent: "goose",
+        user: UserFile {
+            moved_by: &[("GOOSE_PATH_ROOT", "config/config.yaml")],
+            usual: if cfg!(windows) {
+                &["AppData/Roaming/Block/goose/config/config.yaml"]
+            } else {
+                &[".config/goose/config.yaml"]
+            },
+        },
+        project: &[],
+        words: Words::Goose,
+        switch: Switch::Key("enabled", false),
+    },
+    Store {
+        agent: "junie",
+        user: UserFile {
+            moved_by: &[("JUNIE_HOME", "mcp/mcp.json")],
+            usual: &[".junie/mcp/mcp.json"],
+        },
+        project: &[".junie/mcp/mcp.json"],
+        words: Words::Junie,
+        switch: Switch::None,
+    },
+    Store {
+        agent: "droid",
+        user: UserFile {
+            moved_by: &[],
+            usual: &[".factory/mcp.json"],
+        },
+        project: &[".factory/mcp.json"],
+        words: Words::Droid,
+        switch: Switch::Key("disabled", true),
+    },
+    Store {
+        agent: "qwen-code",
+        user: UserFile {
+            moved_by: &[("QWEN_HOME", "settings.json")],
+            usual: &[".qwen/settings.json"],
+        },
+        project: &[".qwen/settings.json"],
+        words: Words::Qwen,
+        switch: Switch::None,
+    },
+    Store {
+        agent: "openclaw",
+        user: UserFile {
+            moved_by: &[
+                ("OPENCLAW_CONFIG_PATH", ""),
+                ("OPENCLAW_STATE_DIR", "openclaw.json"),
+            ],
+            usual: &[".openclaw/openclaw.json"],
+        },
+        project: &[],
+        words: Words::OpenClaw,
+        switch: Switch::Key("enabled", false),
+    },
+    Store {
+        agent: "hermes",
+        user: UserFile {
+            moved_by: &[("HERMES_HOME", "config.yaml")],
+            usual: if cfg!(windows) {
+                &["AppData/Local/hermes/config.yaml"]
+            } else {
+                &[".hermes/config.yaml"]
+            },
+        },
+        project: &[],
+        words: Words::Hermes,
+        switch: Switch::Key("enabled", false),
+    },
+    Store {
+        agent: "pi",
+        user: UserFile {
+            moved_by: &[("PI_CODING_AGENT_DIR", "mcp.json")],
+            usual: &[".pi/agent/mcp.json"],
+        },
+        project: &[".pi/mcp.json"],
+        words: Words::Pi,
+        switch: Switch::Key("enabled", false),
+    },
+    Store {
+        agent: "augment",
+        user: UserFile {
+            moved_by: &[],
+            usual: &[".augment/settings.json"],
+        },
+        project: &[".augment/settings.json"],
+        words: Words::Augment,
+        switch: Switch::Key("disabled", true),
+    },
+    Store {
+        agent: "openhands",
+        user: UserFile {
+            moved_by: &[("OPENHANDS_PERSISTENCE_DIR", "mcp.json")],
+            usual: &[".openhands/mcp.json"],
+        },
+        project: &[],
+        words: Words::OpenHands,
+        switch: Switch::Key("enabled", false),
+    },
+    Store {
+        agent: "kimi",
+        user: UserFile {
+            moved_by: &[("KIMI_CODE_HOME", "mcp.json")],
+            usual: &[".kimi-code/mcp.json"],
+        },
+        project: &[".kimi-code/mcp.json"],
+        words: Words::Kimi,
+        switch: Switch::Key("enabled", false),
+    },
+    Store {
+        agent: "grok",
+        user: UserFile {
+            moved_by: &[("GROK_HOME", "config.toml")],
+            usual: &[".grok/config.toml"],
+        },
+        project: &[".grok/config.toml"],
+        words: Words::Grok,
+        switch: Switch::Key("enabled", false),
+    },
+    Store {
+        agent: "mistral-vibe",
+        user: UserFile {
+            moved_by: &[("VIBE_HOME", "config.toml")],
+            usual: &[".vibe/config.toml"],
+        },
+        project: &[".vibe/config.toml"],
+        words: Words::Vibe,
+        switch: Switch::Key("disabled", true),
+    },
+    Store {
+        agent: "qoder",
+        user: UserFile {
+            moved_by: &[("QODER_CONFIG_DIR", "settings.json")],
+            usual: &[".qoder/settings.json"],
+        },
+        project: &[".qoder/settings.json", ".mcp.json"],
+        words: Words::Qoder,
+        switch: Switch::Key("disabled", true),
+    },
+    Store {
+        agent: "crush",
+        user: UserFile {
+            moved_by: &[
+                ("CRUSH_GLOBAL_CONFIG", "crush.json"),
+                ("XDG_CONFIG_HOME", "crush/crush.json"),
+            ],
+            usual: &[".config/crush/crush.json"],
+        },
+        project: &[".crush.json", "crush.json"],
+        words: Words::Crush,
+        switch: Switch::Key("disabled", true),
+    },
+    Store {
+        agent: "zed",
+        user: UserFile {
+            moved_by: if cfg!(windows) {
+                &[("APPDATA", "Zed/settings.json")]
+            } else if cfg!(target_os = "macos") {
+                &[]
+            } else {
+                &[("XDG_CONFIG_HOME", "zed/settings.json")]
+            },
+            usual: if cfg!(windows) {
+                &["AppData/Roaming/Zed/settings.json"]
+            } else {
+                &[".config/zed/settings.json"]
+            },
+        },
+        project: &[".zed/settings.json"],
+        words: Words::Zed,
+        switch: Switch::Key("enabled", false),
+    },
+    Store {
+        agent: "warp",
+        user: UserFile {
+            moved_by: &[],
+            usual: &[".warp/.mcp.json"],
+        },
+        project: &[".warp/.mcp.json"],
+        words: Words::Warp,
+        switch: Switch::None,
+    },
+    Store {
+        agent: "trae",
+        user: UserFile {
+            moved_by: if cfg!(windows) {
+                &[("APPDATA", "Trae/User/mcp.json")]
+            } else {
+                &[]
+            },
+            usual: if cfg!(windows) {
+                &["AppData/Roaming/Trae/User/mcp.json"]
+            } else if cfg!(target_os = "macos") {
+                &["Library/Application Support/Trae/User/mcp.json"]
+            } else {
+                &[".trae/mcp.json"]
+            },
+        },
+        project: &[".trae/mcp.json"],
+        words: Words::Trae,
+        switch: Switch::None,
+    },
 ];
 
 /// Every variable that an [`Environment`] has to know about.
@@ -213,16 +435,23 @@ impl Store {
     }
 
     /// What to know before a server that uses variables goes to this agent.
-    pub fn warning(&self) -> Option<&'static str> {
-        (self.words == Words::Cline).then_some(
-            "Cline replaces variables in its editor extension, but not in its command line",
-        )
+    pub fn warning(&self, in_project: bool) -> Option<&'static str> {
+        match self.agent {
+            "cline" => Some(
+                "Cline replaces variables in its editor extension, but not in its command line",
+            ),
+            "kilo" if in_project => {
+                Some("Kilo Code replaces variables only in your own settings, not in a project's")
+            }
+            "openclaw" => Some("OpenClaw replaces only variables with a name in large letters"),
+            _ => None,
+        }
     }
 
     /// Other programs change this file at any time and agree on a lock beside
     /// it.
     pub fn has_lock(&self) -> bool {
-        self.words == Words::Cline
+        self.agent == "cline"
     }
 }
 

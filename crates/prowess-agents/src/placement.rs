@@ -11,7 +11,16 @@ const SHARED: &str = ".agents/skills";
 pub fn place(agents: &[&Agent], scope: Scope, existing: &[String]) -> Vec<String> {
     let covered =
         |agent: &Agent, dirs: &[&str]| agent.dirs(scope).iter().any(|dir| dirs.contains(dir));
-    let kept: Vec<&str> = existing.iter().map(String::as_str).collect();
+    let mut kept: Vec<&str> = existing.iter().map(String::as_str).collect();
+    // Who reads only one directory needs it, whatever the others get. That
+    // leaves few to choose for, also with every agent there is.
+    for agent in agents {
+        if let [only] = agent.dirs(scope)
+            && !kept.contains(only)
+        {
+            kept.push(only);
+        }
+    }
     let open: Vec<&Agent> = agents
         .iter()
         .copied()
@@ -50,7 +59,7 @@ pub fn place(agents: &[&Agent], scope: Scope, existing: &[String]) -> Vec<String
         }
     }
 
-    let mut result: Vec<String> = existing.to_vec();
+    let mut result: Vec<String> = kept.iter().map(ToString::to_string).collect();
     if let Some((.., chosen)) = best {
         result.extend(chosen.into_iter().map(String::from));
     }
@@ -141,6 +150,15 @@ mod tests {
                 );
             }
         }
-        assert_eq!(place(&all, Scope::Project, &[]).len(), 2);
+        assert_eq!(
+            place(&all, Scope::Project, &[]),
+            [
+                ".agents/skills",
+                ".claude/skills",
+                ".kiro/skills",
+                ".qoder/skills",
+                ".trae/skills"
+            ]
+        );
     }
 }

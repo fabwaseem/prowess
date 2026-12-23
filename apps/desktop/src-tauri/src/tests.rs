@@ -33,8 +33,8 @@ impl World {
         for sub in ["home/.claude", "project/.git", "repo/a", "repo/bad"] {
             std::fs::create_dir_all(at(sub)).unwrap();
         }
-        // An empty folder is no sign of an agent.
-        std::fs::write(at("home/.claude/settings.json"), "{}").unwrap();
+        let extension = "home/.vscode/extensions/anthropic.claude-code-2.1.0";
+        std::fs::create_dir_all(at(extension)).unwrap();
         let skill = |name: &str, body: &str| {
             let text = format!("---\nname: {name}\ndescription: Does it.\n---\n{body}\n");
             std::fs::write(at(&format!("repo/{name}/SKILL.md")), text).unwrap();

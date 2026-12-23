@@ -3,6 +3,7 @@ import { Fragment, useId, useState } from "react";
 import { count, type Run } from "../api";
 import type { AgentRow, Overview, Plugins, Servers } from "../bindings";
 import { Connect } from "../parts/Connect";
+import { Unknown, pluginsOf } from "../parts/PluginCount";
 import { AgentIcon, Icon } from "../parts/Icon";
 
 interface Props {
@@ -44,7 +45,7 @@ export function Agents({ overview, servers, plugins, busy, run, choose, showSkil
             sizes={[
               skills.filter((skill) => skill.visibleTo.includes(agent.id)).length,
               servers?.servers.filter((server) => server.copies.some((copy) => copy.agent === agent.id)).length,
-              plugins?.plugins.filter((plugin) => plugin.agent === agent.id).length,
+              plugins && pluginsOf(plugins, agent.id),
             ]}
             open={open === agent.id}
             toggle={() => setOpen(open === agent.id ? undefined : agent.id)}
@@ -94,7 +95,7 @@ export function Agents({ overview, servers, plugins, busy, run, choose, showSkil
 interface RowProps {
   agent: AgentRow;
   /** Skills, MCP servers and plugins. Not known until they were read. */
-  sizes: (number | undefined)[];
+  sizes: (number | null | undefined)[];
   open: boolean;
   toggle: () => void;
   on: boolean;
@@ -119,8 +120,8 @@ function Row({ agent, sizes, open, toggle, on, fixed, set, showSkills }: RowProp
           </button>
         </th>
         {sizes.map((size, at) => (
-          <td key={at} data-none={size === 0 || undefined}>
-            {size?.toLocaleString()}
+          <td key={at} data-none={!size || undefined}>
+            {size === null ? <Unknown /> : size?.toLocaleString()}
           </td>
         ))}
         <td>

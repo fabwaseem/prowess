@@ -9,8 +9,10 @@ mod identity;
 mod paste;
 mod registry;
 mod store;
+mod style;
 mod value;
 mod wanted;
+mod yaml;
 
 pub use check::{Finding, check};
 pub use entry::Entry;

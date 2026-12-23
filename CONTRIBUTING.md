@@ -28,7 +28,7 @@ All four must pass. CI runs the same commands.
 - Commits follow [Conventional Commits](https://www.conventionalcommits.org).
 - Decisions that are hard to reverse get an entry in DECISIONS.md.
 
-By contributing you agree to license your work under the [MIT licence](LICENSE).
+By contributing you agree to license your work under the [GNU Affero General Public License, version 3](LICENSE), like the rest of Prowess.
 
 ## Releasing
 

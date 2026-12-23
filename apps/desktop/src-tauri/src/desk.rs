@@ -182,10 +182,13 @@ impl Desk {
             });
         }
         skills.sort_by(|a, b| a.name.cmp(&b.name));
+        let defaults = self.engine.agents_for(&context).map_err(say)?;
+        let chosen = |id: &str| defaults.iter().any(|agent| agent.id == id);
         let agent = |detection: &prowess_agents::Detection| AgentRow {
             id: detection.agent.id.into(),
             name: detection.agent.name.into(),
-            found: detection.found(),
+            // One that the user has turned on is there, wherever it may be.
+            found: detection.found() || chosen(detection.agent.id),
             tested: detection.agent.evidence == Evidence::Tested,
             program: detection.executable.as_deref().map(display),
             settings: detection.config.as_deref().map(display),
@@ -194,10 +197,7 @@ impl Desk {
         Ok(Overview {
             project: self.state().project.as_deref().map(display),
             agents: detections.iter().map(agent).collect(),
-            default_agents: {
-                let agents = self.engine.agents_for(&context).map_err(say)?;
-                agents.iter().map(|agent| agent.id.into()).collect()
-            },
+            default_agents: defaults.iter().map(|agent| agent.id.into()).collect(),
             skills,
             history: context
                 .history()

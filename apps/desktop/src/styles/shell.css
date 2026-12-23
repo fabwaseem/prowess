@@ -40,7 +40,7 @@
 .menu button { justify-content: flex-start; gap: 10px; min-height: 29px; padding: 0 9px; border: 0; border-radius: 6px; background: none; box-shadow: none; font-weight: 450; }
 .menu button:is(:focus, :hover):not(:disabled) { background: var(--press); outline: none; }
 .menu button:active { scale: none; }
-.menu button span { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; }
+.menu button span:not(.logo) { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; }
 .menu button:not(.danger) svg { color: var(--soft); }
 .menu button[data-hue]:not(:disabled) svg { color: var(--hue); }
 .menu small { color: var(--soft); font-size: 11.5px; font-variant-numeric: tabular-nums; }

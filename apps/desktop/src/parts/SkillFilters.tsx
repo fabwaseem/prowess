@@ -3,6 +3,7 @@ import type { IconSvgElement } from "@hugeicons/react";
 import type { ReactNode } from "react";
 import type { Overview } from "../bindings";
 import { type Filter, FILTERS, type Test } from "../place";
+import { AgentDrop, FEW } from "./AgentDrop";
 import { AgentIcon, Icon } from "./Icon";
 
 const ICONS: Record<keyof typeof FILTERS, IconSvgElement> = {
@@ -23,8 +24,10 @@ interface Props {
 
 /** Which of the skills are listed: by their state, or by who can use them. */
 export function SkillFilters({ overview, filter, test, choose }: Props) {
+  const agents = overview.agents.filter((agent) => agent.found);
+  const having = (id: Filter) => overview.skills.filter((skill) => test(skill, id)).length;
   const button = (id: Filter, name: string, icon: ReactNode) => {
-    const many = overview.skills.filter((skill) => test(skill, id)).length;
+    const many = having(id);
     if (many === 0 && id !== filter && id !== "all") return null;
     return (
       <button key={id} aria-pressed={filter === id} data-warn={id === "risky" || undefined} onClick={() => choose(id)}>
@@ -36,7 +39,15 @@ export function SkillFilters({ overview, filter, test, choose }: Props) {
   return (
     <div className="agent-pick" role="group" aria-label="Show">
       {(Object.keys(FILTERS) as (keyof typeof FILTERS)[]).map((id) => button(id, FILTERS[id], <Icon of={ICONS[id]} size={15} />))}
-      {overview.agents.filter((agent) => agent.found).map((agent) => button(`agent:${agent.id}`, agent.name, <AgentIcon id={agent.id} size={15} />))}
+      {agents.length > FEW ? (
+        <AgentDrop
+          agents={agents.map(({ id, name }) => ({ id, name, size: having(`agent:${id}`) }))}
+          chosen={filter.startsWith("agent:") ? filter.slice("agent:".length) : undefined}
+          choose={(id) => choose(id ? `agent:${id}` : "all")}
+        />
+      ) : (
+        agents.map(({ id, name }) => button(`agent:${id}`, name, <AgentIcon id={id} size={15} />))
+      )}
     </div>
   );
 }

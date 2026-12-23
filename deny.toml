@@ -9,7 +9,7 @@ yanked = "deny"
 
 [licenses]
 version = 2
-# For dependencies: permissive licences only, so that Prowess can stay MIT. Adding one here is a decision, not a formality.
+# For dependencies: permissive licences only. They all fit the AGPL-3.0 of Prowess, and leave its author free to choose another. Adding one here is a decision, not a formality.
 # ISC and CDLA-Permissive-2.0 came with TLS.
 allow = ["MIT", "Apache-2.0", "Unicode-3.0", "Zlib", "BSD-3-Clause", "ISC", "CDLA-Permissive-2.0"]
 

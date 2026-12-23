@@ -19,7 +19,8 @@ const SHORT: Duration = Duration::from_secs(90);
 #[serde(rename_all = "lowercase", tag = "do")]
 pub enum Order {
     /// `market` is the repository or folder to add before, if the agent does
-    /// not know it yet. For Gemini, `id` is the address of the repository.
+    /// not know it yet. For Gemini, Qwen and Grok, `id` is an
+    /// address.
     Install {
         id: String,
         market: Option<String>,
@@ -103,7 +104,10 @@ impl Orders {
         if !words.into_iter().flatten().all(|word| is_plain(word)) {
             return cannot("its name has characters that no plugin should have");
         }
-        if reach != Reach::User && matches!(agent, "codex" | "github-copilot") {
+        if agent == "droid" && reach == Reach::Local {
+            return cannot("Droid has plugins for the user or for everybody in the project");
+        }
+        if reach != Reach::User && matches!(agent, "codex" | "github-copilot" | "grok") {
             return cannot("this agent has plugins only for the user, not for one project");
         }
         let run = |words: &[&str]| Step::Run(words.iter().map(ToString::to_string).collect());
@@ -197,6 +201,49 @@ impl Orders {
             }
             ("gemini-cli", Order::Remove { id }) => vec![run(&["extensions", "uninstall", id])],
             ("gemini-cli", Order::Update { id }) => vec![run(&["extensions", "update", id])],
+            ("qwen-code", Order::Install { id, revision, .. }) => {
+                let mut words = vec!["extensions", "install", id, "--consent"];
+                words.extend(["--scope", gemini_scope(reach)]);
+                if let Some(revision) = revision {
+                    words.extend(["--ref", revision]);
+                }
+                vec![run(&words)]
+            }
+            ("qwen-code", Order::Enable { id }) => {
+                let scope = gemini_scope(reach);
+                vec![run(&["extensions", "enable", id, "--scope", scope])]
+            }
+            ("qwen-code", Order::Disable { id }) => {
+                let scope = gemini_scope(reach);
+                vec![run(&["extensions", "disable", id, "--scope", scope])]
+            }
+            ("qwen-code", Order::Remove { id }) => vec![run(&["extensions", "uninstall", id])],
+            ("qwen-code", Order::Update { id }) => vec![run(&["extensions", "update", id])],
+            ("droid" | "qoder", Order::Install { id, market, .. }) => {
+                let add = |from: &String| run(&["plugin", "marketplace", "add", from]);
+                let install = run(&["plugin", "install", id, "--scope", scope]);
+                market.iter().map(add).chain([install]).collect()
+            }
+            ("droid" | "qoder", Order::Remove { id }) => {
+                vec![run(&["plugin", "uninstall", id, "--scope", scope])]
+            }
+            ("droid" | "qoder", Order::Update { id }) => {
+                vec![run(&["plugin", "update", id, "--scope", scope])]
+            }
+            ("qoder", Order::Enable { id }) => {
+                vec![run(&["plugin", "enable", id, "--scope", scope])]
+            }
+            ("qoder", Order::Disable { id }) => {
+                vec![run(&["plugin", "disable", id, "--scope", scope])]
+            }
+            // The user has been asked by Prowess, which shows more.
+            ("grok", Order::Install { id, .. }) => {
+                vec![run(&["plugin", "install", id, "--trust"])]
+            }
+            ("grok", Order::Enable { id }) => vec![run(&["plugin", "enable", id])],
+            ("grok", Order::Disable { id }) => vec![run(&["plugin", "disable", id])],
+            ("grok", Order::Remove { id }) => vec![run(&["plugin", "uninstall", id])],
+            ("grok", Order::Update { id }) => vec![run(&["plugin", "update", id])],
             _ => return cannot("Prowess cannot change the plugins of this agent"),
         };
         Ok(Self {
@@ -289,10 +336,15 @@ fn gemini_scope(reach: Reach) -> &'static str {
 }
 
 fn outcome(ran: &Ran) -> Result<(), String> {
-    if ran.status.success() {
-        return Ok(());
-    }
     let said = String::from_utf8_lossy(&ran.stdout);
+    if ran.status.success() {
+        // Grok says so, and calls it a success.
+        let pinned = said.lines().find(|line| line.contains(": pinned to "));
+        return match pinned {
+            Some(_) => Err("it stays at the version that was installed. Remove it and install it again for the newest".into()),
+            None => Ok(()),
+        };
+    }
     let answer = said
         .lines()
         .rev()
@@ -361,7 +413,16 @@ mod tests {
                 "claude plugin install a@m --scope local --json"
             ]
         );
-        assert!(shown("codex", &order, Reach::Project).is_err());
+        assert_eq!(
+            shown("droid", &order, Reach::Project).unwrap(),
+            [
+                "droid plugin marketplace add o/r",
+                "droid plugin install a@m --scope project"
+            ]
+        );
+        for agent in ["codex", "grok"] {
+            assert!(shown(agent, &order, Reach::Project).is_err());
+        }
         assert!(shown("opencode", &order, Reach::User).is_err());
     }
 

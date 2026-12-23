@@ -13,7 +13,8 @@ mod signs;
 pub use agents::{Found, find, looks_at, variables};
 pub use files::Files;
 pub use market::{
-    Market, MarketPlace, Offer, Place, SHELVES, Shelf, counts, gallery, markets, understand,
+    Market, MarketPlace, Offer, Place, SHELVES, Shelf, counts, gallery, markets, own_name,
+    understand,
 };
 pub use orders::{Order, Orders, program};
 pub use parts::{Hook, Parts, parts};
@@ -80,7 +81,9 @@ pub struct Plugin {
 impl Plugin {
     /// Whether Prowess can turn it on and off.
     pub fn can_switch(&self) -> bool {
-        self.keeper == Keeper::User || (self.agent == "codex" && self.keeper == Keeper::Agent)
+        // Droid turns them on and off only inside a conversation.
+        (self.keeper == Keeper::User && self.agent != "droid")
+            || (self.agent == "codex" && self.keeper == Keeper::Agent)
     }
 
     pub fn can_remove(&self) -> bool {

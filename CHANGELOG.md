@@ -4,6 +4,24 @@ Format: [Keep a Changelog](https://keepachangelog.com). Versioning: [SemVer](htt
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-23
+
+### Added
+- 21 more agents, 30 in all: Antigravity, Kilo Code, Kiro, Amp, Goose, JetBrains Junie, Factory Droid, Qwen Code, OpenClaw, Hermes Agent, Pi, Augment, OpenHands, Kimi Code, Grok Build, Mistral Vibe, Qoder, Crush, Zed, Warp and Trae. Skills and MCP servers work for each of them.
+- Plugins of Factory Droid, Qwen Code, Grok Build and Qoder: see, find, install and remove them, and turn them on and off where the agent can.
+- The real logo of every agent, in the whole app.
+- MCP servers in YAML settings, for Goose and Hermes. Comments and everything else in the file stay as they are.
+
+### Changed
+- **The licence is now AGPL-3.0.** Versions up to 0.6.2 were released under the MIT licence, and those copies stay under it.
+- Only agents that are installed are shown and chosen: those with a program, a desktop app or an editor extension. Settings left behind by a removed agent no longer count. Agents you turned on yourself stay.
+- Programs are found in more places, such as Homebrew, npm, Bun and nvm folders. That matters for the app on a Mac, which knows few of them by itself.
+- With more than six agents, the filters on Skills and Plugins are one dropdown.
+- Cursor: the skill folders now follow its documentation.
+
+### Fixed
+- Agents whose plugins Prowess does not manage show a dash instead of 0.
+
 ## [0.6.2] - 2026-12-23
 
 0.6.0 and 0.6.1 were not published. What they had is in here.

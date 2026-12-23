@@ -1,3 +1,4 @@
+import { AgentDrop, FEW } from "./AgentDrop";
 import { AgentIcon } from "./Icon";
 
 interface Props {
@@ -10,6 +11,13 @@ interface Props {
 /** Whose things are listed. */
 export function AgentPick({ agents, chosen, choose }: Props) {
   if (agents.length < 2) return null;
+  if (agents.length > FEW) {
+    return (
+      <div className="agent-pick">
+        <AgentDrop agents={agents} chosen={chosen} choose={choose} />
+      </div>
+    );
+  }
   const total = agents.reduce((sum, agent) => sum + agent.size, 0);
   return (
     <div className="agent-pick" role="group" aria-label="Agent">

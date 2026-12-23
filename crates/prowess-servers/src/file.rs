@@ -5,14 +5,15 @@
 //! text itself. Afterwards the old and the new text are read and compared; if
 //! anything but that one server differs, the change is thrown away.
 
-use crate::store::{Store, Switch, Words};
-use crate::{Entry, Link, ServerError};
+use crate::store::{Store, Switch};
+use crate::style::{Format, Words};
+use crate::{Entry, Link, ServerError, yaml};
 use jsonc_parser::ParseOptions;
 use jsonc_parser::cst::{CstInputValue, CstObject, CstRootNode};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value as Json};
 use std::fmt;
-use toml_edit::{DocumentMut, Item, Table};
+use toml_edit::{ArrayOfTables, DocumentMut, Item, Table, TableLike};
 
 /// An entry exactly as it was, to be put back. It may hold passwords, so it
 /// does not print.
@@ -46,7 +47,7 @@ impl File {
     /// Reads the text of a file. An empty text is a file without servers.
     pub fn read(store: &'static Store, text: &str) -> Result<Self, ServerError> {
         let all = parse(store.words, text)?;
-        let mut path = vec![store.words.section().to_string()];
+        let mut path = own_path(store.words);
         // OpenCode's newer format has one more level.
         let newer = all.pointer("/mcp/servers").and_then(Json::as_object);
         if store.words == Words::OpenCode
@@ -73,8 +74,8 @@ impl File {
         let Some(key) = projects.and_then(|projects| projects.keys().find(same)) else {
             return Ok(None);
         };
-        let section = store.words.section();
-        let path = vec!["projects".into(), key.clone(), section.into()];
+        let mut path = vec!["projects".into(), key.clone()];
+        path.extend(own_path(store.words));
         if step(&all, &path).is_none() {
             return Ok(None);
         }
@@ -88,7 +89,7 @@ impl File {
         all: Json,
     ) -> Result<Self, ServerError> {
         let found = step(&all, &path);
-        if found.is_some_and(|found| !found.is_object()) {
+        if found.is_some_and(|found| !(found.is_object() || found.is_null())) {
             return Err(ServerError::Unexpected(path.join(".")));
         }
         Ok(Self {
@@ -110,7 +111,14 @@ impl File {
     pub fn entries(&self) -> Vec<Entry> {
         let read =
             |(name, entry): (&String, &Json)| self.store.words.read(name, entry, self.store.switch);
-        self.servers().into_iter().flatten().map(read).collect()
+        // What Goose brings along itself stands in the same list.
+        let is_server = |(_, entry): &(&String, &Json)| {
+            let kind = entry.get("type").and_then(Json::as_str);
+            self.store.words != Words::Goose
+                || matches!(kind, Some("stdio" | "streamable_http" | "sse"))
+        };
+        let servers = self.servers().into_iter().flatten();
+        servers.filter(is_server).map(read).collect()
     }
 
     pub fn raw(&self, name: &str) -> Option<Raw> {
@@ -120,8 +128,11 @@ impl File {
     /// Adds a server, or replaces the one with that name.
     pub fn put(&self, name: &str, link: &Link) -> Result<Self, ServerError> {
         let mut entry = self.store.words.write(link).map_err(ServerError::Cannot)?;
-        if self.path.len() == 2 {
-            // OpenCode's newer format. It reads this shape as well.
+        if self.store.words.style().named {
+            entry["name"] = name.into();
+        }
+        if self.is_newer_opencode() {
+            // It reads this shape as well.
             entry["disabled"] = false.into();
         }
         self.set(name, Some(entry))
@@ -146,7 +157,7 @@ impl File {
             let reason = "it has no setting to turn a server off".into();
             return Err(ServerError::Cannot(reason));
         };
-        let (key, off) = if self.path.len() == 2 {
+        let (key, off) = if self.is_newer_opencode() {
             ("disabled", true)
         } else {
             (key, off)
@@ -155,14 +166,18 @@ impl File {
         self.set(name, Some(entry))
     }
 
+    fn is_newer_opencode(&self) -> bool {
+        self.store.words == Words::OpenCode && self.path.len() == 2
+    }
+
     fn set(&self, name: &str, entry: Option<Json>) -> Result<Self, ServerError> {
         if entry.is_none() && self.raw(name).is_none() {
             return Err(ServerError::NoSuchServer(name.into()));
         }
-        let text = if self.store.words.is_toml() {
-            self.set_toml(name, entry.as_ref())?
-        } else {
-            self.set_json(name, entry.as_ref())?
+        let text = match self.store.words.style().format {
+            Format::Json => self.set_json(name, entry.as_ref())?,
+            Format::Toml | Format::TomlList => self.set_toml(name, entry.as_ref())?,
+            Format::Yaml => self.set_yaml(name, entry.as_ref())?,
         };
         let all = parse(self.store.words, &text)?;
         if tidy(&all, &self.path) != tidy(&self.expected(name, entry), &self.path) {
@@ -177,9 +192,10 @@ impl File {
         let mut place = &mut all;
         for key in &self.path {
             let map = place.as_object_mut().expect("checked when it was read");
-            place = map
-                .entry(key.clone())
-                .or_insert_with(|| Json::Object(Map::new()));
+            place = map.entry(key.clone()).or_insert(Json::Null);
+            if place.is_null() {
+                *place = Json::Object(Map::new());
+            }
         }
         let servers = place.as_object_mut().expect("checked when it was read");
         match entry {
@@ -225,55 +241,107 @@ impl File {
     fn set_toml(&self, name: &str, entry: Option<&Json>) -> Result<String, ServerError> {
         let mut document: DocumentMut = self.text.parse().map_err(|_| self.unreadable())?;
         let unexpected = || ServerError::Unexpected(self.path.join("."));
-        let section = document.entry(&self.path[0]).or_insert_with(|| {
+        let new = entry.map(|entry| toml_entry(entry).ok_or_else(unexpected));
+        let new = new.transpose()?;
+        let (key, before) = (&self.path[0], self.raw(name));
+        if self.store.words.style().format == Format::TomlList {
+            let list = document
+                .entry(key)
+                .or_insert_with(|| Item::ArrayOfTables(ArrayOfTables::new()));
+            let list = list.as_array_of_tables_mut().ok_or_else(unexpected)?;
+            let is_it = |table: &Table| table.get("name").and_then(Item::as_str) == Some(name);
+            let at = list.iter().position(is_it);
+            match (at, new) {
+                (Some(at), None) => drop(list.remove(at)),
+                (None, Some(new)) => list.push(new),
+                (Some(at), Some(new)) => {
+                    let known = list.get_mut(at).ok_or_else(unexpected)?;
+                    replace(known, &new, before.as_ref(), entry);
+                }
+                (None, None) => {}
+            }
+            return Ok(document.to_string());
+        }
+        let section = document.entry(key).or_insert_with(|| {
             let mut table = Table::new();
             table.set_implicit(true);
             Item::Table(table)
         });
         let servers = section.as_table_like_mut().ok_or_else(unexpected)?;
-        match entry {
+        match new {
             None => {
                 servers.remove(name);
             }
-            Some(entry) => {
-                let new = toml::to_string(entry).map_err(|_| unexpected())?;
-                let mut new: DocumentMut = new.parse().map_err(|_| unexpected())?;
-                if let Some(entry) = entry.as_object() {
-                    let order: Vec<&str> = ordered(entry).into_iter().map(String::as_str).collect();
-                    let place = |key: &toml_edit::Key| order.iter().position(|o| *o == key.get());
-                    new.sort_values_by(|a, _, b, _| place(a).cmp(&place(b)));
+            Some(new) => match servers.get_mut(name).and_then(Item::as_table_like_mut) {
+                Some(known) => replace(known, &new, before.as_ref(), entry),
+                None => {
+                    servers.insert(name, Item::Table(new));
                 }
-                match servers.get_mut(name).and_then(Item::as_table_like_mut) {
-                    Some(known) => {
-                        let old: Vec<String> =
-                            known.iter().map(|(key, _)| key.to_string()).collect();
-                        for key in old {
-                            if !new.contains_key(&key) {
-                                known.remove(&key);
-                            }
-                        }
-                        let before = self.raw(name);
-                        for (key, item) in new.iter() {
-                            // What stays the same keeps its layout.
-                            let same = before
-                                .as_ref()
-                                .is_some_and(|raw| raw.0.get(key) == entry.get(key));
-                            if !same {
-                                known.insert(key, item.clone());
-                            }
-                        }
-                    }
-                    None => {
-                        servers.insert(name, Item::Table(new.as_table().clone()));
-                    }
-                }
-            }
+            },
         }
         Ok(document.to_string())
     }
 
+    fn set_yaml(&self, name: &str, entry: Option<&Json>) -> Result<String, ServerError> {
+        let unusual = || {
+            let why = "it is written in a way that Prowess cannot change without touching more";
+            ServerError::Cannot(why.into())
+        };
+        let mut path: Vec<&str> = self.path.iter().map(String::as_str).collect();
+        path.push(name);
+        let known = self.raw(name);
+        let known = known.as_ref().and_then(|raw| raw.0.as_object());
+        let (Some(known), Some(new)) = (known, entry.and_then(Json::as_object)) else {
+            return yaml::set(&self.text, &path, entry).ok_or_else(unusual);
+        };
+        // Key by key, so that comments inside stay.
+        let mut text = self.text.clone();
+        let new_ones = ordered(new)
+            .into_iter()
+            .filter(|key| !known.contains_key(*key));
+        for key in known.keys().chain(new_ones) {
+            if known.get(key) != new.get(key) {
+                path.push(key);
+                text = yaml::set(&text, &path, new.get(key)).ok_or_else(unusual)?;
+                path.pop();
+            }
+        }
+        Ok(text)
+    }
+
     fn unreadable(&self) -> ServerError {
         unreadable(self.store.words)
+    }
+}
+
+fn own_path(words: Words) -> Vec<String> {
+    let keys = words.style().section.iter();
+    keys.map(ToString::to_string).collect()
+}
+
+fn toml_entry(entry: &Json) -> Option<Table> {
+    let mut new: DocumentMut = toml::to_string(entry).ok()?.parse().ok()?;
+    if let Some(entry) = entry.as_object() {
+        let order = ordered(entry);
+        let place = |key: &toml_edit::Key| order.iter().position(|o| *o == key.get());
+        new.sort_values_by(|a, _, b, _| place(a).cmp(&place(b)));
+    }
+    Some(new.as_table().clone())
+}
+
+/// What stays the same keeps its layout.
+fn replace(known: &mut dyn TableLike, new: &Table, before: Option<&Raw>, entry: Option<&Json>) {
+    let old: Vec<String> = known.iter().map(|(key, _)| key.to_string()).collect();
+    for key in old {
+        if !new.contains_key(&key) {
+            known.remove(&key);
+        }
+    }
+    for (key, item) in new.iter() {
+        let was = before.and_then(|raw| raw.0.get(key));
+        if was.is_none() || was != entry.and_then(|entry| entry.get(key)) {
+            known.insert(key, item.clone());
+        }
     }
 }
 
@@ -312,8 +380,17 @@ fn input(value: &Json) -> CstInputValue {
 }
 
 /// As people write an entry: first what it is, then the details.
-fn ordered(map: &Map<String, Json>) -> Vec<&String> {
-    const FIRST: &[&str] = &["type", "transport", "command", "args", "url"];
+pub(crate) fn ordered(map: &Map<String, Json>) -> Vec<&String> {
+    const FIRST: &[&str] = &[
+        "name",
+        "type",
+        "transport",
+        "command",
+        "cmd",
+        "args",
+        "url",
+        "uri",
+    ];
     let place = |key: &str| FIRST.iter().position(|first| *first == key);
     let mut keys: Vec<&String> = map.keys().collect();
     keys.sort_by_key(|key| place(key).unwrap_or(FIRST.len()));
@@ -338,7 +415,11 @@ fn options() -> ParseOptions {
 }
 
 fn unreadable(words: Words) -> ServerError {
-    ServerError::Unreadable(if words.is_toml() { "TOML" } else { "JSON" })
+    ServerError::Unreadable(match words.style().format {
+        Format::Json => "JSON",
+        Format::Toml | Format::TomlList => "TOML",
+        Format::Yaml => "YAML",
+    })
 }
 
 pub(crate) fn parse(words: Words, text: &str) -> Result<Json, ServerError> {
@@ -346,19 +427,43 @@ pub(crate) fn parse(words: Words, text: &str) -> Result<Json, ServerError> {
     if text.trim().is_empty() {
         return Ok(Json::Object(Map::new()));
     }
-    let all = if words.is_toml() {
-        // Dates become text, which is enough to compare them.
-        let table: toml::Table = text.parse().map_err(|_| unreadable(words))?;
-        serde_json::to_value(table).map_err(|_| unreadable(words))?
-    } else {
-        let root = CstRootNode::parse(text, &options()).map_err(|_| unreadable(words))?;
-        root.to_serde_value().ok_or(unreadable(words))?
+    let format = words.style().format;
+    let all = match format {
+        Format::Toml | Format::TomlList => {
+            // Dates become text, which is enough to compare them.
+            let table: toml::Table = text.parse().map_err(|_| unreadable(words))?;
+            let mut all = serde_json::to_value(table).map_err(|_| unreadable(words))?;
+            if format == Format::TomlList
+                && let Some(list) = all.get_mut(words.style().section[0])
+            {
+                *list = by_name(list).ok_or_else(|| unreadable(words))?;
+            }
+            all
+        }
+        Format::Json => {
+            let root = CstRootNode::parse(text, &options()).map_err(|_| unreadable(words))?;
+            root.to_serde_value().ok_or(unreadable(words))?
+        }
+        Format::Yaml => yaml::parse(text).ok_or(unreadable(words))?,
     };
     if all.is_object() {
         Ok(all)
     } else {
         Err(unreadable(words))
     }
+}
+
+/// A list in which each entry says its name. Two of one name are not
+/// understood.
+fn by_name(list: &Json) -> Option<Json> {
+    let mut all = Map::new();
+    for entry in list.as_array()? {
+        let name = entry.get("name")?.as_str()?;
+        if all.insert(name.into(), entry.clone()).is_some() {
+            return None;
+        }
+    }
+    Some(all.into())
 }
 
 /// Without the folder of servers if it is empty: TOML does not write those.
@@ -368,7 +473,7 @@ fn tidy(all: &Json, path: &[String]) -> Json {
         && let Some(map) = all.as_object_mut()
         && let Some(inside) = map.get(first).map(|inside| tidy(inside, rest))
     {
-        if inside.as_object().is_some_and(Map::is_empty) {
+        if inside.is_null() || inside.as_object().is_some_and(Map::is_empty) {
             map.remove(first);
         } else {
             map.insert(first.clone(), inside);

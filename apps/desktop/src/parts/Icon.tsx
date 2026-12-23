@@ -1,32 +1,17 @@
-import {
-  ChatGptIcon,
-  ClaudeIcon,
-  CommandLineIcon,
-  CopilotIcon,
-  Cursor01Icon,
-  GoogleGeminiIcon,
-  Robot01Icon,
-  SourceCodeIcon,
-  WindSurfIcon,
-} from "@hugeicons/core-free-icons";
+import { Robot01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
+import { LOGOS } from "../logos";
 
 /** Decoration only: what it means is always said in words next to it. */
 export function Icon({ of, size = 18 }: { of: IconSvgElement; size?: number }) {
   return <HugeiconsIcon icon={of} size={size} strokeWidth={1.7} aria-hidden="true" focusable="false" />;
 }
 
-const AGENTS: Record<string, IconSvgElement> = {
-  "claude-code": ClaudeIcon,
-  codex: ChatGptIcon,
-  cursor: Cursor01Icon,
-  "github-copilot": CopilotIcon,
-  "gemini-cli": GoogleGeminiIcon,
-  opencode: CommandLineIcon,
-  windsurf: WindSurfIcon,
-  cline: SourceCodeIcon,
-};
-
-export function AgentIcon({ id, size }: { id: string; size?: number }) {
-  return <Icon of={AGENTS[id] ?? Robot01Icon} size={size} />;
+/** Decoration only, as well. */
+export function AgentIcon({ id, size = 18 }: { id: string; size?: number }) {
+  // A title inside would show up instead of what the button around it says.
+  const logo = LOGOS[id]?.replace(/<title>.*?<\/title>/, "");
+  if (!logo) return <Icon of={Robot01Icon} size={size} />;
+  // These are files of this app and of a package in it, never of a user.
+  return <span className="logo" style={{ fontSize: size }} aria-hidden="true" dangerouslySetInnerHTML={{ __html: logo }} />;
 }

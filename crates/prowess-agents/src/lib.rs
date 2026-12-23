@@ -2,10 +2,12 @@
 //! put a skill so that every requested agent finds it.
 
 mod detect;
+mod installed;
 mod placement;
 mod registry;
 
 pub use detect::{Detection, detect, find_program};
+pub use installed::{app_folders, program_folders};
 pub use placement::place;
 pub use registry::{AGENTS, find};
 
@@ -56,6 +58,12 @@ pub struct Agent {
     /// Relative to the home directory.
     #[serde(skip)]
     pub config_dirs: &'static [&'static str],
+    /// Its desktop app, inside a folder of [`Environment::apps`].
+    #[serde(skip)]
+    pub apps: &'static [&'static str],
+    /// Its extensions for editors, in small letters.
+    #[serde(skip)]
+    pub extensions: &'static [&'static str],
 }
 
 impl Agent {
@@ -76,6 +84,8 @@ pub struct Environment {
     /// Other variables that move an agent's files, if set.
     pub moved: BTreeMap<&'static str, PathBuf>,
     pub path: Vec<PathBuf>,
+    /// Folders that desktop apps are installed in.
+    pub apps: Vec<PathBuf>,
 }
 
 impl Environment {

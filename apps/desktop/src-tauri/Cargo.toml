@@ -4,9 +4,9 @@
 
 [package]
 name = "prowess-desktop"
-version = "0.6.2"
+version = "0.7.0"
 edition = "2024"
-license = "MIT"
+license = "AGPL-3.0-only"
 publish = false
 
 [lints.rust]

@@ -228,3 +228,92 @@ fn marketplaces_that_the_user_added_are_known() {
     assert_eq!(known.len(), 1);
     assert_eq!(known[0].read().unwrap().offers[0].name, "a");
 }
+
+#[test]
+fn droid_qwen_grok_and_qoder_are_read_too() {
+    let world = World::new();
+    let work = world.dir.path().join("work");
+    fs::create_dir(&work).unwrap();
+    let folder = |at: &str, name: &str, manifest: &str| {
+        let text = format!(r#"{{"name":"{name}","version":"1.0.0"}}"#);
+        let file = world.write(&format!("home/{at}/{manifest}"), &text);
+        let up = manifest.split('/').count();
+        World::json(file.ancestors().nth(up).unwrap())
+    };
+
+    let manifest = ".claude-plugin/plugin.json";
+    let path = folder(".factory/plugins/cache/m/d/1", "d", manifest);
+    for (id, scope) in [
+        ("d@m", "user"),
+        ("ours@m", "project"),
+        ("theirs@m", "project"),
+    ] {
+        world.write(
+            &format!("home/.factory/plugins/installed_plugins/{id}-{scope}.json"),
+            &format!(r#"{{"schemaVersion":1,"pluginId":"{id}","entry":{{"scope":"{scope}","installPath":{path},"version":"1e3f5d3c6b3b"}}}}"#),
+        );
+    }
+    world.write(
+        "home/.factory/settings.json",
+        r#"{"enabledPlugins":{"d@m":true}}"#,
+    );
+    world.write(
+        "work/.factory/settings.json",
+        r#"{"enabledPlugins":{"ours@m":true}}"#,
+    );
+
+    folder(".qwen/extensions/q", "q", "qwen-extension.json");
+    let rule = format!(
+        "!/{}/*",
+        work.to_string_lossy()
+            .replace('\\', "/")
+            .trim_start_matches('/')
+    );
+    world.write(
+        "home/.qwen/extensions/extension-enablement.json",
+        &format!(r#"{{"q":{{"overrides":["{rule}"]}}}}"#),
+    );
+
+    folder(".grok/installed-plugins/g-1/plugins/g", "g", manifest);
+    let path = World::json(&world.env.home.join(".grok/installed-plugins/g-1"));
+    world.write(
+        "home/.grok/installed-plugins/registry.json",
+        &format!(r#"{{"version":1,"repos":{{"g-1":{{"kind":{{"type":"Git","subdir":"plugins/g"}},"path":{path},"plugins":{{"g":{{"subdir":"plugins/g","version":"1.0.1"}}}}}}}}}}"#),
+    );
+    world.write(
+        "home/.grok/config.toml",
+        "[plugins]\nenabled = []\ndisabled = [\"g\"]\n",
+    );
+
+    let path = folder(".qoder/plugins/cache/m/o/1", "o", manifest);
+    world.write(
+        "home/.qoder/plugins/installed_plugins_v2.json",
+        &format!(r#"{{"version":2,"plugins":{{"o@m":[{{"scope":"project","installPath":{path},"version":"1.0.0","projectPath":{}}}]}}}}"#, World::json(&work)),
+    );
+    world.write(
+        "work/.qoder/settings.json",
+        r#"{"enabledPlugins":{"o@m":true}}"#,
+    );
+
+    let found = world.look(Some(&work));
+    let files = found.iter().map(|p| p.path.as_deref().unwrap());
+    assert!(files.into_iter().all(Path::is_dir), "{found:?}");
+    let found: Vec<_> = found
+        .into_iter()
+        .map(|p| (p.agent, p.id, p.version.unwrap(), p.reach, p.enabled))
+        .collect();
+    let one = |agent, id: &str, version: &str, reach, on| {
+        (agent, id.to_string(), version.to_string(), reach, on)
+    };
+    assert_eq!(
+        found,
+        [
+            one("droid", "d@m", "1.0.0", Reach::User, true),
+            one("grok", "g", "1.0.1", Reach::User, false),
+            one("qoder", "o@m", "1.0.0", Reach::Project, true),
+            one("droid", "ours@m", "1.0.0", Reach::Project, true),
+            one("qwen-code", "q", "1.0.0", Reach::User, false),
+        ]
+    );
+    assert_eq!(world.look(None).len(), 3);
+}

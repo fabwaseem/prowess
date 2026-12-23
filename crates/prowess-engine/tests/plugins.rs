@@ -28,6 +28,7 @@ impl World {
             folder
         };
         let env = Environment {
+            apps: Vec::new(),
             claude_config_dir: Some(folder(".claude")),
             moved: [
                 ("CODEX_HOME", folder(".codex")),

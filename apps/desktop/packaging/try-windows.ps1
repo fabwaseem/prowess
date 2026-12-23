@@ -46,8 +46,7 @@ function Test-Command {
 }
 function Close-App { Get-Process prowess-desktop -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 1 }
 
-New-Item -ItemType Directory -Force $Shots, "$env:USERPROFILE\.claude" | Out-Null
-'{}' | Set-Content "$env:USERPROFILE\.claude\settings.json"
+New-Item -ItemType Directory -Force $Shots, "$env:USERPROFILE\.vscode\extensions\anthropic.claude-code-2.1.0" | Out-Null
 $listBefore = Get-List
 $run = Start-Process $Setup '/S' -Wait -PassThru
 if ($run.ExitCode -ne 0) { throw "the installer ended with $($run.ExitCode)" }

@@ -25,12 +25,33 @@ Bold marks the directory the vendor treats as native. Every directory listed is 
 | Windsurf (Devin Desktop) | `windsurf` | Documented | **`.devin/skills`**, `.windsurf/skills`, `.agents/skills` | **`~/.config/devin/skills`**, `~/.agents/skills` | Not stated |
 | Cline | `cline` | **Tested** | **`.cline/skills`**, `.clinerules/skills`, `.claude/skills`, `.agents/skills` | **`~/.cline/skills`**, `~/.agents/skills` | **User wins** |
 | Roo Code | `roo` | Documented | **`.roo/skills`**, `.agents/skills` | **`~/.roo/skills`**, `~/.agents/skills` | Project wins |
-| Cursor | `cursor` | Reported | `.agents/skills` | `~/.cursor/skills` | Not stated |
+| Cursor | `cursor` | Documented | **`.cursor/skills`**, `.agents/skills`, `.claude/skills`, `.codex/skills` | **`~/.cursor/skills`**, `~/.agents/skills`, `~/.claude/skills`, `~/.codex/skills` | Not stated |
+| Antigravity | `antigravity` | Documented | **`.agents/skills`** | **`~/.gemini/config/skills`** | Project wins |
+| Kilo Code | `kilo` | **Tested** | **`.kilo/skills`**, `.kilocode/skills`, `.agents/skills` | **`~/.kilo/skills`**, `~/.kilocode/skills`, `~/.config/kilo/skills`, `~/.agents/skills` | Project wins |
+| Kiro | `kiro` | Documented | **`.kiro/skills`** | **`~/.kiro/skills`** | Project wins |
+| Amp | `amp` | Documented | **`.agents/skills`**, `.claude/skills` | **`~/.config/agents/skills`**, `~/.agents/skills`, `~/.config/amp/skills`, `~/.claude/skills` | **User wins** |
+| Goose | `goose` | **Tested** | **`.agents/skills`**, `.goose/skills`, `.claude/skills` | **`~/.agents/skills`**, `~/.claude/skills`, `~/.config/agents/skills` | Project wins |
+| JetBrains Junie | `junie` | Documented | **`.junie/skills`**, `.agents/skills` | **`~/.junie/skills`**, `~/.agents/skills` | Project wins |
+| Factory Droid | `droid` | Documented | **`.factory/skills`**, `.agents/skills`, `.agent/skills` | **`~/.factory/skills`**, `~/.agents/skills`, `~/.agent/skills` | Project wins |
+| Qwen Code | `qwen-code` | Documented | **`.qwen/skills`**, `.agents/skills` | **`~/.qwen/skills`**, `~/.agents/skills` | Project wins |
+| OpenClaw | `openclaw` | **Tested** | **`.agents/skills`** | **`~/.openclaw/skills`**, `~/.agents/skills` | **User wins** |
+| Hermes Agent | `hermes` | Documented | **`.hermes/skills`**, `.agents/skills` | **`~/.hermes/skills`**, on Windows `~/AppData/Local/hermes/skills` | Project wins |
+| Pi | `pi` | Documented | **`.pi/skills`**, `.agents/skills` | **`~/.pi/agent/skills`**, `~/.agents/skills` | Project wins |
+| Augment | `augment` | Documented | **`.augment/skills`**, `.claude/skills`, `.agents/skills` | **`~/.augment/skills`**, `~/.claude/skills`, `~/.agents/skills` | **User wins** |
+| OpenHands | `openhands` | Documented | **`.agents/skills`**, `.openhands/skills` | **`~/.agents/skills`**, `~/.openhands/skills` | Project wins |
+| Kimi Code | `kimi` | Documented | **`.kimi-code/skills`**, `.agents/skills` | **`~/.kimi-code/skills`**, `~/.agents/skills` | Project wins |
+| Grok Build | `grok` | **Tested** | **`.grok/skills`**, `.agents/skills`, `.claude/skills` | **`~/.grok/skills`**, `~/.agents/skills` | Project wins |
+| Mistral Vibe | `mistral-vibe` | Documented | **`.vibe/skills`**, `.agents/skills` | **`~/.vibe/skills`**, `~/.agents/skills` | Project wins |
+| Qoder | `qoder` | **Tested** | **`.qoder/skills`** | **`~/.qoder/skills`** | Not stated |
+| Crush | `crush` | Documented | **`.crush/skills`**, `.agents/skills`, `.claude/skills`, `.cursor/skills` | **`~/.config/crush/skills`**, `~/.agents/skills`, `~/.config/agents/skills`, `~/.claude/skills` | Not stated |
+| Zed | `zed` | Documented | **`.agents/skills`** | **`~/.agents/skills`** | Project wins |
+| Warp | `warp` | Documented | **`.agents/skills`**, `.warp/skills`, `.claude/skills` and eight more | **`~/.agents/skills`**, `~/.warp/skills`, `~/.claude/skills` and eight more | Both listed |
+| Trae | `trae` | Documented | **`.trae/skills`** | **`~/.trae/skills`** | Not stated |
 | Continue | — | Unsupported | — | — | — |
 
 ### Real checks
 
-Two scripts ask the real programs which skills they see. `scripts/verify-agents.sh` checks a skill that Prowess installed. `scripts/probe-agents.sh` runs in a container and checks every folder in the matrix, for projects and for the user, and which copy wins.
+Three scripts ask the real programs what they see. `scripts/verify-agents.sh` checks a skill that Prowess installed. `scripts/probe-agents.sh` runs in a container and checks every folder in the matrix, for projects and for the user, and which copy wins. `scripts/verify-more-agents.sh` checks skills and MCP servers for eight of the newer agents.
 
 | Agent | Version | OS | Date | How |
 |---|---|---|---|---|
@@ -40,16 +61,24 @@ Two scripts ask the real programs which skills they see. `scripts/verify-agents.
 | GitHub Copilot CLI | 1.0.129 | Debian 12 x64 | 2026-12-22 | `copilot skill list` |
 | Gemini CLI | 0.74.1 | Debian 12 x64 | 2026-12-22 | `gemini skills list` |
 | Cline CLI | 3.0.77 | Debian 12 x64 | 2026-12-22 | `cline config --json` |
+| Kilo Code | 7.11.2 | Debian 12 x64 | 2026-12-23 | `kilo debug skill`, user folder only |
+| Qoder CLI | 1.2.3 | Debian 12 x64 | 2026-12-23 | `qoder skills list`, user folder only |
+| Grok Build | 1.0.116 | Debian 12 x64 | 2026-12-23 | `grok inspect --json`, user folder only |
+| OpenClaw | 2026.12.18 | Debian 12 x64 | 2026-12-23 | `openclaw skills list --json`, user folder only |
+| Goose | 1.64.0 | Debian 12 x64 | 2026-12-23 | Its own list of skills, user folder only |
 
-Not checked: the Copilot and Cline extensions for editors, which may differ from their command-line versions. Windsurf, Roo Code and Cursor have no command that lists skills without an account, as far as we know.
+Not checked: the Copilot and Cline extensions for editors, which may differ from their command-line versions. The other agents marked *Documented* have no command that lists skills without an account that we know of, or were not run.
 
 Notes:
 - **Gemini CLI:** its docs say it was replaced by Antigravity CLI on 2026-06-18. The adapter stays for existing installs.
-- **Cursor:** its documentation URL now redirects to a different host, so paths come from `gh` and Vercel's tool, which disagree on the user directory. We follow `gh`.
 - **Continue:** other tools list `.continue/skills`, but the Continue docs we read describe rules, not skills. We do not offer it.
 - **Cline:** reads `.agents/skills` too, which its documentation does not mention.
 - **Trust:** Gemini CLI and Cline ignore project skills until you trust the folder in the agent.
 - **Codex:** also reads `.codex/skills` in projects and the home folder, which its documentation does not mention. Prowess does not use it. Codex follows symlinks and reads every parent up to the repository root.
+
+### Which agents count as installed
+
+An agent is offered if its program, its desktop app or its editor extension is on the computer. A settings folder alone does not count: it stays behind when an agent is removed, and other tools create some for agents nobody has. `prowess agents` calls that *only settings*. You can still name any agent with `--agent`, or turn it on in the app.
 
 ## Capability support
 
@@ -75,8 +104,35 @@ Notes:
 | Cline | its own settings file | — | Yes | 3.0.77, Debian |
 | Windsurf (Devin) | its own settings file | `.devin/mcp_config.json` | Yes | By documentation only |
 | Cursor | `~/.cursor/mcp.json` | `.cursor/mcp.json` | No | By documentation only |
+| Antigravity | `~/.gemini/config/mcp_config.json` | `.agents/mcp_config.json` | Yes | By documentation only |
+| Kilo Code | `~/.config/kilo/kilo.jsonc` | `kilo.jsonc` | Yes | 7.11.2, Debian |
+| Kiro | `~/.kiro/settings/mcp.json` | `.kiro/settings/mcp.json` | Yes | By documentation only |
+| Amp | `~/.config/amp/settings.json` | `.amp/settings.json` | No | By documentation only |
+| Goose | its own `config.yaml` | — | Yes | 1.64.0, Debian; shown by `goose info -v`, not started |
+| JetBrains Junie | `~/.junie/mcp/mcp.json` | `.junie/mcp/mcp.json` | No | By documentation only |
+| Factory Droid | `~/.factory/mcp.json` | `.factory/mcp.json` | Yes | 1.40.0, Debian |
+| Qwen Code | `~/.qwen/settings.json` | `.qwen/settings.json` | No | 0.31.0, Debian |
+| OpenClaw | `~/.openclaw/openclaw.json` | — | Yes | 2026.12.18, Debian; listed, not started |
+| Hermes Agent | its own `config.yaml` | — | Yes | By documentation only |
+| Pi | `~/.pi/agent/mcp.json` | `.pi/mcp.json` | Yes | 1.11.0, Debian |
+| Augment | `~/.augment/settings.json` | `.augment/settings.json` | Yes | December 2026, Debian; listed, not started |
+| OpenHands | `~/.openhands/mcp.json` | — | Yes | By documentation only |
+| Kimi Code | `~/.kimi-code/mcp.json` | `.kimi-code/mcp.json` | Yes | By documentation only |
+| Grok Build | `~/.grok/config.toml` | `.grok/config.toml` | Yes | 1.0.116, Debian; listed, not started |
+| Mistral Vibe | `~/.vibe/config.toml` | `.vibe/config.toml` | Yes | By documentation only |
+| Qoder | `~/.qoder/settings.json` | `.qoder/settings.json` | Yes | 1.2.3, Debian |
+| Crush | `~/.config/crush/crush.json` | `crush.json` | Yes | By documentation only |
+| Zed | its own `settings.json` | `.zed/settings.json` | Yes | By documentation only |
+| Warp | `~/.warp/.mcp.json` | `.warp/.mcp.json` | No | By documentation only |
+| Trae | its own `mcp.json` | `.trae/mcp.json` | No | By documentation only |
 
-*Checked* on 2026-12-23 means that the real program listed or connected to a server that Prowess had added, with its variables. `scripts/verify-servers.sh` repeats this in a container for Codex, Copilot, Gemini and Cline. Roo Code is archived, so servers are not offered for it.
+*Checked* on 2026-12-23 means that the real program listed or connected to a server that Prowess had added, with its variables. `scripts/verify-servers.sh` repeats this in a container for Codex, Copilot, Gemini and Cline. `scripts/verify-more-agents.sh` does the same for Droid, Qwen Code, Kilo Code, OpenClaw, Pi, Qoder, Augment and Grok. Roo Code is archived, so servers are not offered for it.
+
+- **Qwen Code:** its documentation says that `disabled` turns a server off. The program starts it anyway, so Prowess offers no switch.
+- **Kilo Code:** replaces variables only in your own settings, not in those of a project. Prowess says so when it matters.
+- **OpenClaw:** replaces only variables with a name in large letters.
+- **Trae:** its documentation does not name the file for your account. The place comes from other tools and may be wrong.
+- **Goose and Hermes:** their settings are YAML. Prowess changes only the lines of the server and keeps comments. If the file is written in an unusual way, it changes nothing and says so.
 
 ## Plugins
 
@@ -87,8 +143,12 @@ Notes:
 | GitHub Copilot | Yes | Yes | Yes | 1.0.129, Windows |
 | Gemini CLI (extensions) | Yes | Yes | Yes | 0.74.1, Windows |
 | OpenCode | Yes | No | No | By documentation only |
+| Factory Droid | Yes | No, Droid has no command for it | Yes | 1.40.0, Debian |
+| Qwen Code (extensions) | Yes | Yes | Yes | 0.31.0, Debian |
+| Grok Build | Yes | Yes | Install and remove; plugins are pinned, so an update means installing again | 1.0.116, Debian |
+| Qoder | Yes | Yes | Yes | 1.2.3, Debian |
 
-*Checked* on 2026-12-23 means that the real program did what Prowess asked, in a home folder of its own. `crates/prowess-engine/tests/plugins.rs` repeats it for every agent on the search path, and CI has all four.
+*Checked* on 2026-12-23 means that the real program did what Prowess asked, in a home folder of its own. `crates/prowess-engine/tests/plugins.rs` repeats it for Claude Code, Codex, Copilot and Gemini CLI if they are on the search path, and CI has all four. The other four were checked by hand. Prowess does not manage the plugins of the remaining agents, and shows a dash for them.
 
 - **Online accounts:** plugins that Claude or ChatGPT bring along from your account are listed. They can only be changed there, and so can connectors: neither has an interface for other programs.
 - **Copilot:** a plugin from a marketplace in a local folder is used where it is. Removing it only turns it off.

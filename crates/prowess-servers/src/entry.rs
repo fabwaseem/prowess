@@ -1,7 +1,8 @@
 //! One server in an agent's own words, and back.
 
-use crate::store::{Switch, Words};
-use crate::value::is_variable_name;
+use crate::store::Switch;
+use crate::style::{Sign, Style, Variables, Words};
+use crate::value::{is_variable_name, references};
 use crate::{Link, Value};
 use regex::Regex;
 use serde::Serialize;
@@ -62,15 +63,12 @@ impl Words {
             let list = map.get(key).and_then(Json::as_array);
             list.is_some_and(|list| !list.is_empty())
         };
-        let unasked = match self {
-            Self::Gemini => flag("trust") == Some(true),
-            Self::Cline => listed("autoApprove"),
-            Self::Codex => {
-                let mode = map.get("default_tools_approval_mode");
-                mode.and_then(Json::as_str) == Some("approve")
-            }
-            _ => false,
-        };
+        let unasked = flag("trust") == Some(true)
+            || listed("autoApprove")
+            || map
+                .get("default_tools_approval_mode")
+                .and_then(Json::as_str)
+                == Some("approve");
         let other = map.keys().filter(|key| !self.knows(key)).cloned();
         Entry {
             name: name.into(),
@@ -85,19 +83,12 @@ impl Words {
         const SHARED: &[&str] = &[
             "type", "command", "args", "env", "cwd", "url", "headers", "enabled", "disabled",
         ];
-        let own: &[&str] = match self {
-            Self::Codex => &[
-                "env_vars",
-                "bearer_token_env_var",
-                "http_headers",
-                "env_http_headers",
-            ],
-            Self::OpenCode => &["environment"],
-            Self::Devin => &["transport", "serverUrl"],
-            Self::Gemini => &["httpUrl"],
-            _ => &[],
-        };
-        SHARED.contains(&key) || own.contains(&key)
+        let style = self.style();
+        let kinds = [style.local, style.http.1, style.sse.and_then(|sse| sse.1)];
+        SHARED.contains(&key)
+            || [style.command, style.env, style.http.0].contains(&key)
+            || kinds.into_iter().flatten().any(|(own, _)| own == key)
+            || style.own.contains(&key)
     }
 
     fn link(self, map: &Map<String, Json>) -> Result<Link, String> {
@@ -122,9 +113,8 @@ impl Words {
             table.into_iter().flatten().map(value).collect()
         };
         let neutral = |text: String| self.neutral(&text);
-        let command = map.get("command").filter(|_| self != Self::OpenCode);
-        let is_local = command.is_some() || (self == Self::OpenCode && map.contains_key("command"));
-        if is_local {
+        let style = self.style();
+        if map.contains_key(style.command) {
             let mut args: Vec<String> = Vec::new();
             let command = if self == Self::OpenCode {
                 let mut words = list("command")?.into_iter().map(neutral);
@@ -133,15 +123,11 @@ impl Words {
                 first
             } else {
                 args.extend(list("args")?.into_iter().map(neutral));
-                neutral(text("command").ok_or("`command` is not text")?)
+                let odd = || format!("`{}` is not text", style.command);
+                neutral(text(style.command).ok_or_else(odd)?)
             };
-            let key = if self == Self::OpenCode {
-                "environment"
-            } else {
-                "env"
-            };
-            let mut env = values(key);
-            for name in list("env_vars").unwrap_or_default() {
+            let mut env = values(style.env);
+            for name in list("env_vars")?.into_iter().chain(list("env_keys")?) {
                 env.insert(name.clone(), Value::variable(&name));
             }
             return Ok(Link::Local {
@@ -151,9 +137,11 @@ impl Words {
                 cwd: text("cwd"),
             });
         }
-        let modern = text("httpUrl").filter(|_| self == Self::Gemini);
-        let url = modern.clone().or_else(|| text("url"));
-        let url = url.or_else(|| text("serverUrl"));
+        // Its own word for the newer protocol, if there is one.
+        let modern = text("httpUrl").filter(|_| style.knows("httpUrl"));
+        let is_modern = modern.is_some();
+        let url = modern.or_else(|| text(style.http.0));
+        let url = url.or_else(|| text("url")).or_else(|| text("serverUrl"));
         let url = neutral(url.ok_or("it has neither a command nor an address")?);
         let headers = if self == Self::Codex {
             let mut headers = values("http_headers");
@@ -171,16 +159,10 @@ impl Words {
         } else {
             values("headers")
         };
-        let kind = text(if self == Self::Devin {
-            "transport"
-        } else {
-            "type"
-        });
-        let sse = match kind.as_deref() {
+        let sse = match text("type").or_else(|| text("transport")).as_deref() {
             Some("sse") => true,
             Some("ws") => return Err("it uses WebSockets".into()),
-            // Cline's own default.
-            None => self == Self::Cline,
+            None => style.old_by_default && !is_modern,
             Some(_) => false,
         };
         Ok(if sse {
@@ -195,7 +177,7 @@ impl Words {
         match entry {
             Json::String(text) => match self {
                 Self::OpenCode => text.contains("{file:"),
-                Self::Cline | Self::Devin | Self::Cursor => {
+                _ if self.style().sign == Sign::Env => {
                     let mut opened = text.split("${").skip(1);
                     opened.any(|rest| !rest.starts_with("env:"))
                 }
@@ -209,19 +191,18 @@ impl Words {
 
     /// From the agent's way of naming variables to `${NAME}`.
     fn neutral(self, text: &str) -> String {
-        let (open, close) = match self {
-            Self::Copilot | Self::Gemini => return BARE.replace_all(text, "$${$1}").into_owned(),
-            Self::OpenCode => ("{env:", "}"),
-            Self::Cline | Self::Devin | Self::Cursor => ("${env:", "}"),
-            _ => return text.into(),
-        };
-        rename(text, open, close, "${", "}")
+        match self.style().sign {
+            _ if self == Self::OpenCode => rename(text, "{env:", "}", "${", "}"),
+            Sign::Bare => BARE.replace_all(text, "$${$1}").into_owned(),
+            Sign::Env => rename(text, "${env:", "}", "${", "}"),
+            Sign::Braces => text.into(),
+        }
     }
 
     fn native(self, text: &str) -> String {
-        match self {
-            Self::OpenCode => rename(text, "${", "}", "{env:", "}"),
-            Self::Cline | Self::Devin | Self::Cursor => rename(text, "${", "}", "${env:", "}"),
+        match self.style().sign {
+            _ if self == Self::OpenCode => rename(text, "${", "}", "{env:", "}"),
+            Sign::Env => rename(text, "${", "}", "${env:", "}"),
             _ => text.into(),
         }
     }
@@ -229,15 +210,83 @@ impl Words {
     /// The entry for a server in the agent's own words, or why the agent
     /// cannot have it.
     pub(crate) fn write(self, link: &Link) -> Result<Json, String> {
-        if self == Self::Codex {
-            return codex(link);
+        match self {
+            Self::Codex => return codex(link),
+            Self::OpenCode => return Ok(self.opencode(link)),
+            _ => {}
         }
-        let values = |values: &BTreeMap<String, Value>| -> Json {
-            let own = |(name, value): (&String, &Value)| {
-                (name.clone(), Json::String(self.native(value.expose())))
-            };
-            Json::Object(values.iter().map(own).collect())
+        let style = self.style();
+        style.check(link)?;
+        let mut entry = Map::new();
+        let mut say = |kind: Option<(&str, &str)>| {
+            if let Some((key, word)) = kind {
+                entry.insert(key.into(), word.into());
+            }
         };
+        match link {
+            Link::Local {
+                command,
+                args,
+                env,
+                cwd,
+            } => {
+                say(style.local);
+                entry.insert(style.command.into(), self.native(command).into());
+                entry.insert("args".into(), self.all(args).into());
+                let mut env = env.clone();
+                if self == Self::Goose {
+                    let handed_on = goose_keys(&mut env)?;
+                    if !handed_on.is_empty() {
+                        entry.insert("env_keys".into(), json!(handed_on));
+                    }
+                }
+                if !env.is_empty() {
+                    entry.insert(style.env.into(), self.values(&env));
+                }
+                if let Some(cwd) = cwd {
+                    entry.insert("cwd".into(), cwd.as_str().into());
+                }
+            }
+            Link::Http { url, headers } | Link::Sse { url, headers } => {
+                let (key, kind) = match (link, style.sse) {
+                    (Link::Sse { .. }, Some(sse)) => sse,
+                    (Link::Sse { .. }, None) => return Err(NO_SSE.into()),
+                    _ => style.http,
+                };
+                say(kind);
+                entry.insert(key.into(), self.native(url).into());
+                if !headers.is_empty() {
+                    entry.insert("headers".into(), self.values(headers));
+                }
+                // It replaces only names that it was told about.
+                let names = link.variables();
+                if self == Self::Goose && !names.is_empty() {
+                    entry.insert("env_keys".into(), json!(names));
+                }
+            }
+        }
+        if self == Self::Goose {
+            entry.insert("enabled".into(), true.into());
+        }
+        if self == Self::Copilot {
+            entry.insert("tools".into(), json!(["*"]));
+        }
+        Ok(entry.into())
+    }
+
+    fn all(self, words: &[String]) -> Vec<Json> {
+        let own = |word: &String| Json::String(self.native(word));
+        words.iter().map(own).collect()
+    }
+
+    fn values(self, values: &BTreeMap<String, Value>) -> Json {
+        let own = |(name, value): (&String, &Value)| {
+            (name.clone(), Json::String(self.native(value.expose())))
+        };
+        Json::Object(values.iter().map(own).collect())
+    }
+
+    fn opencode(self, link: &Link) -> Json {
         let mut entry = Map::new();
         match link {
             Link::Local {
@@ -246,60 +295,78 @@ impl Words {
                 env,
                 cwd,
             } => {
-                let words = |words: &[String]| -> Vec<Json> {
-                    let own = |word: &String| Json::String(self.native(word));
-                    words.iter().map(own).collect()
-                };
-                if self == Self::OpenCode {
-                    let mut all = words(std::slice::from_ref(command));
-                    all.extend(words(args));
-                    entry.insert("type".into(), "local".into());
-                    entry.insert("command".into(), all.into());
-                } else {
-                    if matches!(self, Self::Claude | Self::Copilot | Self::Cursor) {
-                        entry.insert("type".into(), "stdio".into());
-                    }
-                    entry.insert("command".into(), self.native(command).into());
-                    entry.insert("args".into(), words(args).into());
-                }
+                let mut words = self.all(std::slice::from_ref(command));
+                words.extend(self.all(args));
+                entry.insert("type".into(), "local".into());
+                entry.insert("command".into(), words.into());
                 if !env.is_empty() {
-                    let key = if self == Self::OpenCode {
-                        "environment"
-                    } else {
-                        "env"
-                    };
-                    entry.insert(key.into(), values(env));
+                    entry.insert("environment".into(), self.values(env));
                 }
                 if let Some(cwd) = cwd {
-                    if matches!(self, Self::Claude | Self::Devin | Self::Cursor) {
-                        return Err("it cannot start a server in a folder of its own".into());
-                    }
                     entry.insert("cwd".into(), cwd.as_str().into());
                 }
             }
             Link::Http { url, headers } | Link::Sse { url, headers } => {
-                let sse = matches!(link, Link::Sse { .. });
-                let kind = match self {
-                    Self::OpenCode => Some(("type", "remote")),
-                    Self::Cursor => None,
-                    Self::Devin => Some(("transport", if sse { "sse" } else { "http" })),
-                    Self::Cline => Some(("type", if sse { "sse" } else { "streamableHttp" })),
-                    _ => Some(("type", if sse { "sse" } else { "http" })),
-                };
-                if let Some((key, kind)) = kind {
-                    entry.insert(key.into(), kind.into());
-                }
+                entry.insert("type".into(), "remote".into());
                 entry.insert("url".into(), self.native(url).into());
                 if !headers.is_empty() {
-                    entry.insert("headers".into(), values(headers));
+                    entry.insert("headers".into(), self.values(headers));
                 }
             }
         }
-        if self == Self::Copilot {
-            entry.insert("tools".into(), json!(["*"]));
-        }
-        Ok(entry.into())
+        entry.into()
     }
+}
+
+const NO_SSE: &str = "it does not speak the older protocol (SSE)";
+
+impl Style {
+    fn knows(&self, key: &str) -> bool {
+        self.http.0 == key || self.own.contains(&key)
+    }
+
+    /// Whether the agent can start this one as it is meant.
+    fn check(&self, link: &Link) -> Result<(), String> {
+        let place = match link {
+            Link::Local { cwd: Some(_), .. } if !self.cwd => {
+                return Err("it cannot start a server in a folder of its own".into());
+            }
+            Link::Local { command, args, .. } => {
+                let mut words = args.iter().chain([command]);
+                words.any(|word| !references(word).is_empty())
+            }
+            Link::Http { url, .. } | Link::Sse { url, .. } => !references(url).is_empty(),
+        };
+        let fits = match self.variables {
+            Variables::Everywhere => true,
+            Variables::Values => !place,
+            Variables::Never => link.variables().is_empty(),
+        };
+        if fits {
+            return Ok(());
+        }
+        Err(if self.variables == Variables::Never {
+            "it does not read variables, so the server would get the name instead of the key".into()
+        } else {
+            "it cannot read a variable inside the command or the address".into()
+        })
+    }
+}
+
+/// Goose hands variables on by their name only. Takes those out of `env`.
+fn goose_keys(env: &mut BTreeMap<String, Value>) -> Result<Vec<String>, String> {
+    let own =
+        |(name, value): (&String, &Value)| (*value == Value::variable(name)).then(|| name.clone());
+    let keys: Vec<String> = env.iter().filter_map(own).collect();
+    env.retain(|name, _| !keys.contains(name));
+    match env.iter().find(|(_, value)| !value.variables().is_empty()) {
+        Some((name, _)) => Err(only_own_name(name)),
+        None => Ok(keys),
+    }
+}
+
+fn only_own_name(name: &str) -> String {
+    format!("it can only hand on `{name}` under its own name")
 }
 
 /// Codex takes values as they are, and has separate keys for variables.
@@ -314,10 +381,7 @@ fn codex(link: &Link) -> Result<Json, String> {
             cwd,
         } => {
             let words = args.iter().chain([command]);
-            if words
-                .into_iter()
-                .any(|word| !crate::value::references(word).is_empty())
-            {
+            if words.into_iter().any(|word| !references(word).is_empty()) {
                 return Err(cannot("the command"));
             }
             entry.insert("command".into(), command.as_str().into());
@@ -330,7 +394,7 @@ fn codex(link: &Link) -> Result<Json, String> {
                 } else if value.variables().is_empty() {
                     fixed.insert(name.clone(), value.expose().into());
                 } else {
-                    return Err(format!("it can only hand on `{name}` under its own name"));
+                    return Err(only_own_name(name));
                 }
             }
             if !fixed.is_empty() {
@@ -343,9 +407,9 @@ fn codex(link: &Link) -> Result<Json, String> {
                 entry.insert("cwd".into(), cwd.as_str().into());
             }
         }
-        Link::Sse { .. } => return Err("it does not speak the older protocol (SSE)".into()),
+        Link::Sse { .. } => return Err(NO_SSE.into()),
         Link::Http { url, headers } => {
-            if !crate::value::references(url).is_empty() {
+            if !references(url).is_empty() {
                 return Err(cannot("an address"));
             }
             entry.insert("url".into(), url.as_str().into());
@@ -427,11 +491,38 @@ mod tests {
         }
     }
 
+    fn plain(mut link: Link) -> Link {
+        match &mut link {
+            Link::Local { env: values, .. }
+            | Link::Http {
+                headers: values, ..
+            }
+            | Link::Sse {
+                headers: values, ..
+            } => {
+                for value in values.values_mut() {
+                    *value = Value::new("fixed");
+                }
+            }
+        }
+        link
+    }
+
     #[test]
     fn every_agent_gets_back_what_was_written() {
         for store in STORES {
-            for link in [local(), remote()] {
-                let entry = store.words.write(&link).expect("can be written");
+            let fixed = [plain(local()), plain(remote())];
+            for link in [local(), remote()].into_iter().chain(fixed) {
+                let entry = match store.words.write(&link) {
+                    Ok(entry) => entry,
+                    Err(why) => {
+                        // Only because of the variables.
+                        let style = store.words.style();
+                        assert_eq!(style.variables, Variables::Never, "{}: {why}", store.agent);
+                        assert!(!link.variables().is_empty(), "{}: {why}", store.agent);
+                        continue;
+                    }
+                };
                 let read = store.words.read("a", &entry, store.switch);
                 assert_eq!(read.link.as_ref(), Ok(&link), "{}: {entry}", store.agent);
                 assert!(read.enabled && !read.unasked);
@@ -460,6 +551,24 @@ mod tests {
         assert_eq!(words(Words::Devin, &remote())["transport"], "http");
         assert_eq!(words(Words::Claude, &remote())["type"], "http");
         assert_eq!(words(Words::Cursor, &remote()).get("type"), None);
+        let entry = words(Words::Goose, &local());
+        assert_eq!(
+            (&entry["cmd"], &entry["enabled"]),
+            (&json!("npx"), &json!(true))
+        );
+        assert_eq!(entry["env_keys"], json!(["TOKEN"]));
+        assert_eq!(entry["envs"], json!({"MODE": "fast"}));
+        let entry = words(Words::Goose, &remote());
+        assert_eq!(
+            (&entry["type"], &entry["env_keys"]),
+            (&json!("streamable_http"), &json!(["KEY"]))
+        );
+        assert!(words(Words::Qwen, &remote())["httpUrl"].is_string());
+        assert_eq!(
+            words(Words::OpenClaw, &remote())["transport"],
+            "streamable-http"
+        );
+        assert!(words(Words::Antigravity, &plain(remote()))["serverUrl"].is_string());
     }
 
     #[test]
@@ -477,6 +586,13 @@ mod tests {
             headers: BTreeMap::new(),
         };
         assert!(Words::Codex.write(&old).is_err());
+        assert!(Words::Goose.write(&old).is_err() && Words::Goose.write(&renamed).is_err());
+        // The server would get the text `${TOKEN}` as its key.
+        assert!(Words::Kimi.write(&renamed).is_err());
+        assert_eq!(
+            Words::Qwen.write(&old).expect("known")["url"],
+            "https://x.invalid"
+        );
     }
 
     #[test]

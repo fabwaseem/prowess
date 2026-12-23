@@ -418,8 +418,12 @@ impl Engine {
                     .steps
                     .iter()
                     .any(|step| step.agents.contains(&agent.id));
-                plan.notes
-                    .extend(store.warning().filter(|_| uses && took).map(String::from));
+                plan.notes.extend(
+                    store
+                        .warning(context.scope == Scope::Project)
+                        .filter(|_| uses && took)
+                        .map(String::from),
+                );
             }
         }
         if !is_new && !known {

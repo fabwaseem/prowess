@@ -1,5 +1,8 @@
 //! Claude Code: `installed_plugins.json`, and `enabledPlugins` in the settings.
 //! <https://code.claude.com/docs/en/plugins/loading.md>
+//!
+//! Qoder writes the same, in its own folder.
+//! <https://docs.qoder.com/cli/plugins-reference>
 
 use super::{Problem, folders, plugin, settings, switches};
 use crate::{Keeper, MarketPlace, Plugin, PluginError, Reach};
@@ -9,6 +12,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 const AGENT: &str = "claude-code";
+const QODER: &str = "qoder";
 const KNOWN: u32 = 2;
 
 #[derive(Deserialize)]
@@ -34,16 +38,44 @@ pub fn root(env: &Environment) -> PathBuf {
 }
 
 pub fn installed(env: &Environment, project: Option<&Path>) -> Result<Vec<Plugin>, Problem> {
-    let mut files = vec![env.resolve(Scope::User, Path::new(""), ".claude/settings.json")];
-    if let Some(project) = project {
-        files.push(project.join(".claude/settings.json"));
-        files.push(project.join(".claude/settings.local.json"));
-    }
-    let switches = switches(&files)?;
+    let own = env.resolve(Scope::User, Path::new(""), ".claude/settings.json");
+    let switches = switches(&all_settings(own, project, ".claude"))?;
     let root = root(env);
-    let path = root.join("installed_plugins.json");
-    let list = settings(&path)?;
     let mut all = synced(&root, &switches);
+    let list = root.join("installed_plugins.json");
+    all.extend(listed(AGENT, list, &switches, project)?);
+    Ok(all)
+}
+
+pub fn qoder_root(env: &Environment) -> PathBuf {
+    let moved = env.moved.get("QODER_CONFIG_DIR").cloned();
+    moved.unwrap_or_else(|| env.home.join(".qoder"))
+}
+
+pub fn qoder(env: &Environment, project: Option<&Path>) -> Result<Vec<Plugin>, Problem> {
+    let root = qoder_root(env);
+    let switches = switches(&all_settings(root.join("settings.json"), project, ".qoder"))?;
+    let list = root.join("plugins/installed_plugins_v2.json");
+    listed(QODER, list, &switches, project)
+}
+
+fn all_settings(own: PathBuf, project: Option<&Path>, folder: &str) -> Vec<PathBuf> {
+    let mut files = vec![own];
+    if let Some(project) = project {
+        files.push(project.join(folder).join("settings.json"));
+        files.push(project.join(folder).join("settings.local.json"));
+    }
+    files
+}
+
+fn listed(
+    agent: &'static str,
+    path: PathBuf,
+    switches: &BTreeMap<String, bool>,
+    project: Option<&Path>,
+) -> Result<Vec<Plugin>, Problem> {
+    let list = settings(&path)?;
+    let mut all = Vec::new();
     if list.is_null() {
         return Ok(all);
     }
@@ -62,7 +94,7 @@ pub fn installed(env: &Environment, project: Option<&Path>) -> Result<Vec<Plugin
                 // It belongs to another project.
                 _ => continue,
             };
-            let plugin = plugin(AGENT, &id, Some(copy.install_path));
+            let plugin = plugin(agent, &id, Some(copy.install_path));
             all.push(Plugin {
                 reach,
                 // One that nobody has turned on is off.
@@ -114,16 +146,22 @@ fn synced(root: &Path, switches: &BTreeMap<String, bool>) -> Vec<Plugin> {
 }
 
 pub fn markets(env: &Environment) -> Vec<MarketPlace> {
+    let mut all = known(AGENT, &root(env));
+    all.extend(known(QODER, &qoder_root(env).join("plugins")));
+    all
+}
+
+fn known(agent: &'static str, root: &Path) -> Vec<MarketPlace> {
     #[derive(Deserialize)]
     #[serde(rename_all = "camelCase")]
     struct Known {
         install_location: PathBuf,
     }
     // Only for offering more, so a list that is not understood is no problem.
-    let known = settings(&root(env).join("known_marketplaces.json")).unwrap_or_default();
+    let known = settings(&root.join("known_marketplaces.json")).unwrap_or_default();
     let known: BTreeMap<String, Known> = serde_json::from_value(known).unwrap_or_default();
     let market = |(name, known): (String, Known)| MarketPlace {
-        agent: AGENT,
+        agent,
         name,
         folder: known.install_location,
     };

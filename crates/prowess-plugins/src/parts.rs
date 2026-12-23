@@ -16,6 +16,9 @@ const MANIFESTS: &[&str] = &[
     ".plugin/plugin.json",
     ".github/plugin/plugin.json",
     ".devin-plugin/plugin.json",
+    ".factory-plugin/plugin.json",
+    ".qoder-plugin/plugin.json",
+    "qwen-extension.json",
     "gemini-extension.json",
     "plugin.json",
 ];
@@ -245,8 +248,10 @@ fn keys(
 }
 
 fn servers(files: &dyn Files, manifest: &Map<String, Value>) -> Vec<Entry> {
-    // Gemini has its own words for a server.
-    let is_gemini = files.read("gemini-extension.json").is_some();
+    // Gemini has its own words for a server, and Qwen kept them.
+    let is_gemini = ["gemini-extension.json", "qwen-extension.json"]
+        .iter()
+        .any(|manifest| files.read(manifest).is_some());
     let agent = if is_gemini {
         "gemini-cli"
     } else {

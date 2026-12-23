@@ -14,7 +14,7 @@ use prowess_audit::Severity;
 use prowess_core::{FileSet, Limits, sha256_hex};
 use prowess_plugins::{
     Found, Offer, Order, Orders, Parts, Place, Plugin, PluginError, Reach, SHELVES, Shelf, Sign,
-    counts, find, gallery, markets, parts, program, signs, understand,
+    counts, find, gallery, markets, own_name, parts, program, signs, understand,
 };
 use prowess_source::{Requested, Snapshot, SourceSpec};
 use serde::Serialize;
@@ -129,6 +129,19 @@ fn in_turns(mut offers: Vec<PluginOffer>) -> Vec<PluginOffer> {
 
 fn project(context: &ScopeContext) -> Option<&Path> {
     (context.scope == Scope::Project).then_some(context.base.as_path())
+}
+
+/// `https://…@commit#folder`, as Grok reads it.
+fn address(place: &Place, commit: Option<&str>) -> String {
+    match place {
+        Place::Git { url, path, .. } => {
+            let commit = commit.map(|id| format!("@{id}")).unwrap_or_default();
+            let part = if path.is_empty() { "" } else { "#" };
+            format!("{url}{commit}{part}{path}")
+        }
+        Place::Folder { path } => path.display().to_string(),
+        Place::Closed { .. } => String::new(),
+    }
 }
 
 fn repository(place: &Place) -> Option<&str> {
@@ -331,13 +344,19 @@ impl Engine {
         let known = markets(&self.env)
             .iter()
             .any(|one| one.agent == agent && one.name == *market);
+        // Grok knows no names of marketplaces here, only addresses.
+        let is_grok = agent == "grok";
         let order = Order::Install {
             id: match repository(&offer.place) {
-                Some(url) if is_gallery => url.into(),
+                Some(_) if is_grok => address(&offer.place, revision.as_deref()),
+                Some(url) if is_gallery => match own_name(&files) {
+                    Some(name) if agent == "qwen-code" => format!("{url}:{name}"),
+                    _ => url.into(),
+                },
                 _ => format!("{}@{market}", offer.name),
             },
             market: shelf
-                .filter(|_| !known && !is_gallery)
+                .filter(|_| !known && !is_gallery && !is_grok)
                 .map(|shelf| shelf.source.to_string()),
             // The very commit that was looked at.
             revision: revision.clone().filter(|_| is_gallery),
@@ -353,7 +372,7 @@ impl Engine {
                 .check_plugin(&offer.name, agent, &source, fixed, &signs);
         Ok(PluginPlan {
             agent,
-            id: if is_gallery {
+            id: if is_gallery || is_grok {
                 parts.name.clone().unwrap_or_else(|| offer.name.clone())
             } else {
                 format!("{}@{market}", offer.name)
@@ -392,7 +411,11 @@ impl Engine {
             PluginChange::Remove | PluginChange::Update => plugin.can_remove(),
         };
         if !may {
-            let why = "it is not the agent's commands that decide about this plugin";
+            let why = if agent == "droid" {
+                "Droid turns plugins on and off only in a conversation, with /plugins"
+            } else {
+                "it is not the agent's commands that decide about this plugin"
+            };
             return Err(PluginError::Cannot(why.into()).into());
         }
         let id = plugin.id.clone();
@@ -467,7 +490,7 @@ impl Engine {
             Some(PluginChange::Remove) => now.is_none(),
         };
         if !is_so {
-            let why = "the agent reported no problem, but nothing has changed";
+            let why = "the agent reported no problem, but nothing has changed. It may have a question: run its command in a terminal to see";
             return Err(PluginError::Cannot(why.into()).into());
         }
         let folder = now.and_then(|plugin| plugin.path.as_deref());

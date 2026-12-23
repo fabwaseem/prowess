@@ -2,7 +2,8 @@
 //! the settings of some agent. Nothing of it is run.
 
 use crate::file::parse;
-use crate::store::{Switch, Words};
+use crate::store::Switch;
+use crate::style::Words;
 use crate::value::is_variable_name;
 use crate::{Link, ServerError, Value};
 use regex::Regex;
@@ -112,8 +113,8 @@ fn words(servers: &Json) -> Words {
 }
 
 fn named(servers: &Json, words: Words) -> Result<Vec<Draft>, ServerError> {
-    let servers = if words.is_toml() {
-        servers.get(words.section()).unwrap_or(servers)
+    let servers = if words == Words::Codex {
+        servers.get("mcp_servers").unwrap_or(servers)
     } else {
         servers
     };

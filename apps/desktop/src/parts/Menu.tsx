@@ -1,9 +1,11 @@
 import type { IconSvgElement } from "@hugeicons/react";
 import { type KeyboardEvent, useEffect, useLayoutEffect, useRef } from "react";
-import { Icon } from "./Icon";
+import { AgentIcon, Icon } from "./Icon";
 
 export interface MenuItem {
   icon: IconSvgElement;
+  /** Its logo instead of an icon. */
+  agent?: string;
   label: string;
   danger?: boolean;
   off?: boolean;
@@ -90,7 +92,7 @@ export function Menu({ label, x, y, items, close }: Props) {
             item.act();
           }}
         >
-          <Icon of={item.icon} size={16} />
+          {item.agent ? <AgentIcon id={item.agent} size={16} /> : <Icon of={item.icon} size={16} />}
           <span>{item.label}</span>
           {item.note && <small>{item.note}</small>}
           {item.keys && <kbd>{item.keys}</kbd>}

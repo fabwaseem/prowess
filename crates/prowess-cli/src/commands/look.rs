@@ -301,7 +301,7 @@ impl App<'_> {
             };
             let found = match (&detection.executable, &detection.config) {
                 (Some(_), _) => paint(GREEN, "installed"),
-                (None, Some(_)) => paint(YELLOW, "settings only"),
+                (None, Some(_)) => paint(YELLOW, "only settings"),
                 (None, None) => paint(DIM, "not found"),
             };
             rows.push(vec![

@@ -112,6 +112,7 @@ impl World {
             .env("USERPROFILE", self.path("home"))
             .env("PROWESS_HOME", self.path("state"))
             .env("APPDATA", self.path("home/appdata"))
+            .env("LOCALAPPDATA", self.path("home/local"))
             .env("XDG_CONFIG_HOME", self.path("home/.config"))
             .env_remove("CLAUDE_CONFIG_DIR")
             .env_remove("CODEX_HOME")
@@ -379,7 +380,7 @@ fn look_up_commands() {
             .as_array()
             .unwrap()
             .len(),
-        9
+        30
     );
     assert_eq!(world.run(&["doctor"]).code, 0);
     assert_eq!(world.run(&["validate", ".claude/skills/a"]).code, 0);
@@ -1264,8 +1265,10 @@ fn popular_skills_are_listed_and_searched() {
 #[test]
 fn discover_looks_through_skills_servers_and_plugins() {
     let world = World::new();
-    fs::create_dir_all(world.path("home/.claude")).unwrap();
-    world.write("home/.claude/settings.json", "{}");
+    world.write(
+        "home/.vscode/extensions/anthropic.claude-code-2.1.0/package.json",
+        "{}",
+    );
     let write = |name: &str, list: serde_json::Value| {
         world.write(&format!("web/{name}.json"), &list.to_string());
     };

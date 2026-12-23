@@ -1,5 +1,8 @@
 //! Gemini CLI calls them extensions: one folder each.
 //! <https://github.com/google-gemini/gemini-cli/blob/main/docs/extensions/reference.md>
+//!
+//! Qwen Code began as a copy of it, and keeps them in the same way.
+//! <https://github.com/QwenLM/qwen-code/blob/main/docs/users/extension/introduction.md>
 
 use super::{Problem, folders, plugin, settings};
 use crate::{Plugin, PluginError};
@@ -19,6 +22,32 @@ struct Rules {
 pub fn installed(env: &Environment, project: Option<&Path>) -> Result<Vec<Plugin>, Problem> {
     let home = env.moved.get("GEMINI_CLI_HOME").unwrap_or(&env.home);
     let root = home.join(".gemini/extensions");
+    extensions(
+        AGENT,
+        "gemini-extension.json",
+        &root,
+        project.unwrap_or(home),
+    )
+}
+
+pub fn qwen(env: &Environment, project: Option<&Path>) -> Result<Vec<Plugin>, Problem> {
+    let moved = env.moved.get("QWEN_HOME").cloned();
+    let root = moved.unwrap_or_else(|| env.home.join(".qwen"));
+    let place = project.unwrap_or(&env.home);
+    extensions(
+        "qwen-code",
+        "qwen-extension.json",
+        &root.join("extensions"),
+        place,
+    )
+}
+
+fn extensions(
+    agent: &'static str,
+    manifest: &str,
+    root: &Path,
+    place: &Path,
+) -> Result<Vec<Plugin>, Problem> {
     let path = root.join("extension-enablement.json");
     let rules = settings(&path)?;
     let rules: BTreeMap<String, Rules> = if rules.is_null() {
@@ -27,11 +56,10 @@ pub fn installed(env: &Environment, project: Option<&Path>) -> Result<Vec<Plugin
         serde_json::from_value(rules)
             .map_err(|_| (path, PluginError::Unreadable("a list of extensions")))?
     };
-    let place = project.unwrap_or(home);
     let known = |(name, folder): (String, PathBuf)| {
         // Only a folder with this file is an extension.
-        folder.join("gemini-extension.json").is_file().then(|| {
-            let known = plugin(AGENT, &name, Some(folder));
+        folder.join(manifest).is_file().then(|| {
+            let known = plugin(agent, &name, Some(folder));
             // Its commands go by the name in the manifest.
             let id = known.parts.name.clone().unwrap_or(name);
             let rules = rules.get(&id).map_or(&[][..], |rules| &rules.overrides);
@@ -44,7 +72,7 @@ pub fn installed(env: &Environment, project: Option<&Path>) -> Result<Vec<Plugin
             }
         })
     };
-    Ok(folders(&root).into_iter().filter_map(known).collect())
+    Ok(folders(root).into_iter().filter_map(known).collect())
 }
 
 /// The last rule that fits the folder counts. A rule is a folder with `/` at

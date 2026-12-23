@@ -10,7 +10,7 @@ Find, install, update, check and remove them for Claude Code, OpenAI Codex, GitH
 
 [![Release](https://img.shields.io/github/v/release/fabwaseem/prowess?color=c77700)](https://github.com/fabwaseem/prowess/releases)
 [![CI](https://github.com/fabwaseem/prowess/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/fabwaseem/prowess/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
 ![Windows, macOS and Linux](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-555)
 
 [Install](#install) · [Quick start](#quick-start) · [Supported agents](#supported-agents) · [Commands](#commands) · [FAQ](#faq) · [Docs](#documentation)
@@ -37,7 +37,7 @@ Every agent keeps these in different places, and nothing tells you what is there
 
 - **Skills.** More than 100,000, the most installed first, and a search over the repositories and websites you add.
 - **MCP servers.** Everything in the official MCP registry, more than 100,000, sorted by the stars of its publisher's repository, with filters for verified publishers, no key needed, and online or local. Or paste what a server's instructions say, whichever agent they are for.
-- **Plugins.** The public lists for Claude Code, Codex, Copilot and Gemini CLI, and the marketplaces you have added.
+- **Plugins.** The public lists for Claude Code, Codex, Copilot, Gemini CLI, Qwen Code, Grok Build and Factory Droid, and the marketplaces you have added.
 - **The same everywhere.** Topics, filters and sorting work alike, and `prowess discover` looks through all three.
 
 ![MCP servers of the official registry in the Prowess desktop app, sorted by GitHub stars, with topics and filters](docs/images/discover-servers.png)
@@ -142,18 +142,16 @@ Add `--global` for all your projects. What you have already shows up by itself: 
 
 ## Supported agents
 
-| Agent | Skills |
-|---|---|
-| [Claude Code](https://code.claude.com/docs) | Tested |
-| [OpenAI Codex](https://github.com/openai/codex) | Tested |
-| [GitHub Copilot](https://github.com/features/copilot/cli) | Tested |
-| [Gemini CLI](https://github.com/google-gemini/gemini-cli) | Tested |
-| [OpenCode](https://opencode.ai) | Tested |
-| [Cline](https://cline.bot) | Tested |
-| Windsurf, Roo Code | Follows their documentation |
-| Cursor | Folders reported by other tools, may be wrong |
+30 agents, each with its skills, and all but Roo Code with their MCP servers. The app shows only those installed on your computer.
 
-*Tested* means that the real program listed a skill Prowess had installed. MCP servers work with all of them except Roo Code. Plugins are installed and changed for Claude Code, Codex, Copilot and Gemini CLI, and shown for OpenCode. Versions, folders and methods are in [COMPATIBILITY.md](COMPATIBILITY.md).
+| | Agents |
+|---|---|
+| **Tested** | [Claude Code](https://code.claude.com/docs), [OpenAI Codex](https://github.com/openai/codex), [GitHub Copilot](https://github.com/features/copilot/cli), [Gemini CLI](https://github.com/google-gemini/gemini-cli), [OpenCode](https://opencode.ai), [Cline](https://cline.bot), Kilo Code, Goose, OpenClaw, Grok Build, Qoder |
+| **MCP servers tested, skills follow the documentation** | Factory Droid, Qwen Code, Pi, Augment |
+| **Follow the documentation** | Cursor, Windsurf, Antigravity, Kiro, Amp, JetBrains Junie, Hermes Agent, OpenHands, Kimi Code, Mistral Vibe, Crush, Zed, Warp, Trae, Roo Code |
+| **Plugins too** | Claude Code, Codex, Copilot, Gemini CLI, Qwen Code, Qoder, Grok Build, Factory Droid; shown only for OpenCode |
+
+*Tested* means that the real program listed what Prowess had installed. Versions, folders, methods and gaps are in [COMPATIBILITY.md](COMPATIBILITY.md).
 
 ## Commands
 
@@ -296,4 +294,8 @@ Bug reports, ideas and pull requests are welcome. Start with [CONTRIBUTING.md](C
 
 ## License
 
-[MIT](LICENSE) © 2026 Waseem Anjum
+Copyright © 2026 Waseem Anjum. Prowess is free software under the [GNU Affero General Public License, version 3](LICENSE).
+
+You may use, study, change and share it. If you share it or a changed version, or let others use a changed version over a network, you have to give them its source code under the same licence and keep the copyright notices. It comes without any warranty.
+
+Versions up to 0.6.2 were released under the MIT licence, and those copies stay under it.
