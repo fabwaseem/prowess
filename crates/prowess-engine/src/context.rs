@@ -25,6 +25,8 @@ pub struct Engine {
     registry: Option<String>,
     /// Another list of popular skills than the project's own.
     pub(crate) catalogue: Option<String>,
+    /// Another place for the public lists of plugins, one file per agent.
+    pub(crate) plugin_lists: Option<String>,
 }
 
 /// One place skills are installed into: a project, or the user's home.
@@ -56,6 +58,7 @@ impl Engine {
             policy,
             registry: None,
             catalogue: None,
+            plugin_lists: None,
         }
     }
 
@@ -71,6 +74,7 @@ impl Engine {
             home,
             claude_config_dir: variable("CLAUDE_CONFIG_DIR").map(PathBuf::from),
             moved: prowess_servers::variables()
+                .chain(prowess_plugins::variables())
                 .filter_map(|name| Some((name, PathBuf::from(variable(name)?))))
                 .collect(),
             path: variable("PATH")
@@ -82,6 +86,9 @@ impl Engine {
             .ok()
             .filter(|address| !address.is_empty());
         engine.catalogue = std::env::var("PROWESS_CATALOGUE")
+            .ok()
+            .filter(|address| !address.is_empty());
+        engine.plugin_lists = std::env::var("PROWESS_PLUGINS")
             .ok()
             .filter(|address| !address.is_empty());
         Some(match variable("PROWESS_POLICY") {

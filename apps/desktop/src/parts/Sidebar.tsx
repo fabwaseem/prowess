@@ -7,6 +7,7 @@ import {
   LibraryIcon,
   PackageReceiveIcon,
   PauseIcon,
+  PuzzleIcon,
   Pulse01Icon,
   Refresh01Icon,
   Plug01Icon,
@@ -25,6 +26,7 @@ export const PAGE_ICONS: Record<Page, IconSvgElement> = {
   Skills: LibraryIcon,
   Discover: CompassIcon,
   "MCP servers": Plug01Icon,
+  Plugins: PuzzleIcon,
   Project: FileValidationIcon,
   Safety: Shield01Icon,
   Health: Pulse01Icon,
@@ -77,7 +79,10 @@ export function Sidebar({ place, go, overview, test, ...places }: Props) {
           {page("Discover")}
         </ul>
         <h2>Tools</h2>
-        <ul>{page("MCP servers")}</ul>
+        <ul>
+          {page("MCP servers")}
+          {page("Plugins")}
+        </ul>
         <h2>By agent</h2>
         <ul>
           {overview?.agents
@@ -85,7 +90,7 @@ export function Sidebar({ place, go, overview, test, ...places }: Props) {
             .map((agent) => filter(`agent:${agent.id}`, agent.name, <AgentIcon id={agent.id} size={17} />))}
         </ul>
         <h2>Manage</h2>
-        <ul>{pagesFor(!!overview?.project).slice(3, -1).map(page)}</ul>
+        <ul>{pagesFor(!!overview?.project).slice(4, -1).map(page)}</ul>
         <ul className="last">{page("Settings")}</ul>
       </nav>
     </aside>

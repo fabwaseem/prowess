@@ -332,6 +332,8 @@ pub struct Shelf {
     /// How many would fit in each group, and in all groups together.
     pub groups: Vec<(String, usize)>,
     pub in_all_groups: usize,
+    /// False until `whole_list` has fetched the newest list.
+    pub whole: bool,
     /// The next of those that fit.
     pub skills: Vec<ShelfSkill>,
 }
@@ -613,6 +615,10 @@ impl From<&HistoryRecord> for Change {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::plugins::{
+        PluginCard, PluginParts, PluginPlanView, PluginQuery, PluginRequest, PluginRow,
+        PluginShelf, PluginSigns, PluginSource, Plugins,
+    };
     use crate::servers::{
         ServerAgent, ServerDraft, ServerField, ServerHolder, ServerOffer, ServerPlanView,
         ServerRequest, ServerRow, ServerStepView, ServerWay, Servers,
@@ -665,6 +671,16 @@ mod tests {
             ServerRequest::decl(&config),
             ServerPlanView::decl(&config),
             ServerStepView::decl(&config),
+            PluginRow::decl(&config),
+            PluginParts::decl(&config),
+            Plugins::decl(&config),
+            PluginSigns::decl(&config),
+            PluginQuery::decl(&config),
+            PluginShelf::decl(&config),
+            PluginSource::decl(&config),
+            PluginCard::decl(&config),
+            PluginRequest::decl(&config),
+            PluginPlanView::decl(&config),
         ];
         let mut text = String::from("// Generated from src-tauri/src/view.rs. Do not edit.\n");
         for one in types {

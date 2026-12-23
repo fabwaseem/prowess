@@ -42,6 +42,9 @@ Newest last. Changing one means adding an entry that replaces it.
 | D-036 | Policies name a server by package or address, and call everything unusual a `command:` | An `allow` list must fail closed | Some harmless ways to start a package have to be allowed by their command |
 | D-037 | A danger sign can be marked as safe only where it is shown. The mark is for one file with exactly this content | People stop reading warnings that they cannot settle. An update cannot hide behind an old mark | A harmless change to the file brings the sign back |
 | D-038 | The app's packages contain the command line, and on Windows the installer has it add its own folder to the user's `Path` | People expect the command after installing. NSIS cuts off long lists of folders, so our own program changes it, and leaves every other entry as it is | A few megabytes more; on macOS the folder is not on the path |
+| D-039 | Plugins are managed too, with each agent's own command, and Prowess shows what is inside before and compares after | People want one place for all that extends their agents. The agents keep records that others must not write | The agent must be installed; no undo; as slow as the agent |
+| D-040 | Connectors are shown and linked, not managed | They live in an online account, and neither Claude nor ChatGPT has an interface for others to change them | One more click for the user |
+| D-041 | The app gets the most installed skills first and all of them later | The full list has 12 MB compressed, which takes minutes on a slow line | Two files to keep in step |
 
 ## Differences from the original brief
 

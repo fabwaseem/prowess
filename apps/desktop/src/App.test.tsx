@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "./App";
-import type { Scanned, AgentRow, Details, Overview, PlanView, Query, Shelf, ShelfSkill, SkillRow } from "./bindings";
+import type { PluginCard, PluginParts, PluginPlanView, PluginRow, Scanned, AgentRow, Details, Overview, PlanView, Query, Shelf, ShelfSkill, SkillRow } from "./bindings";
 
 const agent = (id: string, name: string, found: boolean): AgentRow => ({
   id, name, found, tested: true, program: null, settings: null, folders: [`.${id}/skills`],
@@ -45,7 +45,7 @@ const shelfSkill = (name: string, installs: number, more: Partial<ShelfSkill> = 
   name, description: `About ${name}.`, source: "github:o/r", path: `skills/${name}`, installs, official: false, danger: null, ...more,
 });
 const shelf = (skills: ShelfSkill[], more: Partial<Shelf> = {}): Shelf => ({
-  made: "2026-12-23", all: skills.length, fitting: skills.length, inAllGroups: skills.length, groups: [], skills, ...more,
+  made: "2026-12-23", whole: true, all: skills.length, fitting: skills.length, inAllGroups: skills.length, groups: [], skills, ...more,
 });
 
 /** Stands in for scrolling, which the test page cannot do. */
@@ -73,7 +73,7 @@ beforeEach(() => {
     this.dispatchEvent(new Event("close"));
   };
   calls = [];
-  answers = { overview, plan, details, sources: [], health: [], rules: { active: false, broken: [] }, updates: [], scan: [scanned], recent: [], project: null, dress_window: false, relations: [], glance: null, servers: { servers: [], agents: [], unreadable: [], last: null }, adopt_exact: { taken: [], left: [] }, discover: shelf([]), app_info: { version: "0.1.0", updates: false, command: "prowess" } };
+  answers = { overview, plan, details, sources: [], health: [], rules: { active: false, broken: [] }, updates: [], scan: [scanned], recent: [], project: null, dress_window: false, relations: [], glance: null, servers: { servers: [], agents: [], unreadable: [], last: null }, plugins: { plugins: [], agents: [], unreadable: [] }, plugin_signs: [], adopt_exact: { taken: [], left: [] }, discover: shelf([]), app_info: { version: "0.1.0", updates: false, command: "prowess" } };
   localStorage.clear();
   mockWindows("main");
   mockIPC((command, args) => {
@@ -697,7 +697,7 @@ test("Safety shows servers next to skills, once for all agents", async () => {
   };
   render(<App />);
   await user.click(await screen.findByRole("button", { name: /^Safety/ }));
-  expect(await screen.findByText(/1 skill and 1 MCP server checked/)).toBeTruthy();
+  expect(await screen.findByText(/1 skill, 1 MCP server and 0 plugins checked/)).toBeTruthy();
   await user.click(screen.getByText("bad"));
   expect(screen.getAllByText("Runs hidden code").length).toBe(1);
   await user.click(screen.getByRole("button", { name: "Open bad" }));
@@ -744,4 +744,110 @@ test("a click outside closes a dialog, and letting go there does not", async () 
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(asked("discard").length).toBe(1);
   expect(asked("apply")).toEqual([]);
+});
+
+const parts: PluginParts = {
+  skills: ["greet"], commands: [], subagents: [], hooks: [["SessionStart", "echo hi"]], servers: [], connectors: ["mail"],
+  languages: [], programs: [], code: [],
+};
+const pluginRow = (name: string, more: Partial<PluginRow> = {}): PluginRow => ({
+  agent: "claude-code", id: `${name}@m`, name, market: "m", version: "1.0.0", description: `About ${name}.`, enabled: true,
+  reach: "user", keeper: "user", canSwitch: true, canRemove: true, folder: "C:/p", parts, ...more,
+});
+const pluginPlan: PluginPlanView = {
+  id: 9, agent: "claude-code", plugin: "new@m", name: "new", kind: "install", reach: "user", source: "github:o/r",
+  revision: "a".repeat(40), parts, commands: ["claude plugin install new@m"], refused: [], critical: false,
+  findings: [{ id: null, accepted: false, severity: "medium", title: "Runs a command by itself", place: "", evidence: "echo hi", advice: "Read it." }],
+};
+const card = (number: number, name: string, more: Partial<PluginCard> = {}): PluginCard => ({
+  number, agent: "claude-code", id: `${name}@m`, name, description: `About ${name}.`, author: null, category: null, stars: null,
+  source: "o/r", closed: null, ...more,
+});
+const openPlugins = async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  await user.click(await screen.findByRole("button", { name: "Plugins" }));
+  return user;
+};
+
+test("plugins are switched at once, but not those of an online account", async () => {
+  answers.plugins = {
+    plugins: [pluginRow("tool"), pluginRow("synced", { keeper: "account", canSwitch: false, canRemove: false })],
+    agents: [["claude-code", true]], unreadable: [],
+  };
+  answers.plan_plugin = { ...pluginPlan, kind: "disable", findings: [] };
+  answers.apply_plugin = [];
+  const user = await openPlugins();
+  await user.click(await screen.findByRole("switch", { name: "tool" }));
+  expect(asked("plan_plugin")).toEqual([{ request: { kind: "disable", agent: "claude-code", id: "tool@m" } }]);
+  expect(asked("apply_plugin")).toEqual([{ id: 9, allowCritical: false }]);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.getByRole<HTMLInputElement>("switch", { name: "synced" }).disabled).toBe(true);
+
+  await user.click(screen.getByRole("button", { name: "synced" }));
+  const panel = screen.getByRole("complementary", { name: "About synced" });
+  expect(panel.textContent).toContain("SessionStartecho hi");
+  expect(within(panel).queryByRole("button", { name: "Remove" })).toBeNull();
+  await user.click(within(panel).getByRole("button", { name: "Manage them in your account" }));
+  expect(asked("open_connectors")).toEqual([{ agent: "claude-code" }]);
+});
+
+test("a plugin is shown before the agent installs it, and what differs is said", async () => {
+  answers.plugins = { plugins: [pluginRow("old")], agents: [["claude-code", true], ["codex", false]], unreadable: [] };
+  answers.discover_plugins = {
+    fitting: 4, missing: [], agents: [{ agent: "claude-code", fitting: 3, about: "By X." }, { agent: "codex", fitting: 1, about: "By Y." }],
+    cards: [card(0, "new"), card(1, "old"), card(2, "odd", { closed: "It is odd" }), card(3, "far", { agent: "codex" })],
+  };
+  answers.plan_plugin = { ...pluginPlan, critical: true };
+  answers.apply_plugin = ["hooks/hooks.json"];
+  const user = await openPlugins();
+  await user.click(await screen.findByRole("button", { name: "Find plugins" }));
+  await user.click(await screen.findByRole("button", { name: "Install new" }));
+  expect(asked("plan_plugin")).toEqual([{ request: { kind: "install", number: 0, id: "new@m", reach: "user" } }]);
+  for (const name of ["old is installed", "Install odd", "Install far"]) {
+    expect(screen.getByRole<HTMLButtonElement>("button", { name }).disabled).toBe(true);
+  }
+  const dialog = await screen.findByRole("dialog");
+  expect(within(dialog).getByText("Runs a command by itself")).toBeTruthy();
+  const go = within(dialog).getByRole<HTMLButtonElement>("button", { name: "Install" });
+  expect(go.disabled).toBe(true);
+  await user.click(within(dialog).getByRole("checkbox"));
+  await user.click(go);
+  expect(asked("apply_plugin")).toEqual([{ id: 9, allowCritical: true }]);
+  expect(await screen.findByText(/not as you were shown.*1 file: hooks\/hooks\.json/)).toBeTruthy();
+});
+
+test("the signs of plugins are on the safety page", async () => {
+  const user = userEvent.setup();
+  answers.plugins = { plugins: [pluginRow("tool")], agents: [["claude-code", true]], unreadable: [] };
+  answers.plugin_signs = [
+    { agent: "claude-code", id: "tool@m", name: "tool", enabled: true, findings: [{ ...pluginPlan.findings[0], id: "x" }] },
+    { agent: "claude-code", id: "off@m", name: "off", enabled: false, findings: [{ ...pluginPlan.findings[0], id: "y" }] },
+  ];
+  render(<App />);
+  await user.click(await screen.findByRole("button", { name: "Safety" }));
+  await user.click(await screen.findByText("Plugin"));
+  expect(screen.queryByRole("button", { name: "Open off" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Open tool" }));
+  expect(await screen.findByRole("complementary", { name: "About tool" })).toBeTruthy();
+});
+
+test("the most installed skills show first, and the rest when it is there", async () => {
+  let ready = false;
+  let deliver = () => {};
+  answers.discover = () => (ready ? shelf([shelfSkill("a", 9), shelfSkill("b", 1)]) : shelf([shelfSkill("a", 9)], { whole: false }));
+  answers.whole_list = () => new Promise<void>((resolve) => {
+    deliver = () => {
+      ready = true;
+      resolve();
+    };
+  });
+  const user = userEvent.setup();
+  render(<App />);
+  await user.click(await screen.findByRole("button", { name: "Discover" }));
+  expect(await screen.findByText(/^1 skill.*on its way/)).toBeTruthy();
+  await act(async () => deliver());
+  expect(await screen.findByRole("button", { name: "Install b" })).toBeTruthy();
+  expect(screen.queryByText(/on its way/)).toBeNull();
+  expect(asked("whole_list").length).toBe(1);
 });

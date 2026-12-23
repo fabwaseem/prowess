@@ -14,6 +14,7 @@ import { Agents } from "./pages/Agents";
 import { Discover } from "./pages/Discover";
 import { checkHealth, type Checked, HealthPage } from "./pages/Health";
 import { History } from "./pages/History";
+import { type Chosen, keyOf, PluginsPage } from "./pages/Plugins";
 import { ProjectPage } from "./pages/Project";
 import { Servers, type Start } from "./pages/Servers";
 import { Safety } from "./pages/Safety";
@@ -44,8 +45,10 @@ export function App() {
   const { place, go, step, canGoBack, canGoForward } = useTrail({ page: "Skills", filter: "all" });
   const { page } = place;
   const [startServer, setStartServer] = useState<Start>();
+  const [startPlugin, setStartPlugin] = useState<string>();
   const open = useCallback((next: Page) => {
     setStartServer(undefined);
+    setStartPlugin(undefined);
     go({ page: next, filter: "all" });
   }, [go]);
   const [sidebar, setSidebar] = useState(() => localStorage.getItem(SIDEBAR) !== "hidden");
@@ -239,6 +242,10 @@ export function App() {
     go({ page: "MCP servers", filter: "all" });
   }, [go]);
   const showServer = useCallback((name: string) => toServer(name, false), [toServer]);
+  const showPlugin = useCallback((plugin: Chosen) => {
+    setStartPlugin(keyOf(plugin));
+    go({ page: "Plugins", filter: "all" });
+  }, [go]);
   const findServer = useCallback((name: string) => toServer(name, true), [toServer]);
   const withServer = useMemo(() => new Set(relations.map((relation) => relation.skill)), [relations]);
 
@@ -311,7 +318,7 @@ export function App() {
           {project && overview && page === "Project" && (
             <ProjectPage overview={overview} busy={!!busy} run={run} ask={ask} show={visit} showServer={showServer} />
           )}
-          {overview && page === "Safety" && <Safety scan={scan} reads={reads} show={visit} showServer={showServer} mark={mark} />}
+          {overview && page === "Safety" && <Safety scan={scan} reads={reads} show={visit} showServer={showServer} showPlugin={showPlugin} mark={mark} />}
           {overview && page === "Discover" && (
             <Discover key={overview.project} overview={overview} busy={!!busy} run={run} ask={ask} />
           )}
@@ -323,6 +330,9 @@ export function App() {
               showSkill={visit}
               changed={reload}
             />
+          )}
+          {overview && page === "Plugins" && (
+            <PluginsPage key={overview.project} overview={overview} reads={reads} busy={!!busy} run={run} mark={mark} start={startPlugin} />
           )}
           {overview && page === "Agents" && <Agents overview={overview} busy={!!busy} run={run} choose={chooseAgents} />}
           {page === "Health" && <HealthPage key={overview?.project} found={health} setFound={setHealth} run={run} busy={!!busy} />}

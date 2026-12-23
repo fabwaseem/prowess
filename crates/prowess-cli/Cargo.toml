@@ -21,6 +21,7 @@ prowess-agents.workspace = true
 prowess-audit.workspace = true
 prowess-core.workspace = true
 prowess-engine.workspace = true
+prowess-plugins.workspace = true
 prowess-servers.workspace = true
 prowess-source.workspace = true
 terminal_size.workspace = true

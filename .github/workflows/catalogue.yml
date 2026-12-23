@@ -41,6 +41,7 @@ jobs:
           path: |
             lists/catalogue.json
             lists/skills.json
+            lists/skills-first.json
           retention-days: 7
 
   # Apart from the job above, which reads what strangers wrote.
@@ -60,7 +61,8 @@ jobs:
       - run: |
           jq -e '.version == 1 and (.skills | length > 300)' catalogue.json > /dev/null
           jq -e '.version == 2 and ([.repositories[].skills | length] | add > 1000)' skills.json > /dev/null
-          git add catalogue.json skills.json
+          jq -e '.version == 2 and ([.repositories[].skills | length] | add > 1000)' skills-first.json > /dev/null
+          git add catalogue.json skills.json skills-first.json
           if git diff --cached --quiet; then exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

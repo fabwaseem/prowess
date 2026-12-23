@@ -30,7 +30,7 @@ export function StatusBar({ overview, scanned, test, busy, go, newVersion, showN
           ) : (
             <button data-warn={risky > 0 || undefined} onClick={() => go({ page: "Safety", filter: "all" })}>
               <Icon of={risky > 0 ? Alert02Icon : ShieldCheckIcon} size={13} />
-              {risky > 0 ? `${count(risky, "skill")} with serious danger signs` : "No serious danger signs"}
+              {risky > 0 ? `${count(risky, "skill")} with serious danger signs` : "No serious danger signs in skills"}
             </button>
           )}
         </>

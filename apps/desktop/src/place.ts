@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from "react";
 import { isSerious } from "./api";
 import type { AgentRow, Scanned, SkillRow, Update } from "./bindings";
 
-export type Page = "Skills" | "Discover" | "MCP servers" | "Project" | "Safety" | "Health" | "History" | "Agents" | "Settings";
+export type Page = "Skills" | "Discover" | "MCP servers" | "Plugins" | "Project" | "Safety" | "Health" | "History" | "Agents" | "Settings";
 
 /** Which skills are listed. */
 export type Filter = "all" | "updates" | "risky" | "changed" | "disabled" | "foreign" | `agent:${string}`;

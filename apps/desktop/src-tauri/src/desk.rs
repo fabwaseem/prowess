@@ -3,6 +3,7 @@
 
 use crate::discover::Shelves;
 use crate::look::Seen;
+use crate::plugins::PluginShelves;
 use crate::servers::ServerPlanView;
 use crate::view::{
     AgentRow, Change, Condition, Offer, Overview, PlanView, Request, SkillRow, Source, Wish,
@@ -10,8 +11,8 @@ use crate::view::{
 use prowess_agents::{Agent, Evidence, detect, find};
 use prowess_core::FileSet;
 use prowess_engine::{
-    Catalog, Copies, Engine, EngineError, Plan, ScopeContext, Selection, ServerPlan, TargetState,
-    WantedServers,
+    Catalog, Copies, Engine, EngineError, Plan, PluginPlan, ScopeContext, Selection, ServerPlan,
+    TargetState, WantedServers,
 };
 use prowess_source::{Candidate, Origin, Requested, SourceSpec};
 use std::collections::{BTreeMap, BTreeSet};
@@ -25,6 +26,8 @@ pub struct Desk {
     state: Mutex<State>,
     /// Held while skills are being changed.
     changing: Mutex<()>,
+    /// Held while the list of all skills is fetched.
+    pub(crate) fetching: Mutex<()>,
 }
 
 #[derive(Default)]
@@ -40,6 +43,9 @@ pub(crate) struct State {
     pub pending_server: Option<(u32, ServerPlan, ScopeContext)>,
     /// What the last search of the MCP registry found.
     pub offers: Vec<prowess_servers::Offer>,
+    pub pending_plugin: Option<(u32, PluginPlan, ScopeContext)>,
+    /// Every plugin that can be installed, once somebody looked.
+    pub plugin_shelves: Option<Arc<PluginShelves>>,
     /// The files of the skill that was looked at last.
     pub inspected: Option<FileSet>,
     pub seen: Seen,
@@ -67,6 +73,7 @@ impl Desk {
             engine,
             state: Mutex::default(),
             changing: Mutex::default(),
+            fetching: Mutex::default(),
         }
     }
 
@@ -99,6 +106,7 @@ impl Desk {
         state.project = project;
         state.pending = None;
         state.pending_server = None;
+        state.pending_plugin = None;
         Ok(())
     }
 

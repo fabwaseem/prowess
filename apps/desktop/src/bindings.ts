@@ -205,6 +205,10 @@ fitting: number,
  */
 groups: Array<[string, number]>, inAllGroups: number, 
 /**
+ * False until `whole_list` has fetched the newest list.
+ */
+whole: boolean, 
+/**
  * The next of those that fit.
  */
 skills: Array<ShelfSkill>, };
@@ -340,3 +344,88 @@ export type ServerStepView = {
  * `add`, `replace`, `remove`, `enable` or `disable`.
  */
 kind: string, agents: Array<string>, path: string, };
+
+export type PluginRow = { agent: string, id: string, name: string, market: string | null, version: string | null, description: string | null, enabled: boolean, 
+/**
+ * `user`, `project` or `local`.
+ */
+reach: string, 
+/**
+ * Who decides about it: `user`, `account`, `agent` or `hand`.
+ */
+keeper: string, canSwitch: boolean, canRemove: boolean, folder: string | null, parts: PluginParts, };
+
+export type PluginParts = { skills: Array<string>, commands: Array<string>, subagents: Array<string>, 
+/**
+ * When, and what the agent then runs.
+ */
+hooks: Array<[string, string]>, 
+/**
+ * The name, and the command or address without keys.
+ */
+servers: Array<[string, string]>, connectors: Array<string>, languages: Array<string>, programs: Array<string>, code: Array<string>, };
+
+export type Plugins = { plugins: Array<PluginRow>, 
+/**
+ * Those on this computer whose plugins Prowess can read, and whether
+ * their program is there to change them.
+ */
+agents: Array<[string, boolean]>, unreadable: Array<string>, };
+
+export type PluginSigns = { agent: string, id: string, name: string, enabled: boolean, findings: Array<FindingView>, };
+
+export type PluginQuery = { words: string, 
+/**
+ * Whose plugins are of any use here.
+ */
+agents: Array<string>, 
+/**
+ * The one of them that is chosen.
+ */
+agent: string | null, 
+/**
+ * How many of them are shown already.
+ */
+from: number, };
+
+export type PluginShelf = { fitting: number, 
+/**
+ * How many would fit for each agent, and who is behind its list.
+ */
+agents: Array<PluginSource>, cards: Array<PluginCard>, 
+/**
+ * Lists that could not be had.
+ */
+missing: Array<string>, };
+
+export type PluginSource = { agent: string, fitting: number, about: string, };
+
+export type PluginCard = { 
+/**
+ * Its place in the list, to name it by.
+ */
+number: number, agent: string, 
+/**
+ * As it will be called once it is installed, if that is known.
+ */
+id: string, name: string, description: string, author: string | null, category: string | null, stars: number | null, 
+/**
+ * Where its files are, for people to read.
+ */
+source: string, 
+/**
+ * Why Prowess cannot install it.
+ */
+closed: string | null, };
+
+export type PluginRequest = { "kind": "install", number: number, id: string, reach: string, } | { "kind": "enable", agent: string, id: string, } | { "kind": "disable", agent: string, id: string, } | { "kind": "remove", agent: string, id: string, } | { "kind": "update", agent: string, id: string, };
+
+export type PluginPlanView = { id: number, agent: string, plugin: string, name: string, 
+/**
+ * `install`, `enable`, `disable`, `remove` or `update`.
+ */
+kind: string, reach: string, source: string | null, revision: string | null, parts: PluginParts, findings: Array<FindingView>, 
+/**
+ * What Prowess will run, in words.
+ */
+commands: Array<string>, refused: Array<string>, critical: boolean, };

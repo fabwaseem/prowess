@@ -4,6 +4,18 @@ Format: [Keep a Changelog](https://keepachangelog.com). Versioning: [SemVer](htt
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-23
+
+### Added
+- Plugins of Claude Code, Codex, GitHub Copilot, Gemini CLI and OpenCode: a page in the app and `prowess plugin` list what is installed, what each one brings (skills, commands, subagents, hooks, MCP servers, connectors, programs), and turn plugins on and off.
+- Find and install plugins from the lists of Anthropic, OpenAI and GitHub, Gemini's gallery, and the marketplaces you have added. Prowess shows the contents and danger signs of a plugin first. The agent then installs it with its own command, and Prowess compares the files with what you were shown.
+- Plugins are part of the Safety page, where their signs can be marked as safe.
+- Connectors of plugins are shown, with a link to the page of your online account where they are managed. OpenCode plugins, and those of your online account, are shown but not changed.
+- Policies count for plugins: sources, `pin`, `fail-on` and `agents`.
+
+### Changed
+- Discover shows the most installed skills within seconds and fetches the full list meanwhile. The full list has grown to 12 MB, which took too long for slow connections.
+
 ## [0.4.0] - 2026-12-23
 
 ### Added

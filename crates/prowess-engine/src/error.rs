@@ -1,6 +1,7 @@
 use crate::plan::Problem;
 use crate::policy::Violation;
 use prowess_core::FileSetError;
+use prowess_plugins::PluginError;
 use prowess_servers::ServerError;
 use prowess_source::{SourceError, SpecError};
 use std::io;
@@ -122,6 +123,8 @@ pub enum EngineError {
     #[error("`{0}` is already installed from there")]
     AlreadyInstalled(String),
     #[error(transparent)]
+    Plugin(#[from] PluginError),
+    #[error(transparent)]
     Server(#[from] ServerError),
     #[error("{}: {source}", path.display())]
     ServerFile { path: PathBuf, source: ServerError },
@@ -209,6 +212,7 @@ impl EngineError {
             Self::Server(ServerError::Registry(_)) => "registry",
             Self::Server(_) | Self::ServerFile { .. } => "server-file",
             Self::Popular(_) => "popular",
+            Self::Plugin(_) => "plugin",
             Self::ServerLeft(..) | Self::ServerFailed(..) => "server-left",
             Self::NoTakers(_) => "conflict",
             Self::FileBusy(_) => "busy",

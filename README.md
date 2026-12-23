@@ -4,7 +4,7 @@
 
 # Prowess
 
-**The package manager for AI agent skills and MCP servers.**
+**The package manager for AI agent skills, plugins and MCP servers.**
 
 Find, install, update, check and remove `SKILL.md` skills and MCP servers for Claude Code, OpenAI Codex, GitHub Copilot, Gemini CLI, OpenCode, Cline and more, from one desktop app or the command line.
 
@@ -32,6 +32,7 @@ Prowess does. It installs skills from GitHub repositories, websites and local fo
 - **One place for all agents.** See every installed skill and which agents can use it. Where agents share a folder, one copy serves them all.
 - **Discover.** Tens of thousands of skills, the most installed first, with topics, filters and sorting, and a search over the repositories and websites you add.
 - **MCP servers too.** Add a server once and give it to every agent, each in its own format. Take it from the official registry, or paste what its instructions say. Keys go into environment variables, not into files that get shared.
+- **Plugins and their connectors.** See the plugins of Claude Code, Codex, Copilot, Gemini CLI and OpenCode in one list, and what each one brings. Turn them on and off, and look inside a new one before the agent installs it.
 - **What belongs together stays together.** Prowess shows which skills and MCP servers work together, and removes or restores them as one.
 - **Safety check before installing.** Prowess reads instructions as well as scripts, shows the file and line of anything suspicious, and blocks the few patterns that have no innocent use. It never runs code from a skill.
 - **Undo for everything.** Skills you edited are not overwritten unless you say so, and then a backup is kept. If a change is interrupted, the next command repairs it.
@@ -137,6 +138,7 @@ Add `--global` to install for all your projects. Do you have skills already? `pr
 | `prowess remove` | Remove a skill; `--all-copies` also takes those of other tools, `--with-servers` the MCP servers that go with it |
 | `prowess rollback` | Undo the last change |
 | `prowess server …` | [Manage MCP servers](#manage-mcp-servers) |
+| `prowess plugin …` | [Manage plugins](#manage-plugins) |
 | `prowess audit`, `validate` | Look for danger, or check against the specification |
 | `prowess doctor` | Find out why something does not work; `--fix` deletes dead links |
 | `prowess tree`, `why` | Show which skills need which |
@@ -160,6 +162,18 @@ prowess server undo
 ```
 
 Prowess shows which files it will change, leaves everything else in them as it is, and warns about servers without a fixed version or with a key in plain text. It works with Claude Code, Codex, GitHub Copilot, Gemini CLI, OpenCode, Cline, Windsurf and Cursor; [COMPATIBILITY.md](COMPATIBILITY.md#mcp-servers) says which of them were tested.
+
+### Manage plugins
+
+```sh
+prowess plugin list                                           # of every agent, and what is in them
+prowess plugin search review
+prowess plugin install code-review@claude-plugins-official    # shows what it brings, then asks
+prowess plugin disable code-review
+prowess plugin remove code-review
+```
+
+A plugin can run commands by itself, so Prowess shows its hooks, servers and danger signs before you agree. Your agent then does the work with its own command. That means it needs to be installed, and `prowess rollback` cannot undo it. [COMPATIBILITY.md](COMPATIBILITY.md#plugins) says what works with which agent.
 
 ### Share skills with your team
 

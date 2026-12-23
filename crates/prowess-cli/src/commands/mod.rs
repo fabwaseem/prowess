@@ -5,6 +5,7 @@ mod look;
 mod mcp;
 #[cfg(windows)]
 mod path;
+mod plugins;
 mod policy;
 mod project;
 mod servers;
@@ -113,6 +114,7 @@ pub fn run(command: Command, ui: &Ui) -> Result<Outcome, Failure> {
         Command::Pack { folder, out } => app.pack(&folder, &out),
         Command::Mcp => app.mcp(),
         Command::Server(command) => app.server(command),
+        Command::Plugin(command) => app.plugin(command),
         Command::Suggestions { command } => app.suggestions(command),
         #[cfg(windows)]
         Command::Path { .. } => unreachable!("handled above"),

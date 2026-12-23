@@ -1,13 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api } from "./api";
-import type { Query, Shelf } from "./bindings";
 
 /** While somebody is still typing. */
 const PAUSE = 120;
 
-/** The skills that fit, and more of them on demand. What was shown stays until the new ones are here. */
-export function useShelf(query: Omit<Query, "from">) {
-  const [shelf, setShelf] = useState<Shelf>();
+type Pages<K extends string> = { fitting: number } & Record<K, unknown[]>;
+
+/**
+ * What fits a query, and more of it on demand. What was shown stays until the new ones are here.
+ * `list` is where an answer has its part of the list. `fetch` must stay the same function.
+ */
+export function usePages<Q extends { words: string }, K extends string, S extends Pages<K>>(
+  query: Q,
+  list: K,
+  fetch: (query: Q & { from: number }) => Promise<S>,
+) {
+  const [found, setFound] = useState<S>();
   const [problem, setProblem] = useState<string>();
   const [tries, setTries] = useState(0);
   const key = JSON.stringify(query);
@@ -20,31 +27,33 @@ export function useShelf(query: Omit<Query, "from">) {
       const mine = turn.current;
       asking.current = true;
       try {
-        const found = await api.discover({ ...(JSON.parse(key) as typeof query), from });
+        const next = await fetch({ ...(JSON.parse(key) as Q), from });
         if (mine !== turn.current) return;
         setProblem(undefined);
-        setShelf((before) => (from > 0 && before ? { ...found, skills: [...before.skills, ...found.skills] } : found));
+        setFound((before) => (from > 0 && before ? { ...next, [list]: [...before[list], ...next[list]] } : next));
       } catch (error) {
         if (mine === turn.current) setProblem(String(error));
       } finally {
         if (mine === turn.current) asking.current = false;
       }
     },
-    [key],
+    [key, list, fetch],
   );
 
   useEffect(() => {
     turn.current++;
     asking.current = false;
-    const timer = setTimeout(() => void ask(0), (JSON.parse(key) as typeof query).words ? PAUSE : 0);
+    const timer = setTimeout(() => void ask(0), (JSON.parse(key) as Q).words ? PAUSE : 0);
     return () => clearTimeout(timer);
   }, [ask, key, tries]);
 
-  const shown = shelf?.skills.length ?? 0;
-  const done = !shelf || shown >= shelf.fitting;
+  const shown = found?.[list].length ?? 0;
+  const done = !found || shown >= found.fitting;
   const more = useCallback(() => {
     if (!asking.current && !done) void ask(shown);
   }, [ask, done, shown]);
   const again = useCallback(() => setTries((before) => before + 1), []);
-  return { shelf, problem, more, done, again };
+  /** For a list that has grown at its end. */
+  const grow = useCallback(() => void ask(shown), [ask, shown]);
+  return { found, problem, more, done, again, grow };
 }

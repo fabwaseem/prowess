@@ -22,13 +22,14 @@ flowchart TB
   AUD --> CORE
 ```
 
-Six crates, not the sixteen in the original sketch. A crate exists where a dependency boundary is real: `core` does no I/O beyond reading a directory, `audit` never touches the network, only `source` runs `git`, and only `engine` writes to agent directories. New crates arrive with the phase that needs them.
+Eight crates, not the sixteen in the original sketch. A crate exists where a dependency boundary is real: `core` does no I/O beyond reading a directory, `audit` never touches the network, only `source` runs `git`, only `plugins` runs an agent, and only `engine` writes to agent directories. New crates arrive with the phase that needs them.
 
 | Crate | Owns | Must not |
 |---|---|---|
 | `prowess-core` | `SKILL.md` parsing, validation, `FileSet`, checksum, safe paths | Know about agents, git or lockfiles |
 | `prowess-agents` | What each agent reads, detection, placement | Write files |
 | `prowess-servers` | MCP servers in the files of each agent, the MCP registry, pasted settings | Decide what gets added |
+| `prowess-plugins` | Plugins in the files of each agent, public lists, danger signs, the agents' own commands | Write what an agent keeps for itself |
 | `prowess-source` | `owner/repo@ref` parsing, fetching, finding skills in a tree | Decide what gets installed |
 | `prowess-audit` | Rules, severities, confidence | Execute anything, block anything |
 | `prowess-engine` | Every state change and every policy decision | Print or prompt |
@@ -56,6 +57,12 @@ sequenceDiagram
   E->>E: stage, verify, journal, swap, write lockfile
   E-->>C: transaction id
 ```
+
+## Plugins belong to the agents
+
+A plugin is spread over an agent's cache, its settings and its own records, and only the agent knows all of it. So Prowess reads those files, but changes plugins with the agent's own command. Codex has none for turning a plugin on or off, so there one line of `config.toml` is edited.
+
+An install looks at the files of the plugin at one commit first. Afterwards Prowess reads the agent's records again, because a command that reports success is no proof, and compares the installed files with those that were shown. None of this is in the journal: `rollback` does not cover it, and the plan says so.
 
 ## Reading from git without a checkout
 

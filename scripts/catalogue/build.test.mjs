@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { choose, counted, mostInstalled } from "./build.mjs";
+import { choose, counted, mostInstalled, onlyFirst } from "./build.mjs";
 import { installsOn, officials, ranking, repositoriesIn, sitemaps } from "./pages.mjs";
 
 const page = (key, list) => {
@@ -65,4 +65,12 @@ test("reads the ranked and the new first, then the oldest", () => {
   const known = new Map(Array.from({ length: 14 }, (_, day) => [`o/${day}`, { checked: `2026-12-${30 - day}` }]));
   const all = ["o/new", ...known.keys()];
   assert.deepEqual(choose(all, known, new Set(["o/0"])), ["o/0", "o/new", "o/13", "o/12"]);
+});
+
+test("the first list ends where a rank ends", () => {
+  const of = (source, ...installs) => ({ source, skills: installs.map((count, at) => ({ name: `${source}${at}`, installs: count })) });
+  const all = [of("a", 9, 5), of("b", 7, 5), of("c", 1)];
+  const installs = (list) => list.flatMap(({ skills }) => skills.map((skill) => skill.installs));
+  assert.deepEqual(installs(onlyFirst(all, 3)), [9, 7]);
+  assert.deepEqual(installs(onlyFirst(all, 10)), [9, 5, 7, 5, 1]);
 });

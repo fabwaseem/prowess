@@ -7,7 +7,7 @@ use prowess_core::{FileSet, sha256_hex};
 use prowess_engine::{Accepted, ServerCopy, mark};
 
 impl FindingView {
-    fn marked(mut self, id: String, accepted: &Accepted) -> Self {
+    pub(crate) fn marked(mut self, id: String, accepted: &Accepted) -> Self {
         self.accepted = accepted.contains(&id);
         self.id = Some(id);
         self

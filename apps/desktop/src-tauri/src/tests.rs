@@ -526,6 +526,9 @@ fn takes_over_what_is_exactly_what_its_source_has() {
     std::fs::write(at("state/cache/skills.json"), list.to_string()).unwrap();
     let shelf = world.desk.discover(&Query::default()).unwrap();
     assert_eq!((shelf.all, shelf.skills.len()), (3, 3));
+    assert!(!shelf.whole, "it may be an old one");
+    world.desk.whole_list().unwrap();
+    assert!(world.desk.discover(&Query::default()).unwrap().whole);
 
     // A project that does not use Prowess gets no new files.
     let none = world.desk.adopt_exact().unwrap();

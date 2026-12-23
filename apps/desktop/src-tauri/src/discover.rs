@@ -3,7 +3,7 @@
 
 use crate::desk::{Answer, Desk, RESULTS, say};
 use crate::view::{Order, Query, Shelf, ShelfSkill};
-use prowess_engine::PopularSkill;
+use prowess_engine::{Popular, PopularSkill};
 use serde::Deserialize;
 use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet};
@@ -86,13 +86,15 @@ impl Item {
 
 pub(crate) struct Shelves {
     made: String,
+    /// Not only the most installed, and not from yesterday.
+    whole: bool,
     since: Instant,
     /// The most installed first.
     items: Vec<Item>,
 }
 
 impl Shelves {
-    fn new(made: String, skills: Vec<PopularSkill>) -> Self {
+    fn new(list: Popular, whole: bool) -> Self {
         let item = |skill: PopularSkill| {
             Item::new(ShelfSkill {
                 name: skill.name,
@@ -105,9 +107,10 @@ impl Shelves {
             })
         };
         Self {
-            made,
+            made: list.made,
+            whole,
             since: Instant::now(),
-            items: skills.into_iter().map(item).collect(),
+            items: list.skills.into_iter().map(item).collect(),
         }
     }
 
@@ -165,6 +168,7 @@ impl Shelves {
         let part = found.iter().skip(query.from).take(PART);
         Shelf {
             made: self.made.clone(),
+            whole: self.whole,
             all: self.items.len(),
             fitting: found.len(),
             groups,
@@ -177,13 +181,29 @@ impl Shelves {
 impl Desk {
     fn shelves(&self) -> Answer<Arc<Shelves>> {
         let known = self.state().shelves.clone();
-        if let Some(known) = known.filter(|known| known.since.elapsed() < FRESH) {
+        if let Some(known) = known {
             return Ok(known);
         }
+        let list = self.engine.popular_at_once().map_err(say)?;
+        let shelves = Arc::new(Shelves::new(list, false));
+        // The whole list may have come meanwhile.
+        let mut state = self.state();
+        Ok(state.shelves.get_or_insert(shelves).clone())
+    }
+
+    /// Fetches the newest list with every skill, which can take minutes.
+    pub fn whole_list(&self) -> Answer<()> {
+        let _one_at_a_time = self
+            .fetching
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let known = self.state().shelves.clone();
+        if known.is_some_and(|known| known.whole && known.since.elapsed() < FRESH) {
+            return Ok(());
+        }
         let list = self.engine.popular().map_err(say)?;
-        let shelves = Arc::new(Shelves::new(list.made, list.skills));
-        self.state().shelves = Some(shelves.clone());
-        Ok(shelves)
+        self.state().shelves = Some(Arc::new(Shelves::new(list, true)));
+        Ok(())
     }
 
     pub fn discover(&self, query: &Query) -> Answer<Shelf> {
@@ -223,6 +243,11 @@ mod tests {
         }
     }
 
+    fn list(skills: Vec<PopularSkill>) -> Shelves {
+        let made = "2026-12-23".into();
+        Shelves::new(Popular { made, skills }, true)
+    }
+
     fn shelves() -> Shelves {
         let skills = vec![
             skill("sql-helper", 5000, None),
@@ -231,7 +256,7 @@ mod tests {
             skill("css", 7, None),
             skill("zebra", 1, None),
         ];
-        Shelves::new("2026-12-23".into(), skills)
+        list(skills)
     }
 
     fn names(shelf: &Shelf) -> Vec<&str> {
@@ -303,7 +328,7 @@ mod tests {
         let skills = (0..150)
             .map(|i| skill(&format!("s{i:03}"), 9, None))
             .collect();
-        let shelves = Shelves::new(String::new(), skills);
+        let shelves = list(skills);
         let mut seen = Vec::new();
         loop {
             let query = Query {

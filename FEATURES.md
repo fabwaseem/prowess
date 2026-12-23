@@ -61,6 +61,17 @@
 - [x] In `prowess.toml`, for everyone on a project; in `status`, `doctor`, `audit` and SARIF
 - [x] Policies for servers: allowed sources, exact versions, risk, exceptions
 
+## Plugins
+
+- [x] List the plugins of five agents with everything they bring
+- [x] Turn on and off, install, update and remove with the agent's own command, for four agents
+- [x] Contents and danger signs before an install, and a comparison afterwards
+- [x] Four public lists, and the marketplaces the user has added
+- [x] Policies: sources, commits, severity, agents
+- [~] Connectors: shown, with a link to the account where they are managed. No agent lets another program change them
+- [ ] Plugins in `prowess.toml`
+- [ ] Changing the plugins of OpenCode and Cline
+
 ## Agents
 
 - [x] Nine agents in the table, detected by program or settings folder
@@ -80,7 +91,7 @@ See [COMPATIBILITY.md](COMPATIBILITY.md).
 
 ## Later
 
-- [~] Desktop application: see, inspect, compare, find, install, update, share between agents, disable, remove and undo; taking over skills by itself; MCP servers; projects; suggestions from agents; own skills. Packages exist from 0.2.0 on; see [what is missing](docs/roadmap/phase-6.md) (Phase 6)
+- [~] Desktop application: see, inspect, compare, find, install, update, share between agents, disable, remove and undo; taking over skills by itself; MCP servers; plugins; projects; suggestions from agents; own skills. Packages exist from 0.2.0 on; see [what is missing](docs/roadmap/phase-6.md) (Phase 6)
 - [x] MCP server with which an agent searches, inspects and suggests, and a person decides. The connection was checked with Claude Code 2.1.337 (Phase 7)
 - [x] `create` a skill, and `pack` a folder of them for any website (Phase 5)
 - [ ] Publishing to a registry (Phase 5)

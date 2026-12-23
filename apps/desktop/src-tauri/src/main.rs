@@ -8,6 +8,7 @@ mod desk;
 mod discover;
 mod look;
 mod own;
+mod plugins;
 mod project;
 mod related;
 mod servers;
@@ -17,6 +18,7 @@ mod update;
 mod view;
 
 use desk::Desk;
+use plugins::{PluginPlanView, PluginQuery, PluginRequest, PluginShelf, PluginSigns, Plugins};
 use prowess_engine::Engine;
 use servers::{ServerDraft, ServerOffer, ServerPlanView, ServerRequest, Servers};
 use std::path::PathBuf;
@@ -261,6 +263,11 @@ fn discover(desk: State<'_, Desk>, query: Query) -> Answer<Shelf> {
 }
 
 #[tauri::command(async)]
+fn whole_list(desk: State<'_, Desk>) -> Answer<()> {
+    desk.whole_list()
+}
+
+#[tauri::command(async)]
 fn adopt_exact(desk: State<'_, Desk>) -> Answer<Adopted> {
     desk.adopt_exact()
 }
@@ -303,6 +310,46 @@ fn apply_server(
 #[tauri::command(async)]
 fn undo_server(desk: State<'_, Desk>) -> Answer<String> {
     desk.undo_server()
+}
+
+#[tauri::command(async)]
+fn plugins(desk: State<'_, Desk>) -> Answer<Plugins> {
+    desk.plugins()
+}
+
+#[tauri::command(async)]
+fn plugin_signs(desk: State<'_, Desk>) -> Answer<Vec<PluginSigns>> {
+    desk.plugin_signs()
+}
+
+#[tauri::command(async)]
+fn discover_plugins(desk: State<'_, Desk>, query: PluginQuery) -> PluginShelf {
+    desk.discover_plugins(&query)
+}
+
+#[tauri::command(async)]
+fn plan_plugin(desk: State<'_, Desk>, request: PluginRequest) -> Answer<PluginPlanView> {
+    desk.plan_plugin(request)
+}
+
+#[tauri::command(async)]
+fn apply_plugin(desk: State<'_, Desk>, id: u32, allow_critical: bool) -> Answer<Vec<String>> {
+    desk.apply_plugin(id, allow_critical)
+}
+
+#[tauri::command(async)]
+fn reveal_plugin(app: AppHandle, desk: State<'_, Desk>, agent: &str, id: &str) -> Answer<()> {
+    let folder = desk.plugin_folder(agent, id)?;
+    let shown = app.opener().reveal_item_in_dir(folder);
+    shown.map_err(|error| error.to_string())
+}
+
+/// Opens the page where people manage the connectors of their account.
+#[tauri::command(async)]
+fn open_connectors(app: AppHandle, agent: &str) -> Answer<()> {
+    let page = plugins::connectors_page(agent).ok_or("this agent has no such page")?;
+    let opened = app.opener().open_url(page, None::<&str>);
+    opened.map_err(|error| error.to_string())
 }
 
 fn main() {
@@ -355,13 +402,21 @@ fn main() {
             discard,
             relations,
             discover,
+            whole_list,
             adopt_exact,
             servers,
             search_servers,
             understand_server,
             plan_server,
             apply_server,
-            undo_server
+            undo_server,
+            plugins,
+            plugin_signs,
+            discover_plugins,
+            plan_plugin,
+            apply_plugin,
+            reveal_plugin,
+            open_connectors
         ])
         .run(tauri::generate_context!());
     if let Err(error) = result {

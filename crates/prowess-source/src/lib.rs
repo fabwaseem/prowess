@@ -42,6 +42,8 @@ pub enum SourceError {
     Web { site: String, detail: String },
     #[error("there is no skill at `{0}`")]
     NoSkillAt(String),
+    #[error("there is nothing at `{0}`")]
+    NothingAt(String),
     #[error(transparent)]
     Files(#[from] FileSetError),
     #[error("could not access {}: {source}", path.display())]

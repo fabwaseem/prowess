@@ -79,14 +79,14 @@ metadata:
 
 ## Policies
 
-A policy says what may be installed.
+A policy says what may be installed. `allow`, `block`, `pin`, `fail-on` and `agents` count for plugins too; exceptions do not.
 
 ```toml
 allow = ["my-org/*", "anthropics/skills", "git:https://git.my-org.com/*"]
 block = ["my-org/experiments"]
 pin = true                  # only version tags and commits
 fail-on = "high"            # audit findings from this severity on
-agents = ["claude-code"]    # only these may get skills
+agents = ["claude-code"]    # only these may get skills and plugins
 mode = "enforce"            # or "warn"
 
 [[exceptions]]

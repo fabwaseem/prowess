@@ -3,7 +3,8 @@
 //   node scripts/catalogue/build.mjs path/to/prowess folder
 //
 // `skills.json` has every skill that somebody installed and skills.sh counted.
-// `catalogue.json` has only the most installed, for Prowess 0.3 and older. If
+// `skills-first.json` has the most installed of them, to show until the large
+// file is there. `catalogue.json` has only the most installed, for Prowess 0.3 and older. If
 // the folder has a `skills.json`, only a part of it is read again.
 //
 // How often a skill was installed comes from skills.sh (see pages.mjs).
@@ -28,6 +29,8 @@ const ROUND = 7;
 const PATIENCE = 3;
 const MINUTES = Number(process.env.CATALOGUE_MINUTES ?? 300);
 const LONGEST = 240;
+/** Some 200 KB compressed, which takes seconds on a slow line. */
+const FIRST = 2000;
 const LONGEST_IN_OLD = 400;
 const LEVELS = ["info", "low", "medium", "high", "critical"];
 const run = promisify(execFile);
@@ -59,6 +62,16 @@ export function choose(all, known, ranked) {
   // The order of `all` is kept among those of the same day.
   old.sort((a, b) => known.get(a).checked.localeCompare(known.get(b).checked));
   return [...new Set([...ranked, ...fresh, ...old.slice(0, Math.ceil(old.length / ROUND))])];
+}
+
+/** The same list with only the most installed. */
+export function onlyFirst(repositories, many = FIRST) {
+  const installs = repositories.flatMap(({ skills }) => skills.map((skill) => skill.installs)).sort((a, b) => b - a);
+  // Whole ranks only, or the app would sort others in between later.
+  const least = installs.length > many ? installs[many - 1] + 1 : 0;
+  return repositories
+    .map((repository) => ({ ...repository, skills: repository.skills.filter((skill) => skill.installs >= least) }))
+    .filter(({ skills }) => skills.length > 0);
 }
 
 /** The short list that older versions of Prowess understand. */
@@ -173,6 +186,7 @@ async function main(program, folder) {
     }));
   const head = { made: today, installsFrom: "skills.sh" };
   save(file, { version: 2, ...head }, "repositories", items);
+  save(pathOf(folder, "skills-first.json"), { version: 2, ...head }, "repositories", onlyFirst(items));
   save(pathOf(folder, "catalogue.json"), { version: 1, ...head }, "skills", popular);
   const many = items.reduce((sum, item) => sum + item.skills.length, 0);
   console.log(`${many} skills from ${items.length} repositories, ${planned - waiting.length} of them read today`);

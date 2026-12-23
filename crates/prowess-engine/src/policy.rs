@@ -94,12 +94,13 @@ pub struct Violation {
 pub enum Subject {
     Skill(String),
     Server(String),
+    Plugin(String),
 }
 
 impl Subject {
     pub fn name(&self) -> &str {
         match self {
-            Self::Skill(name) | Self::Server(name) => name,
+            Self::Skill(name) | Self::Server(name) | Self::Plugin(name) => name,
         }
     }
 }
@@ -108,6 +109,7 @@ impl fmt::Display for Subject {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Skill(name) => f.write_str(name),
+            Self::Plugin(name) => write!(f, "the plugin {name}"),
             Self::Server(name) => write!(f, "the server {name}"),
         }
     }
@@ -174,37 +176,46 @@ impl Policy {
         Ok(self)
     }
 
-    /// Every broken rule, before exceptions: its name and what is wrong.
-    fn broken(&self, entry: &LockEntry, findings: &[Finding]) -> Vec<(&'static str, String)> {
+    fn broken_source(&self, name: &str) -> Vec<(&'static str, String)> {
+        let source = canonical(name);
         let mut broken = Vec::new();
-        let source = canonical(&entry.source);
         if let Some(pattern) = self.block.iter().find(|p| matches(p, &source)) {
-            broken.push((
-                "source",
-                format!("{} is blocked by `{pattern}`", entry.source),
-            ));
+            broken.push(("source", format!("{name} is blocked by `{pattern}`")));
         }
         let allowed = |list: &Vec<String>| list.iter().any(|p| matches(p, &source));
         if !self.allow.as_ref().is_none_or(allowed) {
-            broken.push((
-                "source",
-                format!("{} is not an allowed source", entry.source),
-            ));
+            broken.push(("source", format!("{name} is not an allowed source")));
         }
+        broken
+    }
+
+    fn broken_agents<'a>(
+        &self,
+        agents: impl Iterator<Item = &'a str>,
+        what: &str,
+    ) -> Vec<(&'static str, String)> {
+        let Some(allowed) = &self.agents else {
+            return Vec::new();
+        };
+        let known = |id: &str| {
+            let mut allowed = allowed.iter().filter_map(|id| prowess_agents::find(id));
+            allowed.any(|agent| agent.id == id)
+        };
+        agents
+            .filter(|id| !known(id))
+            .map(|id| ("agent", format!("{id} may not get {what}")))
+            .collect()
+    }
+
+    /// Every broken rule, before exceptions: its name and what is wrong.
+    fn broken(&self, entry: &LockEntry, findings: &[Finding]) -> Vec<(&'static str, String)> {
+        let mut broken = self.broken_source(&entry.source);
+        let agents = entry.agents.iter().map(String::as_str);
+        broken.extend(self.broken_agents(agents, "skills"));
         if self.pin && !is_pinned(entry) {
             let what = entry.deciding().unwrap_or("the newest version");
             let reason = format!("it follows {what}; ask for a version tag or a commit");
             broken.push(("pin", reason));
-        }
-        if let Some(agents) = &self.agents {
-            let ids: Vec<_> = agents
-                .iter()
-                .filter_map(|id| prowess_agents::find(id))
-                .collect();
-            let known = |id: &String| ids.iter().any(|agent| agent.id == id);
-            for id in entry.agents.iter().filter(|id| !known(id)) {
-                broken.push(("agent", format!("{id} may not get skills")));
-            }
         }
         let fails = |finding: &&Finding| reaches(self.fail_on, finding.severity);
         for finding in findings.iter().filter(fails) {
@@ -232,6 +243,8 @@ impl Policy {
                 let name = match subject {
                     Subject::Skill(_) => &exception.skill,
                     Subject::Server(_) => &exception.server,
+                    // There is no word for them in an exception.
+                    Subject::Plugin(_) => &None,
                 };
                 name.as_deref() == Some(subject.name()) && exception.rule == rule
             };
@@ -313,6 +326,37 @@ impl Policies {
             policy.violations(name, &subject, broken, &today)
         })
         .collect()
+    }
+
+    /// The rules for sources and agents count for plugins too, since a plugin
+    /// can bring skills.
+    pub fn check_plugin(
+        &self,
+        name: &str,
+        agent: &str,
+        source: &str,
+        fixed: bool,
+        signs: &[prowess_plugins::Sign],
+    ) -> Vec<Violation> {
+        let today = today();
+        let subject = Subject::Plugin(name.into());
+        let mut violations = Vec::new();
+        for (policy, rules) in &self.0 {
+            let mut broken = rules.broken_source(source);
+            broken.extend(rules.broken_agents(std::iter::once(agent), "plugins"));
+            if rules.pin && !fixed {
+                broken.push(("pin", "its marketplace names no commit for it".into()));
+            }
+            for sign in signs.iter().filter(|s| reaches(rules.fail_on, s.severity)) {
+                let severity = sign.severity.label();
+                broken.push((
+                    sign.rule,
+                    format!("{severity}: {} ({})", sign.title, sign.place),
+                ));
+            }
+            violations.extend(rules.violations(policy, &subject, broken, &today));
+        }
+        violations
     }
 
     pub fn check_server(

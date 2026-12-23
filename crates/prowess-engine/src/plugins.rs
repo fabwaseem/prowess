@@ -1,0 +1,438 @@
+//! Plugins of the agents: what they have, what is offered, and changing it
+//! with the agents' own commands.
+//!
+//! These changes are not in Prowess's history. The agents keep their own
+//! record, and only they know all that belongs to a plugin.
+
+use crate::context::{Engine, ScopeContext};
+use crate::error::EngineError;
+use crate::fsx::write_atomic;
+use crate::ops::parallel;
+use crate::policy::Violation;
+use prowess_agents::{Scope, find as find_agent};
+use prowess_audit::Severity;
+use prowess_core::{FileSet, Limits};
+use prowess_plugins::{
+    Found, Offer, Order, Orders, Parts, Place, Plugin, PluginError, Reach, SHELVES, Shelf, Sign,
+    find, gallery, markets, parts, program, signs, understand,
+};
+use prowess_source::{Requested, Snapshot, SourceSpec};
+use serde::Serialize;
+use std::path::Path;
+
+/// Gemini's gallery is the largest, with some 7 MB.
+const LARGEST: u64 = 32 * 1024 * 1024;
+
+/// A plugin that can be installed.
+#[derive(Debug, Clone, Serialize)]
+pub struct PluginOffer {
+    pub agent: &'static str,
+    /// The marketplace, as the agent calls it. Empty for a gallery of
+    /// repositories.
+    pub market: String,
+    #[serde(flatten)]
+    pub offer: Offer,
+}
+
+#[derive(Debug, Default)]
+pub struct PluginOffers {
+    pub offers: Vec<PluginOffer>,
+    /// Lists that could not be had, and why.
+    pub missing: Vec<String>,
+}
+
+/// What to do with a plugin that is there.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PluginChange {
+    Enable,
+    Disable,
+    Remove,
+    Update,
+}
+
+/// What will happen, for the user to agree to.
+#[derive(Debug, Clone)]
+pub struct PluginPlan {
+    pub agent: &'static str,
+    pub id: String,
+    pub name: String,
+    /// `None` for an install.
+    pub change: Option<PluginChange>,
+    pub reach: Reach,
+    pub parts: Parts,
+    pub signs: Vec<Sign>,
+    /// The commit that was looked at.
+    pub revision: Option<String>,
+    /// Where it comes from, for an install.
+    pub source: Option<String>,
+    pub violations: Vec<Violation>,
+    orders: Orders,
+    /// What was looked at, to compare with what the agent then installs.
+    files: Option<FileSet>,
+}
+
+/// What came of it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct PluginDone {
+    /// Files that are not as they were when the user agreed.
+    pub different: Vec<String>,
+}
+
+impl PluginPlan {
+    /// The commands, in words.
+    pub fn commands(&self) -> Vec<String> {
+        self.orders.shown()
+    }
+
+    pub fn is_critical(&self) -> bool {
+        self.change.is_none()
+            && self
+                .signs
+                .iter()
+                .any(|sign| sign.severity == Severity::Critical)
+    }
+
+    pub fn refused(&self) -> Vec<Violation> {
+        let all = self.violations.iter().cloned();
+        all.filter(|violation| violation.enforced).collect()
+    }
+}
+
+fn check(plugin: &Plugin) -> (Vec<Sign>, String) {
+    let files = plugin.path.as_deref().filter(|path| path.is_dir());
+    // One with too many files is judged by what it says it has.
+    let files = files.and_then(|path| FileSet::from_dir(path, &Limits::default()).ok());
+    let checksum = files.as_ref().map(FileSet::checksum).unwrap_or_default();
+    (signs(&plugin.parts, files.as_ref()), checksum)
+}
+
+fn project(context: &ScopeContext) -> Option<&Path> {
+    (context.scope == Scope::Project).then_some(context.base.as_path())
+}
+
+fn repository(place: &Place) -> Option<&str> {
+    match place {
+        Place::Git { url, .. } => Some(url),
+        _ => None,
+    }
+}
+
+impl Engine {
+    /// Every plugin of this user, and those of the project if it is one.
+    pub fn plugins(&self, context: &ScopeContext) -> Found {
+        find(&self.env, project(context))
+    }
+
+    /// Everything that is known about a plugin's danger, with all its files.
+    pub fn plugin_signs(&self, plugin: &Plugin) -> Vec<Sign> {
+        check(plugin).0
+    }
+
+    /// The same for many at once, with a checksum of what was looked at.
+    pub fn all_plugin_signs(&self, plugins: Vec<Plugin>) -> Vec<(Plugin, Vec<Sign>, String)> {
+        let checked = parallel(plugins, check).into_iter();
+        checked
+            .map(|(plugin, (signs, checksum))| (plugin, signs, checksum))
+            .collect()
+    }
+
+    fn shelf(&self, shelf: &Shelf) -> Result<Vec<PluginOffer>, String> {
+        let address = match &self.plugin_lists {
+            Some(base) => format!("{base}/{}.json", shelf.agent),
+            None => shelf.address.into(),
+        };
+        let copy = self.cache_path().join("plugins").join(shelf.agent);
+        let copy = copy.with_extension("json");
+        let offers = self.newest(&address, &copy, LARGEST, |text| {
+            let text = std::str::from_utf8(text).map_err(|error| error.to_string())?;
+            let offers = if shelf.market.is_empty() {
+                gallery(text)
+            } else {
+                understand(text, shelf.source).map(|market| market.offers)
+            };
+            offers.map_err(|error| error.to_string())
+        })?;
+        let offer = |offer| PluginOffer {
+            agent: shelf.agent,
+            market: shelf.market.into(),
+            offer,
+        };
+        Ok(offers.into_iter().map(offer).collect())
+    }
+
+    /// What the public lists and the user's own marketplaces offer, for these
+    /// agents.
+    pub fn plugin_offers(&self, agents: &[&str]) -> PluginOffers {
+        let wanted = |agent: &str| agents.contains(&agent);
+        let shelves: Vec<_> = SHELVES.iter().filter(|s| wanted(s.agent)).collect();
+        let mut found = PluginOffers::default();
+        for (shelf, offers) in parallel(shelves, |shelf| self.shelf(shelf)) {
+            match offers {
+                Ok(offers) => found.offers.extend(offers),
+                Err(error) => {
+                    let name = find_agent(shelf.agent).map_or(shelf.agent, |agent| agent.name);
+                    found.missing.push(format!("{name}: {error}"));
+                }
+            }
+        }
+        for market in markets(&self.env) {
+            let is_shelf = |s: &Shelf| s.agent == market.agent && s.market == market.name;
+            if !wanted(market.agent) || SHELVES.iter().any(is_shelf) {
+                continue;
+            }
+            match market.read() {
+                Ok(list) => found
+                    .offers
+                    .extend(list.offers.into_iter().map(|offer| PluginOffer {
+                        agent: market.agent,
+                        market: market.name.clone(),
+                        offer,
+                    })),
+                Err(error) => found.missing.push(format!("{}: {error}", market.name)),
+            }
+        }
+        found
+    }
+
+    /// The files of a plugin that is not installed, and their commit.
+    fn plugin_files(&self, place: &Place) -> Result<(FileSet, Option<String>), EngineError> {
+        match place {
+            Place::Folder { path } => {
+                let files = FileSet::from_dir(path, &Limits::default());
+                let files = files.map_err(|source| EngineError::Files {
+                    name: path.display().to_string(),
+                    source,
+                })?;
+                Ok((files, None))
+            }
+            Place::Closed { why } => Err(PluginError::Cannot(format!(
+                "{why}, so Prowess cannot look inside before it is installed"
+            ))
+            .into()),
+            Place::Git {
+                url,
+                path,
+                revision,
+            } => {
+                let spec = SourceSpec::parse(url)?;
+                let requested = match revision {
+                    None => Requested::Default,
+                    Some(id) if is_commit(id) => Requested::Commit(id.clone()),
+                    Some(name) => Requested::Ref(name.clone()),
+                };
+                let commit = match &requested {
+                    Requested::Commit(id) => id.clone(),
+                    _ => {
+                        let refs = self.git.refs_for(url, std::iter::once(&requested))?;
+                        refs.resolve(&requested)?.revision
+                    }
+                };
+                let snapshot = Snapshot::open_unlisted(&self.git, &spec.origin, Some(&commit))?;
+                Ok((snapshot.load_folder(path)?, Some(commit)))
+            }
+        }
+    }
+
+    pub fn plan_plugin_install(
+        &self,
+        context: &ScopeContext,
+        offer: &PluginOffer,
+        reach: Reach,
+    ) -> Result<PluginPlan, EngineError> {
+        let PluginOffer {
+            agent,
+            market,
+            offer,
+        } = offer;
+        let agent = *agent;
+        self.program_of(agent)?;
+        let (files, revision) = self.plugin_files(&offer.place)?;
+        let parts = parts(&files);
+        let mut signs = signs(&parts, Some(&files));
+        let fixed = matches!(&offer.place, Place::Git { revision: Some(id), .. } if is_commit(id));
+        let is_git = matches!(offer.place, Place::Git { .. });
+        if is_git && !fixed {
+            signs.push(Sign {
+                severity: Severity::Info,
+                rule: "plugin-moving",
+                title: "Its author can change it at any time".into(),
+                place: String::new(),
+                evidence: String::new(),
+                advice: "The list names no fixed version, so an update can bring anything. Prowess compares what is installed now with what you see here.".into(),
+            });
+        }
+        let is_gallery = market.is_empty();
+        let shelf = SHELVES
+            .iter()
+            .find(|s| s.agent == agent && s.market == market);
+        let known = markets(&self.env)
+            .iter()
+            .any(|one| one.agent == agent && one.name == *market);
+        let order = Order::Install {
+            id: match repository(&offer.place) {
+                Some(url) if is_gallery => url.into(),
+                _ => format!("{}@{market}", offer.name),
+            },
+            market: shelf
+                .filter(|_| !known && !is_gallery)
+                .map(|shelf| shelf.source.to_string()),
+            // The very commit that was looked at.
+            revision: revision.clone().filter(|_| is_gallery),
+        };
+        let source = match &offer.place {
+            Place::Git { url, .. } => SourceSpec::parse(url)?.origin.id(),
+            Place::Folder { path } => format!("path:{}", path.display()),
+            Place::Closed { .. } => String::new(),
+        };
+        let violations =
+            context
+                .policies()?
+                .check_plugin(&offer.name, agent, &source, fixed, &signs);
+        Ok(PluginPlan {
+            agent,
+            id: if is_gallery {
+                parts.name.clone().unwrap_or_else(|| offer.name.clone())
+            } else {
+                format!("{}@{market}", offer.name)
+            },
+            name: offer.title.clone().unwrap_or_else(|| offer.name.clone()),
+            change: None,
+            reach,
+            parts,
+            signs,
+            revision,
+            source: Some(source),
+            violations,
+            orders: Orders::new(agent, &order, reach, &context.base)?,
+            files: Some(files),
+        })
+    }
+
+    pub fn plan_plugin_change(
+        &self,
+        context: &ScopeContext,
+        agent: &str,
+        id: &str,
+        change: PluginChange,
+    ) -> Result<PluginPlan, EngineError> {
+        let found = self.plugins(context).plugins;
+        let mut fitting = found.into_iter().filter(|p| p.agent == agent && p.id == id);
+        // The one that is nearest to the project decides.
+        let plugin = fitting.next();
+        let plugin = fitting.fold(plugin, |a, b| match a {
+            Some(a) if a.reach >= b.reach => Some(a),
+            _ => Some(b),
+        });
+        let plugin = plugin.ok_or_else(|| EngineError::NotInstalled(id.into()))?;
+        let may = match change {
+            PluginChange::Enable | PluginChange::Disable => plugin.can_switch(),
+            PluginChange::Remove | PluginChange::Update => plugin.can_remove(),
+        };
+        if !may {
+            let why = "it is not the agent's commands that decide about this plugin";
+            return Err(PluginError::Cannot(why.into()).into());
+        }
+        let id = plugin.id.clone();
+        let order = match change {
+            PluginChange::Enable => Order::Enable { id },
+            PluginChange::Disable => Order::Disable { id },
+            PluginChange::Remove => Order::Remove { id },
+            PluginChange::Update => Order::Update { id },
+        };
+        let orders = Orders::new(plugin.agent, &order, plugin.reach, &context.base)?;
+        if orders.need_program() {
+            self.program_of(plugin.agent)?;
+        }
+        Ok(PluginPlan {
+            agent: plugin.agent,
+            orders,
+            signs: match change {
+                PluginChange::Enable => self.plugin_signs(&plugin),
+                _ => Vec::new(),
+            },
+            id: plugin.id,
+            name: plugin.name,
+            change: Some(change),
+            reach: plugin.reach,
+            parts: plugin.parts,
+            revision: None,
+            source: None,
+            violations: Vec::new(),
+            files: None,
+        })
+    }
+
+    fn program_of(&self, agent: &str) -> Result<(), EngineError> {
+        let name = find_agent(agent).map_or(agent, |agent| agent.name);
+        let missing = || {
+            let why = format!(
+                "the {name} command was not found on this computer, and only it can change its plugins"
+            );
+            PluginError::Cannot(why).into()
+        };
+        program(&self.env, agent).map(drop).ok_or_else(missing)
+    }
+
+    /// Lets the agent do it, and looks whether it did.
+    pub fn apply_plugin(
+        &self,
+        context: &ScopeContext,
+        plan: &PluginPlan,
+        allow_critical: bool,
+    ) -> Result<PluginDone, EngineError> {
+        if !allow_critical && plan.is_critical() {
+            return Err(EngineError::Blocked(vec![plan.name.clone()]));
+        }
+        let refused = plan.refused();
+        if !refused.is_empty() {
+            return Err(EngineError::NotAllowed(refused));
+        }
+        // Agents keep most of this for the user, whatever the project.
+        let _guard = self.user().acquire()?;
+        plan.orders.carry_out(&self.env, &|path, text| {
+            write_atomic(path, text.as_bytes()).map_err(|error| error.to_string())
+        })?;
+        let found = self.plugins(context).plugins;
+        let mut now = found
+            .iter()
+            .filter(|p| p.agent == plan.agent && p.id == plan.id);
+        let now = now.find(|p| p.reach == plan.reach);
+        let is_so = match plan.change {
+            None | Some(PluginChange::Update) => now.is_some(),
+            Some(PluginChange::Enable) => now.is_some_and(|p| p.enabled),
+            Some(PluginChange::Disable) => now.is_none_or(|p| !p.enabled),
+            Some(PluginChange::Remove) => now.is_none(),
+        };
+        if !is_so {
+            let why = "the agent reported no problem, but nothing has changed";
+            return Err(PluginError::Cannot(why.into()).into());
+        }
+        let folder = now.and_then(|plugin| plugin.path.as_deref());
+        Ok(PluginDone {
+            different: match (&plan.files, folder) {
+                (Some(files), Some(folder)) => different(files, folder),
+                _ => Vec::new(),
+            },
+        })
+    }
+}
+
+fn is_commit(text: &str) -> bool {
+    text.len() == 40 && text.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+/// Files that the agent installed with another content than was shown. Agents
+/// leave some out and add notes of their own, which is no difference. Nor are
+/// line ends, which git changes on Windows.
+fn different(shown: &FileSet, folder: &Path) -> Vec<String> {
+    let lines = |bytes: &[u8]| {
+        let text = bytes.iter().copied();
+        text.filter(|byte| *byte != b'\r').collect::<Vec<u8>>()
+    };
+    let changed = |(path, file): (&str, &prowess_core::FileEntry)| {
+        let now = std::fs::read(folder.join(path)).ok()?;
+        (now != file.bytes && lines(&now) != lines(&file.bytes)).then(|| path.to_string())
+    };
+    shown.iter().filter_map(changed).collect()
+}

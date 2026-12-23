@@ -38,9 +38,9 @@
 .skill > div { flex: 1; min-width: 0; }
 .skill-line { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; }
 .skill-line > :not(.name) { flex: none; margin-left: 0; }
-.skill .name { flex: 0 1 auto; display: block; min-width: 24px; min-height: 0; padding: 0; border: 0; border-radius: 4px; background: none; box-shadow: none; font-weight: 600; text-align: left; overflow: hidden; text-overflow: ellipsis; }
-.skill .name:focus-visible { outline: none; text-decoration: underline; }
-.skill .name:active { scale: none; }
+.skill-line .name { flex: 0 1 auto; display: block; min-width: 24px; min-height: 0; padding: 0; border: 0; border-radius: 4px; background: none; box-shadow: none; font-weight: 600; text-align: left; overflow: hidden; text-overflow: ellipsis; }
+.skill-line .name:focus-visible { outline: none; text-decoration: underline; }
+.skill-line .name:active { scale: none; }
 .skill small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 [data-condition="disabled"] .glyph { filter: grayscale(1); opacity: 0.55; }
 .spot { display: grid; place-items: center; height: 100%; }
@@ -323,3 +323,37 @@ div.nothing { display: grid; justify-items: center; gap: 12px; }
 .works-with svg { color: var(--soft); }
 .servers .reach-head > .by-name { display: block; padding-left: 18px; }
 .findings p code { padding: 0 3px; border-radius: 4px; background: color-mix(in srgb, var(--soft) 14%, transparent); }
+
+.agent-pick { display: flex; flex-wrap: wrap; gap: 6px; }
+.library > .agent-pick { flex: none; padding: 12px 20px 8px; }
+.agent-pick button { min-height: 28px; padding: 0 10px; border-radius: 8px; box-shadow: none; font-size: 12.5px; }
+.agent-pick button[aria-pressed="true"] { border-color: color-mix(in srgb, var(--link) 45%, transparent); background: color-mix(in srgb, var(--link) 10%, var(--raised)); color: var(--link); }
+.agent-pick small { color: inherit; opacity: 0.7; font-variant-numeric: tabular-nums; }
+
+.plugins { flex: 1; min-height: 0; overflow: auto; padding: 0 12px 24px; outline: none; }
+.plugins h2 { display: flex; align-items: center; gap: 8px; margin: 12px 8px 6px; font-size: 13px; }
+.plugins li { display: grid; grid-template-columns: 34px minmax(0, 1fr) minmax(0, max-content) auto; align-items: center; gap: 12px; min-height: 54px; padding: 7px 10px 7px 8px; border-radius: 9px; }
+.plugins li + li { border-top: 1px solid var(--line); }
+.plugins li:hover { background: color-mix(in srgb, var(--soft) 7%, transparent); }
+.plugins li[data-selected] { background: color-mix(in srgb, var(--link) 11%, transparent); }
+.plugins li[data-off] :is(.glyph, .inside) { opacity: 0.5; }
+.plugins small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plugins .inside { max-width: 260px; text-align: right; }
+.library:has(+ .splitter) .plugins .inside { display: none; }
+.plugin-about { margin-top: 13px; overflow-wrap: anywhere; user-select: text; }
+.plugin-state { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--raised); font-weight: 550; }
+.plugin-inside { display: grid; gap: 14px; justify-items: start; margin: 16px 0; }
+.plugin-inside section { width: 100%; min-width: 0; }
+.plugin-inside h3 { margin-bottom: 7px; }
+.plugin-inside h3 small { font-weight: 500; }
+.names { display: flex; flex-wrap: wrap; gap: 5px; max-height: 176px; overflow: auto; }
+.names li { padding: 2px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--raised); font-size: 12px; overflow-wrap: anywhere; }
+.plugin-inside dl { border: 1px solid var(--line); border-radius: 9px; background: var(--raised); }
+.plugin-inside dl > div { display: grid; gap: 3px; padding: 8px 12px; }
+.plugin-inside dl > div + div { border-top: 1px solid var(--line); }
+.plugin-inside dt { font-weight: 600; font-size: 12.5px; }
+.plugin-inside dd { margin: 0; font-size: 12px; overflow-wrap: anywhere; }
+.plugin-plan { display: grid; gap: 14px; align-content: start; }
+.plugin-plan .plugin-inside { margin: 0; }
+.plugin-plan section > h3 { margin-bottom: 7px; }
+.plugin-plan .command { margin-top: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--page); }

@@ -116,6 +116,8 @@ impl World {
             .env_remove("CLAUDE_CONFIG_DIR")
             .env_remove("CODEX_HOME")
             .env_remove("COPILOT_HOME")
+            .env_remove("GEMINI_CLI_HOME")
+            .env_remove("CLAUDE_CODE_PLUGIN_CACHE_DIR")
             .env_remove("PROWESS_POLICY")
             .stdin(Stdio::null());
         command
@@ -1306,4 +1308,47 @@ fn a_team_shares_its_servers() {
     let broken = world.json(&["policy"], 4);
     assert_eq!(broken["violations"][0]["server"], "bad");
     assert_eq!(broken["violations"].as_array().unwrap().len(), 1);
+}
+
+#[test]
+fn plugins_are_listed_and_switched() {
+    let world = World::new();
+    let plugin = "home/.codex/plugins/cache/m/tool/1.0.0";
+    let write = |path: &str, text: &str| {
+        let path = world.path(path);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    };
+    let manifest = r#"{"name":"tool","version":"1.0.0","description":"D"}"#;
+    write(&format!("{plugin}/.codex-plugin/plugin.json"), manifest);
+    write(
+        &format!("{plugin}/skills/s/SKILL.md"),
+        "---\nname: s\ndescription: S.\n---\n",
+    );
+    write(
+        "home/.codex/config.toml",
+        "[plugins.\"tool@m\"]\nenabled = true\n",
+    );
+    let list = world.json(&["plugin", "list"], 0);
+    let tool = &list["plugins"][0];
+    assert_eq!(tool["id"], "tool@m");
+    assert_eq!(tool["parts"]["skills"][0], "s");
+
+    // Nothing happens without a yes.
+    let run = world.run(&["plugin", "disable", "tool"]);
+    assert_ne!(run.code, 0);
+    assert_eq!(
+        world.json(&["plugin", "list"], 0)["plugins"][0]["enabled"],
+        true
+    );
+    let done = world.json(&["plugin", "disable", "tool", "--yes"], 0);
+    assert_eq!(done["applied"], true);
+    assert_eq!(
+        world.json(&["plugin", "list"], 0)["plugins"][0]["enabled"],
+        false
+    );
+    assert_eq!(
+        world.json(&["plugin", "remove", "other", "--yes"], 1)["code"],
+        "not-installed"
+    );
 }

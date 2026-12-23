@@ -3,19 +3,16 @@
 //! asking for it says nothing about the person who asks, nor does a search.
 
 use crate::context::Engine;
+use crate::download::copy_of;
 use crate::error::EngineError;
-use crate::fsx::write_atomic;
-use prowess_source::Http;
 use serde::{Deserialize, Serialize};
-use std::fs;
-use std::path::PathBuf;
-use std::time::Duration;
 
 const ADDRESS: &str = "https://raw.githubusercontent.com/fabwaseem/prowess/catalogue/skills.json";
+/// The same with only the most installed, which is there in seconds.
+const FIRST: &str =
+    "https://raw.githubusercontent.com/fabwaseem/prowess/catalogue/skills-first.json";
 const VERSION: u32 = 2;
 const LARGEST: u64 = 64 * 1024 * 1024;
-const FRESH: Duration = Duration::from_secs(20 * 60 * 60);
-const WAIT: Duration = Duration::from_secs(90);
 
 /// The most installed first.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -97,35 +94,26 @@ fn understand(text: &[u8]) -> Result<Popular, String> {
 }
 
 impl Engine {
-    fn popular_path(&self) -> PathBuf {
-        self.cache_path().join("skills.json")
-    }
-
     /// The list from today, or an older copy if there is no connection.
     pub fn popular(&self) -> Result<Popular, EngineError> {
-        let path = self.popular_path();
-        let known = fs::read(&path).ok().and_then(|text| understand(&text).ok());
-        let age = fs::metadata(&path).and_then(|meta| meta.modified());
-        let is_fresh = age.is_ok_and(|time| time.elapsed().is_ok_and(|age| age < FRESH));
-        if let Some(known) = known.clone().filter(|_| is_fresh) {
-            return Ok(known);
-        }
         let address = self.catalogue.as_deref().unwrap_or(ADDRESS);
-        let http = Http::new(address.starts_with("http://127.0.0.1:"), WAIT);
-        let found = http
-            .get(address, LARGEST)
-            .and_then(|text| understand(&text).map(|list| (text, list)));
-        match (found, known) {
-            (Ok((text, list)), _) => {
-                // Without the copy it is only fetched again.
-                if fs::create_dir_all(self.cache_path()).is_ok() {
-                    drop(write_atomic(&path, &text));
-                }
-                Ok(list)
-            }
-            (Err(_), Some(known)) => Ok(known),
-            (Err(error), None) => Err(EngineError::Popular(error)),
+        let copy = self.cache_path().join("skills.json");
+        self.newest(address, &copy, LARGEST, understand)
+            .map_err(EngineError::Popular)
+    }
+
+    /// What can be shown at once, until `popular` has an answer: the last
+    /// list, or else only the most installed skills.
+    pub fn popular_at_once(&self) -> Result<Popular, EngineError> {
+        if let Some(last) = copy_of(&self.cache_path().join("skills.json"), understand) {
+            return Ok(last);
         }
+        if self.catalogue.is_some() {
+            return self.popular();
+        }
+        let copy = self.cache_path().join("skills-first.json");
+        self.newest(FIRST, &copy, LARGEST, understand)
+            .or_else(|_| self.popular())
     }
 }
 
@@ -133,6 +121,7 @@ impl Engine {
 mod tests {
     use super::*;
     use prowess_agents::Environment;
+    use std::fs;
     use std::io::{Read, Write};
 
     const LIST: &str = r#"{"version":2,"made":"2026-12-23","installsFrom":"skills.sh","repositories":[
@@ -179,10 +168,12 @@ mod tests {
 
         // Nobody answers any more.
         assert!(engine.popular().is_ok());
-        let file = fs::File::options().write(true).open(engine.popular_path());
+        let file = fs::File::options()
+            .write(true)
+            .open(engine.cache_path().join("skills.json"));
         file.unwrap().set_modified(std::time::UNIX_EPOCH).unwrap();
         assert_eq!(engine.popular().unwrap().made, "2026-12-23", "an old copy");
-        fs::write(engine.popular_path(), "{}").unwrap();
+        fs::write(engine.cache_path().join("skills.json"), "{}").unwrap();
         assert!(matches!(engine.popular(), Err(EngineError::Popular(_))));
         assert!(understand(LIST.replace("\"version\":2", "\"version\":3").as_bytes()).is_err());
     }

@@ -37,7 +37,7 @@ SkillKit's last push was 2026-06-02. Its lockfile and policy behaviour was not e
 The strongest competitor. It has a manifest, lockfile, transitive resolution, inherited policy, CycloneDX/SPDX export and Dependabot support.
 - **Adopt:** lockfile fields named by users are *self-asserted* and never used for trust; warn-then-block policy rollout; policies that children may tighten but not loosen.
 - **Improve:** its scan "looks for hidden characters, not intent". We add behavioural rules with evidence and confidence.
-- **Do not chase:** managing MCP, hooks and plugins. Competing on breadth would lose; competing on skills depth is realistic.
+- **Do not chase:** managing MCP, hooks and plugins. Competing on breadth would lose; competing on skills depth is realistic. *Revised: users asked for one place for everything, so MCP servers came with 0.2.0 and plugins with 0.5.0 (D-039).*
 
 ### `gh skill`
 - **Adopt:** installing once per shared directory; `preview` before install.

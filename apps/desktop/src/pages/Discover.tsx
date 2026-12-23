@@ -17,7 +17,7 @@ import { Notice } from "../parts/Notice";
 import { OfferGrid } from "../parts/OfferGrid";
 import { sourceIcon, Sources } from "../parts/Sources";
 import { Topics } from "../parts/Topics";
-import { useShelf } from "../useShelf";
+import { usePages } from "../usePages";
 
 /** `owner/repository`, a website or the address of a repository. */
 const ADDRESS = /^([\w.-]+\/[\w.-]+|web:\S+|https:\/\/\S+)$/;
@@ -34,6 +34,9 @@ const LIMITS = {
   calm: { label: "No serious danger signs", title: "By the safety check of the day the skill was read" },
   fresh: { label: "Not installed", title: "Leaves out what you have already" },
 };
+/** After this many, somebody has scrolled. */
+const FIRST_PART = 60;
+
 type Limit = keyof typeof LIMITS;
 
 interface Props {
@@ -61,14 +64,31 @@ export function Discover({ overview, busy, run, ask }: Props) {
   }, [run, loadSources]);
 
   const text = words.trim();
-  const { shelf, problem, more, done, again } = useShelf({
+  const wanted = {
     words: text,
     group: group ?? null,
     order,
     official: limits.has("official"),
     calm: limits.has("calm"),
     without: limits.has("fresh") ? overview.skills.map((skill) => skill.name) : [],
-  });
+  };
+  const { found: shelf, problem, more, done, again, grow } = usePages(wanted, "skills", api.discover);
+  // The most installed are there first, and the rest comes while they are looked at.
+  const [late, setLate] = useState<string>();
+  const [arrived, setArrived] = useState(false);
+  const partial = shelf && !shelf.whole;
+  useEffect(() => {
+    if (!partial) return;
+    setLate(undefined);
+    api.wholeList().then(() => setArrived(true), (error) => setLate(String(error)));
+  }, [partial]);
+  useEffect(() => {
+    if (!arrived || !partial) return;
+    setArrived(false);
+    // What is on the screen stays there if the list only got longer.
+    if (order === "installs" && shelf.skills.length > FIRST_PART) grow();
+    else again();
+  }, [arrived, partial, order, shelf, grow, again]);
   const sizes = useMemo(() => new Map(shelf?.groups), [shelf?.groups]);
   // A new choice starts at the top, not where the last list was left.
   const top = useRef<HTMLDivElement>(null);
@@ -150,6 +170,7 @@ export function Discover({ overview, busy, run, ask }: Props) {
               : shelf.fitting === shelf.all
                 ? count(shelf.all, "skill")
                 : `${shelf.fitting.toLocaleString()} of ${count(shelf.all, "skill")}`}
+            {partial && !late && ". The rest of the list is on its way."}
           </p>
         </div>
         <div className="tools">
@@ -206,6 +227,11 @@ export function Discover({ overview, busy, run, ask }: Props) {
         <div className="library-note">
           <Notice icon={Alert02Icon} title="Something could not be loaded" lines={[problem]} />
           <button onClick={again}>Try again</button>
+        </div>
+      )}
+      {late && (
+        <div className="library-note">
+          <Notice icon={Alert02Icon} title="This list is not complete" lines={[`The newest one could not be loaded: ${late}`]} />
         </div>
       )}
       {ADDRESS.test(text) && (

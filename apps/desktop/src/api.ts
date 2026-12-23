@@ -10,6 +10,12 @@ import type {
   Offer,
   Overview,
   PlanView,
+  PluginPlanView,
+  PluginQuery,
+  PluginRequest,
+  Plugins,
+  PluginShelf,
+  PluginSigns,
   ProjectView,
   Query,
   Relation,
@@ -59,6 +65,8 @@ export const api = {
   deleteLink: (path: string) => invoke<void>("delete_link", { path }),
   /** Some of all the skills there are, and how many there would be. */
   discover: (query: Query) => invoke<Shelf>("discover", { query }),
+  /** Fetches the list with every skill, which can take minutes. */
+  wholeList: () => invoke<void>("whole_list"),
   relations: () => invoke<Relation[]>("relations"),
   adoptExact: () => invoke<Adopted>("adopt_exact"),
   sources: () => invoke<Source[]>("sources"),
@@ -81,6 +89,15 @@ export const api = {
   applyServer: (id: number, allowCritical: boolean, also: string[]) =>
     invoke<void>("apply_server", { id, allowCritical, also }),
   undoServer: () => invoke<string>("undo_server"),
+  plugins: () => invoke<Plugins>("plugins"),
+  /** Reads every file of every plugin. */
+  pluginSigns: () => invoke<PluginSigns[]>("plugin_signs"),
+  discoverPlugins: (query: PluginQuery) => invoke<PluginShelf>("discover_plugins", { query }),
+  planPlugin: (request: PluginRequest) => invoke<PluginPlanView>("plan_plugin", { request }),
+  /** The agent does it, which can take minutes. Returns files that are not as they were shown. */
+  applyPlugin: (id: number, allowCritical: boolean) => invoke<string[]>("apply_plugin", { id, allowCritical }),
+  revealPlugin: (agent: string, id: string) => invoke<void>("reveal_plugin", { agent, id }),
+  openConnectors: (agent: string) => invoke<void>("open_connectors", { agent }),
 };
 
 /** Runs one thing at a time and shows what went wrong, if anything. */

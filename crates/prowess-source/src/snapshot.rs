@@ -249,6 +249,21 @@ impl Snapshot {
 
     /// Loads all files of the skill at `path`, applying every safety check.
     pub fn load(&self, path: &str) -> Result<FileSet, SourceError> {
+        if let Place::Git { entries, .. } = &self.place {
+            let file = if path.is_empty() {
+                SKILL_FILE.to_string()
+            } else {
+                format!("{path}/{SKILL_FILE}")
+            };
+            if !entries.iter().any(|entry| entry.path == file) {
+                return Err(SourceError::NoSkillAt(path.into()));
+            }
+        }
+        self.load_folder(path)
+    }
+
+    /// Like `load`, for a folder that need not be a skill.
+    pub fn load_folder(&self, path: &str) -> Result<FileSet, SourceError> {
         let (git, repo, entries) = match &self.place {
             Place::Local(root) => return Ok(FileSet::from_dir(&root.join(path), &self.limits)?),
             Place::Web(site) => return site.load(path, &self.limits),
@@ -265,8 +280,8 @@ impl Snapshot {
             .filter_map(|entry| Some((entry.path.strip_prefix(&prefix)?, entry)))
             .filter(|(rel, _)| !rel.split('/').any(is_ignored_component))
             .collect();
-        if !inside.contains_key(SKILL_FILE) {
-            return Err(SourceError::NoSkillAt(path.into()));
+        if inside.is_empty() {
+            return Err(SourceError::NothingAt(path.into()));
         }
         // Checked before any content is downloaded or read, as far as possible:
         // a server does not say how large a file is before sending it.

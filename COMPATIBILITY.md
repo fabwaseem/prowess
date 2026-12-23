@@ -60,7 +60,8 @@ Notes:
 | `allowed-tools` | Preserved; experimental in the specification, enforcement varies |
 | Metadata conversion between agents | Not needed for the agents above; not implemented |
 | MCP servers | [Supported](#mcp-servers) |
-| Hooks, plugins | Not supported |
+| Plugins | [Supported](#plugins) |
+| Hooks outside of plugins | Not supported |
 
 ## MCP servers
 
@@ -76,6 +77,23 @@ Notes:
 | Cursor | `~/.cursor/mcp.json` | `.cursor/mcp.json` | No | By documentation only |
 
 *Checked* on 2026-12-23 means that the real program listed or connected to a server that Prowess had added, with its variables. `scripts/verify-servers.sh` repeats this in a container for Codex, Copilot, Gemini and Cline. Roo Code is archived, so servers are not offered for it.
+
+## Plugins
+
+| Agent | List | On and off | Install, update, remove | Checked |
+|---|---|---|---|---|
+| Claude Code | Yes | Yes | Yes, for the user or a project | 2.1.337, Windows |
+| OpenAI Codex | Yes | Yes, in `config.toml` | Yes | 0.165 alpha, Windows |
+| GitHub Copilot | Yes | Yes | Yes | 1.0.129, Windows |
+| Gemini CLI (extensions) | Yes | Yes | Yes | 0.74.1, Windows |
+| OpenCode | Yes | No | No | By documentation only |
+
+*Checked* on 2026-12-23 means that the real program did what Prowess asked, in a home folder of its own. `crates/prowess-engine/tests/plugins.rs` repeats it for every agent on the search path, and CI has all four.
+
+- **Online accounts:** plugins that Claude or ChatGPT bring along from your account are listed. They can only be changed there, and so can connectors: neither has an interface for other programs.
+- **Copilot:** a plugin from a marketplace in a local folder is used where it is. Removing it only turns it off.
+- **Gemini CLI:** ignores extensions that its own command has not installed.
+- **Claude Code:** downloads its official marketplace again before it installs from it, which takes minutes on a slow connection.
 
 ## Choosing where to install
 

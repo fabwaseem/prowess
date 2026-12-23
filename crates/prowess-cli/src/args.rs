@@ -297,6 +297,9 @@ The agent cannot install, change or remove anything. What it suggests waits in
     /// Manage the MCP servers of your agents
     #[command(subcommand, visible_alias = "servers")]
     Server(ServerCommand),
+    /// Manage the plugins of your agents
+    #[command(subcommand, visible_alias = "plugins")]
+    Plugin(PluginCommand),
     /// List the skills that agents suggested, and accept or dismiss them
     Suggestions {
         #[command(subcommand)]
@@ -463,6 +466,85 @@ unless you give them with --set, --env or --header.")]
     },
 }
 
+#[derive(Debug, Subcommand)]
+pub enum PluginCommand {
+    /// List the plugins of every agent, and what is in them
+    List {
+        /// Only of these agents
+        #[arg(short, long, value_delimiter = ',')]
+        agent: Vec<String>,
+    },
+    /// Search the plugins that can be installed
+    Search {
+        words: Vec<String>,
+        /// Only for these agents [default: those found on this computer]
+        #[arg(short, long, value_delimiter = ',')]
+        agent: Vec<String>,
+        #[arg(long, default_value_t = 20)]
+        limit: usize,
+    },
+    /// Show what is in an installed plugin, and its danger signs
+    Show {
+        /// As in `plugin list`
+        id: String,
+        /// Whose, if several agents have it
+        #[arg(short, long)]
+        agent: Option<String>,
+    },
+    /// Look into a plugin, then let the agent install it
+    Install {
+        /// A name from `plugin search`, as in name@marketplace
+        id: String,
+        /// The agent that gets it, if there are several with this name
+        #[arg(short, long)]
+        agent: Option<String>,
+        /// For all your projects, for everybody in this one, or only for you in this one
+        #[arg(long, value_enum, default_value_t = ReachArg::User)]
+        scope: ReachArg,
+        /// Go ahead despite critical security findings
+        #[arg(long)]
+        allow_critical: bool,
+        #[command(flatten)]
+        approval: ApprovalArgs,
+    },
+    /// Turn a plugin on
+    Enable(PluginArgs),
+    /// Turn a plugin off without removing it
+    Disable(PluginArgs),
+    /// Let the agent remove a plugin
+    Remove(PluginArgs),
+    /// Let the agent update a plugin
+    Update(PluginArgs),
+}
+
+#[derive(Debug, Args)]
+pub struct PluginArgs {
+    /// As in `plugin list`
+    pub id: String,
+    /// Whose, if several agents have it
+    #[arg(short, long)]
+    pub agent: Option<String>,
+    #[command(flatten)]
+    pub approval: ApprovalArgs,
+}
+
+#[derive(Debug, Args)]
+pub struct ApprovalArgs {
+    /// Do not ask for confirmation
+    #[arg(short, long)]
+    pub yes: bool,
+    /// Show what would happen and stop
+    #[arg(long)]
+    pub dry_run: bool,
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+pub enum ReachArg {
+    User,
+    Project,
+    Local,
+}
+
 #[derive(Debug, Args)]
 pub struct AddServer {
     /// A name from the registry, an https address, or your name for what follows
@@ -555,6 +637,7 @@ impl Command {
             Self::Pack { .. } => "pack",
             Self::Mcp => "mcp",
             Self::Server(_) => "server",
+            Self::Plugin(_) => "plugin",
             Self::Suggestions { .. } => "suggestions",
             #[cfg(windows)]
             Self::Path { .. } => "path",
