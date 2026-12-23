@@ -11,6 +11,7 @@ mod cost;
 mod desk;
 mod discover;
 mod instructions;
+mod link;
 mod look;
 mod own;
 mod plugins;
@@ -604,10 +605,18 @@ fn main() {
         std::process::exit(1);
     };
     let result = tauri::Builder::default()
+        // The first of all, so that a second start does nothing else.
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            link::show(app);
+        }))
+        .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .manage(Desk::new(engine))
-        .setup(|app| Ok(update::set_up(app.handle())?))
+        .setup(|app| {
+            link::set_up(app.handle());
+            Ok(update::set_up(app.handle())?)
+        })
         .invoke_handler(tauri::generate_handler![
             dress_window,
             update::app_info,
@@ -641,6 +650,7 @@ fn main() {
             look_in_file,
             stop,
             report,
+            link::take_link,
             add_own_agent,
             remove_own_agent,
             save_setup,

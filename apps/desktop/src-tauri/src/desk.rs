@@ -5,6 +5,7 @@
 //! each call goes to the engine, the same one the command line uses.
 
 use crate::discover::Shelves;
+use crate::link::Linked;
 use crate::look::Seen;
 use crate::plugins::PluginShelves;
 use crate::server_shelf::ServerShelves;
@@ -55,6 +56,8 @@ pub(crate) struct State {
     pub offers: Vec<prowess_servers::Offer>,
     pub pending_plugins: Vec<(u32, PluginPlan, ScopeContext)>,
     pub pending_set: Option<(u32, SetPlan, ScopeContext)>,
+    /// What a link named, until the window takes it.
+    pub link: Option<Linked>,
     pub pending_setup: Option<(u32, SetupPlan)>,
     pub pending_guide: Option<(u32, SharePlan, ScopeContext)>,
     /// Every plugin that can be installed, once somebody looked.
@@ -231,6 +234,14 @@ impl Desk {
     }
 
     /// Whom to install for from now on. None means those on this computer.
+    pub fn keep_link(&self, linked: Linked) {
+        self.state().link = Some(linked);
+    }
+
+    pub fn take_link(&self) -> Option<Linked> {
+        self.state().link.take()
+    }
+
     /// Describes a program that Prowess does not know.
     pub fn add_own_agent(&self, own: OwnAgent) -> Answer<()> {
         let _changing = self.no_changes();

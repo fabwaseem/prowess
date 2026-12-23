@@ -48,6 +48,7 @@ import { applyTheme } from "./theme";
 import { recall, useRemember } from "./remembered";
 import { useAdoption } from "./useAdoption";
 import { useFirstStart } from "./useFirstStart";
+import { useLink } from "./useLink";
 import { useInstalled, useRisky } from "./useInstalled";
 import { type Chosen, keyOf } from "./usePluginPlan";
 import { useUpdates } from "./useUpdates";
@@ -298,6 +299,10 @@ export function App({ start = "Home" }: { start?: Page }) {
     open(page);
   }, [open]);
   const findServer = useCallback((name: string) => discover("Discover MCP servers", name), [discover]);
+  const linked = useLink((link) => {
+    if (link.kind === "skill") setWished({ name: link.name, description: "", source: link.source, path: link.name });
+    else discover(link.kind === "server" ? "Discover MCP servers" : "Discover plugins", link.kind === "server" ? link.name : link.name.replace(/@[^@]*$/, ""));
+  });
   const withServer = useMemo(() => new Set(relations.map((relation) => relation.skill)), [relations]);
 
   const test = useMemo(() => tester(scan, updates), [scan, updates]);
@@ -510,6 +515,7 @@ export function App({ start = "Home" }: { start?: Page }) {
       />
       {menu && <Menu {...menu} close={closeMenu} />}
       {plan && <PlanReview plan={plan} agents={overview?.agents ?? []} apply={apply} cancel={cancel} />}
+      {linked}
       {wished && overview && (
         <OfferDialog
           offer={wished}

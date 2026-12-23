@@ -16,6 +16,7 @@ import type {
   Health,
   MemberView,
   NewVersion,
+  Linked,
   Offer,
   Overview,
   PlanView,
@@ -102,6 +103,8 @@ export const api = {
   lookAt: (source: string) => invoke<Offer[]>("look_at", { source }),
   /** Nothing if the user chose no folder. */
   sets: () => invoke<Sets>("sets"),
+  /** What a link named, once. */
+  takeLink: () => invoke<Linked | null>("take_link"),
   addOwnAgent: (agent: OwnAgent) => invoke<void>("add_own_agent", { ...agent }),
   removeOwnAgent: (id: string) => invoke<void>("remove_own_agent", { id }),
   /** Nothing if the user chose no file. */

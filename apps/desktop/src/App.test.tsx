@@ -87,10 +87,12 @@ beforeEach(() => {
     const answer = answers[command];
     if (answer instanceof Error) throw answer.message;
     return typeof answer === "function" ? answer(args) : answer;
-  });
+  }, { shouldMockEvents: true });
 });
-afterEach(() => {
+afterEach(async () => {
   cleanup();
+  // What listened stops a moment later.
+  await new Promise((done) => setTimeout(done));
   clearMocks();
 });
 
@@ -1079,6 +1081,18 @@ test("a program that Prowess does not know is added as an agent", async () => {
   await user.type(screen.getByLabelText("Skills folder"), "~/.mytool/skills");
   await user.click(add);
   expect(asked("add_own_agent")).toEqual([{ name: "My Tool", skills: "~/.mytool/skills", variables: false }]);
+});
+
+test("a link shows a skill only after a yes", async () => {
+  const user = userEvent.setup();
+  answers.take_link = { kind: "skill", source: "github:someone/skills", name: "pdf" };
+  render(<App start="Home" />);
+  await screen.findByText("github.com/someone/skills");
+  expect(asked("inspect")).toEqual([]);
+  answers.take_link = null;
+  await user.click(screen.getByRole("button", { name: "Look at it" }));
+  await waitFor(() => expect(asked("inspect")).toEqual([{ source: "github:someone/skills", path: "pdf" }]));
+  expect(asked("apply")).toEqual([]);
 });
 
 test("a setup is saved, and loaded only after a look", async () => {

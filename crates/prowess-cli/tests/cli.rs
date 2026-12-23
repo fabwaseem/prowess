@@ -1336,7 +1336,7 @@ fn a_downloaded_archive_is_installed_and_may_be_deleted_afterwards() {
         .output()
         .unwrap();
     assert!(out.status.success());
-    world.json(&["install", "./x.skill", "--yes"], 0);
+    world.json(&["install", "./x.skill", "--yes", "-a", "claude"], 0);
     assert!(world.installed("a") && !world.installed("b"));
     fs::remove_file(packed).unwrap();
     // There is nowhere to look for a newer one, and that is no problem.

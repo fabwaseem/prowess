@@ -656,6 +656,7 @@ mod tests {
     use crate::instructions::{
         GuideChange, GuideFile, GuidePlan, GuideShare, GuideText, GuidedAgent, Guides,
     };
+    use crate::link::Linked;
     use crate::plugins::{
         PluginCard, PluginOrder, PluginParts, PluginPlanView, PluginQuery, PluginRequest,
         PluginRow, PluginShelf, PluginSigns, PluginSource, Plugins,
@@ -688,6 +689,7 @@ mod tests {
             WantedRow::decl(&config),
             WantedServer::decl(&config),
             WantedPlugin::decl(&config),
+            Linked::decl(&config),
             SetupSaved::decl(&config),
             SetupServer::decl(&config),
             SetupPlanView::decl(&config),

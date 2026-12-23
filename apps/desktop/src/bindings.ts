@@ -87,6 +87,8 @@ state: string, };
 
 export type WantedPlugin = { agent: string, id: string, isHere: boolean, };
 
+export type Linked = { "kind": "skill", source: string, name: string, } | { "kind": "server", name: string, } | { "kind": "plugin", name: string, };
+
 export type SetupSaved = { path: string, skills: number, servers: number, plugins: number, sets: number, instructions: Array<string>, 
 /**
  * Skills whose files are in it, because they exist only here.

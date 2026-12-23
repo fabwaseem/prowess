@@ -24,6 +24,15 @@
       "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'"
     }
   },
+  "plugins": {
+    "deep-link": {
+      "desktop": {
+        "schemes": [
+          "prowess"
+        ]
+      }
+    }
+  },
   "bundle": {
     "active": true,
     "targets": [

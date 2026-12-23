@@ -310,6 +310,7 @@ No usage data. The lists of skills and MCP servers are files on GitHub, the same
 
 - [Features](FEATURES.md) and [roadmap](ROADMAP.md)
 - [Project file and policies](docs/PROJECT-FILE.md)
+- [Links that open Prowess](docs/LINKS.md)
 - [Compatibility](COMPATIBILITY.md)
 - [Exit codes and JSON output](API.md)
 - [Architecture](ARCHITECTURE.md) and [decisions](DECISIONS.md)
