@@ -4,9 +4,11 @@
 import { clearMocks, mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import axe from "axe-core";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import windows from "../packaging/try-windows.ps1?raw";
 import { App } from "./App";
+import type { Page } from "./place";
 import type { Plugins, ServerCard, ServerShelf, PluginCard, PluginParts, PluginPlanView, PluginRow, Scanned, AgentRow, Details, Overview, PlanView, Query, Shelf, ShelfSkill, SkillRow } from "./bindings";
 
 const agent = (id: string, name: string, found: boolean): AgentRow => ({
@@ -412,7 +414,7 @@ test("a set is switched to only after what changes was shown", async () => {
   answers.plan_set = { id: 9, name: "Writing", changes: [{ ...plugin, on: true }], left: ["old is not installed here"], critical: [], refused: [] };
   render(<App start="Sets" />);
   expect(await screen.findByText("Partly on")).toBeTruthy();
-  await user.click(screen.getByRole("button", { name: "Only Writing" }));
+  await user.click(screen.getByRole("button", { name: "Use only this: Writing" }));
   const dialog = await screen.findByRole("dialog");
   expect(within(dialog).getByText("Turns on")).toBeTruthy();
   expect(within(dialog).getByText("old is not installed here")).toBeTruthy();
@@ -1364,7 +1366,7 @@ test("a set is shared, and one from somebody else is loaded", async () => {
   answers.share_set = { path: "C:/x/set.tar.gz", skills: 1, servers: 0, plugins: 0, sets: 1, instructions: [], own: [], keys: [], left: [] };
   render(<App start="Sets" />);
   expect(await screen.findByRole("button", { name: "Load a shared set" })).toBeTruthy();
-  await user.click(screen.getByRole("button", { name: "Share Writing" }));
+  await user.click(await screen.findByRole("button", { name: "Share Writing" }));
   expect(await screen.findByRole("dialog", { name: "The set is ready to share" })).toBeTruthy();
   expect(asked("share_set")).toEqual([{ name: "Writing" }]);
 });
@@ -1634,4 +1636,26 @@ test("many agents fit in one dropdown, and only installed ones are in it", async
   await user.click(within(menu).getByRole("menuitemradio", { name: /Seven/ }));
   expect(screen.getByRole("button", { name: "pdf" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "mine" })).toBeNull();
+});
+
+const PAGES: Page[] = [
+  "Home", "Skills", "MCP servers", "Plugins", "Discover skills", "Discover MCP servers", "Discover plugins", "Instructions", "Sets", "Agents",
+  "Project", "Context", "Safety", "Health", "History", "Settings",
+];
+
+test.each(PAGES)("a screen reader can tell what is on the page %s", async (page) => {
+  const member = { kind: "skill", name: "tone", agent: null, on: true };
+  Object.assign(answers, {
+    servers, plugins: { plugins: [pluginRow("tool")], agents: [["claude-code", true]], unreadable: [] },
+    project: { file: "C:/work/shop/prowess.toml", exists: false, policy: false, wanted: [], unlisted: [], unlistedServers: [], servers: [], plugins: [], others: [] },
+    overview: page === "Project" ? { ...overview, project: "C:/work/shop" } : overview, updates: [], discover: shelf([shelfSkill("a", 3)]),
+    sets: { choices: [member], sets: [{ name: "Writing", on: true, members: [member] }] }, guides: { files: [], changes: [], agents: [] },
+  });
+  render(<App start={page} />);
+  await screen.findByRole("heading", { level: 1 });
+  const { violations } = await axe.run(document.body, {
+    // jsdom draws nothing, so it knows no colours. The title is in index.html.
+    rules: { "color-contrast": { enabled: false }, "document-title": { enabled: false }, "html-has-lang": { enabled: false } },
+  });
+  expect(violations.flatMap(({ id, nodes }) => nodes.map(({ html }) => `${id}: ${html.slice(0, 160)}`))).toEqual([]);
 });

@@ -215,7 +215,7 @@ function Kind({ page, find, size, risky, note, open, children }: KindProps) {
         <button aria-label={`Show your ${page}`} onClick={() => open(page)}>
           Show
         </button>
-        <button className={size === 0 ? "primary" : undefined} aria-label={find} onClick={() => open(find)}>
+        <button className={size === 0 ? "primary" : undefined} aria-label={`Find more: ${find}`} onClick={() => open(find)}>
           Find more
         </button>
       </div>

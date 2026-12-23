@@ -126,7 +126,7 @@ export function Sets({ overview, reads, busy, run, changed }: Props) {
               </div>
               <Members of={set.members} />
               <div className="set-tools">
-                <button className="primary" disabled={busy || nothing} aria-label={`Only ${set.name}`} title="Turns this on, and off what only other sets have" onClick={() => ask(set, "only")}>
+                <button className="primary" disabled={busy || nothing} aria-label={`Use only this: ${set.name}`} title="Turns this on, and off what only other sets have" onClick={() => ask(set, "only")}>
                   Use only this
                 </button>
                 <button disabled={busy || nothing || set.on === true} aria-label={`Turn on ${set.name}`} onClick={() => ask(set, "on")}>

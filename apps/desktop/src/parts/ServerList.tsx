@@ -52,8 +52,9 @@ export function ServerList({ servers, agents, able, selected, busy, ask, show, c
             Name
           </span>
           {agents.map((agent) => (
-            <span role="columnheader" className="by-agent" key={agent.id} title={agent.name} aria-label={agent.name}>
+            <span role="columnheader" className="by-agent" key={agent.id} title={agent.name}>
               <AgentIcon id={agent.id} size={16} />
+              <span className="unseen">{agent.name}</span>
             </span>
           ))}
         </div>

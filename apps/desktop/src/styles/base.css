@@ -157,3 +157,6 @@ kbd { padding: 1px 5px; border: 1px solid var(--line); border-radius: 5px; backg
 .hljs-meta, .hljs-deletion { color: light-dark(#8a4600, #ffbe7a); }
 .hljs-strong { font-weight: 700; }
 .hljs-emphasis { font-style: italic; }
+
+/* Only for screen readers. */
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
