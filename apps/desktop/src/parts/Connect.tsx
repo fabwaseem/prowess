@@ -8,12 +8,14 @@ const waysFor = (command: string) => [
   {
     name: "Claude Code",
     how: "Run this in a terminal.",
+    language: "bash",
     text: `claude mcp add prowess -- ${command.includes(" ") ? `"${command}"` : command} mcp`,
   },
   {
     name: "Other agents",
-    how: "Many read this from their MCP settings.",
-    text: `{ "mcpServers": { "prowess": { "command": ${JSON.stringify(command)}, "args": ["mcp"] } } }`,
+    how: "Add this to the agent's MCP settings.",
+    language: "json",
+    text: JSON.stringify({ mcpServers: { prowess: { command, args: ["mcp"] } } }, null, 2),
   },
 ];
 
@@ -21,6 +23,7 @@ const waysFor = (command: string) => [
 export function Connect({ run }: { run: Run }) {
   /** Nothing if the command line is not on this computer. */
   const [command, setCommand] = useState<string | null>("prowess");
+  const [chosen, choose] = useState(0);
   useEffect(() => {
     // Without an answer, the usual name is as good as any.
     api.appInfo().then((info) => setCommand(info.command), () => undefined);
@@ -30,35 +33,41 @@ export function Connect({ run }: { run: Run }) {
       await navigator.clipboard.writeText(text);
       return "Copied.";
     });
+  const ways = waysFor(command ?? "prowess");
+  const way = ways[chosen]!;
   return (
-    <section className="connect">
-      <h2>Let agents suggest skills</h2>
-      <p className="soft">
-        A connected agent can search your sources and ask for a skill. It cannot install anything: you see each request
-        here and decide.
+    <section className="connect" aria-labelledby="connect">
+      <div>
+        <h2 id="connect">Let agents suggest skills</h2>
+        <p className="soft">
+          A connected agent can search your sources and ask for a skill. It cannot install anything: each request comes
+          to Home, where you decide.
+        </p>
         {command === null && (
-          <>
-            {" "}
+          <p className="soft">
             This needs the <code>prowess</code> command line, which was not found on this computer.
-          </>
+          </p>
         )}
-      </p>
-      <ul>
-        {waysFor(command ?? "prowess").map(({ name, how, text }) => (
-          <li key={name}>
-            <div>
-              <b>{name}</b>
-              <small className="soft">{how}</small>
-            </div>
-            <code>
-              <Code text={text} language={text.startsWith("{") ? "json" : "bash"} />
-            </code>
-            <button className="square" aria-label={`Copy for ${name}`} title="Copy" onClick={() => copy(text)}>
-              <Icon of={Copy01Icon} size={16} />
-            </button>
-          </li>
-        ))}
-      </ul>
+      </div>
+      <div className="connect-how">
+        <div>
+          <div className="segments" role="group" aria-label="Connect">
+            {ways.map(({ name }, at) => (
+              <button key={name} aria-pressed={at === chosen} onClick={() => choose(at)}>
+                {name}
+              </button>
+            ))}
+          </div>
+          <small>{way.how}</small>
+          <button aria-label={`Copy for ${way.name}`} onClick={() => copy(way.text)}>
+            <Icon of={Copy01Icon} size={15} />
+            Copy
+          </button>
+        </div>
+        <pre tabIndex={0}>
+          <Code text={way.text} language={way.language} />
+        </pre>
+      </div>
     </section>
   );
 }

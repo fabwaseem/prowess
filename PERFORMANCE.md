@@ -46,7 +46,7 @@ Median of 21 runs from Git Bash, where starting any program at all takes 50 ms. 
 
 ### The app
 
-2026-12-23, version 0.6.1, on the same computer: 7 skills with 2,100 files, one of them with 1,631, and 38 plugins with 8,500 files. All files were in the system's memory already; right after a start of the computer the old way took many seconds.
+2026-12-23, version 0.6.2, on the same computer: 7 skills with 2,100 files, one of them with 1,631, and 38 plugins with 8,500 files. All files were in the system's memory already; right after a start of the computer the old way took many seconds.
 
 | What | Before | Now |
 |---|---|---|

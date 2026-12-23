@@ -56,7 +56,7 @@ Test-Command
 if (-not (Get-List).StartsWith($listBefore)) { throw 'the other folders were changed' }
 'Terminals find the command line.'
 Start-Process $exe
-[void](Need-Button 'All skills*')
+[void](Need-Button 'Show your Skills')
 Shot 'windows'
 'It starts.'
 
@@ -67,7 +67,7 @@ if ($Site) {
     Start-Process $exe
     Press (Need-Button 'Settings')
     # It looks by itself after four seconds, and this asks again.
-    Press (Need-Button 'Look for one now')
+    Press (Need-Button 'Check now')
     if (Find-Button 'Prowess * is ready' 15) { throw "$($bad.Name) was accepted" }
     Shot $bad.BaseName
     "$($bad.Name) was refused."

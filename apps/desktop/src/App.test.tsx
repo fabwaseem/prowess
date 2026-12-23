@@ -2,6 +2,7 @@ import { clearMocks, mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import windows from "../packaging/try-windows.ps1?raw";
 import { App } from "./App";
 import type { Plugins, ServerCard, ServerShelf, PluginCard, PluginParts, PluginPlanView, PluginRow, Scanned, AgentRow, Details, Overview, PlanView, Query, Shelf, ShelfSkill, SkillRow } from "./bindings";
 
@@ -228,7 +229,7 @@ test("does not take over anything when that is turned off", async () => {
   await screen.findByRole("button", { name: "mine" });
   expect(asked("adopt_exact")).toEqual([]);
   await user.keyboard("{Control>},{/Control}");
-  await user.click(await screen.findByRole("switch", { name: "Look after them by itself" }));
+  await user.click(await screen.findByRole("switch", { name: "Manage skills from other tools" }));
   await vi.waitFor(() => expect(asked("adopt_exact").length).toBe(1));
 });
 
@@ -485,6 +486,7 @@ test("agents are told where the command line is if a terminal would not find it"
   const { container } = render(<App start="Skills" />);
   await user.click(await screen.findByRole("button", { name: /^Agents/ }));
   await vi.waitFor(() => expect(container.textContent).toContain('claude mcp add prowess -- "C:\\My Apps\\prowess.exe" mcp'));
+  await user.click(screen.getByRole("button", { name: "Other agents" }));
   expect(container.textContent).toContain('"command": "C:\\\\My Apps\\\\prowess.exe"');
 });
 
@@ -696,7 +698,7 @@ test("the licences of what is inside can be read", async () => {
   answers.licences = "react 19 (MIT)";
   render(<App start="Skills" />);
   await user.click(await screen.findByRole("button", { name: "Settings" }));
-  await user.click(screen.getByRole("button", { name: "Show their licences" }));
+  await user.click(screen.getByRole("button", { name: "Show licences" }));
   expect(within(await screen.findByRole("dialog", { name: "Licences" })).getByText("react 19 (MIT)")).toBeTruthy();
 });
 
@@ -734,10 +736,10 @@ test("looking for new versions can be turned off, and copies built from source n
   answers.fetch_update = null;
   render(<App start="Skills" />);
   await user.click(await screen.findByRole("button", { name: "Settings" }));
-  expect(screen.getByRole<HTMLInputElement>("switch", { name: "Download new versions by itself" }).checked).toBe(false);
+  expect(screen.getByRole<HTMLInputElement>("switch", { name: "Download new versions automatically" }).checked).toBe(false);
   await vi.advanceTimersByTimeAsync(5000);
   expect(asked("fetch_update").length).toBe(0);
-  await user.click(screen.getByRole("button", { name: "Look for one now" }));
+  await user.click(screen.getByRole("button", { name: "Check now" }));
   expect(await screen.findByText("You have the newest version.")).toBeTruthy();
   vi.useRealTimers();
 });
@@ -957,4 +959,53 @@ test("what another version has kept is not used", async () => {
   localStorage.setItem("shown", JSON.stringify({ version: "0.0.1", shown: { overview: { skills: 5 } } }));
   render(<App />);
   expect(await screen.findByRole("region", { name: "Your Skills" })).toBeTruthy();
+});
+
+test("the agents page is short, and says more about one agent when asked", async () => {
+  const user = userEvent.setup();
+  answers.overview = {
+    ...overview,
+    agents: [{ ...agent("claude-code", "Claude Code", true), settings: "C:/me/.claude" }, agent("codex", "OpenAI Codex", true), agent("cursor", "Cursor", false)],
+  };
+  render(<App start="Agents" />);
+  const mine = await screen.findByRole("table", { name: "Your agents" });
+  expect(within(mine).queryByText("Cursor")).toBeNull();
+  // The only one that gets new installs has to stay.
+  expect(within(mine).getByRole<HTMLInputElement>("switch", { name: "Install for Claude Code by default" }).disabled).toBe(true);
+  await user.click(within(mine).getByRole("switch", { name: "Install for OpenAI Codex by default" }));
+  expect(asked("choose_agents")).toEqual([{ ids: ["claude-code", "codex"] }]);
+
+  expect(screen.queryByText("C:/me/.claude")).toBeNull();
+  await user.click(within(mine).getByRole("button", { name: "Claude Code" }));
+  expect(screen.getByText("C:/me/.claude")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Show its skills" }));
+  expect(screen.getByRole("heading", { level: 1, name: "Claude Code" })).toBeTruthy();
+});
+
+test("a page starts at its top, wherever the last one was", async () => {
+  const user = userEvent.setup();
+  render(<App start="Agents" />);
+  await screen.findByRole("table", { name: "Your agents" });
+  const box = screen.getByRole("main");
+  box.scrollTop = 200;
+  await user.click(screen.getByRole("button", { name: "Settings" }));
+  expect(box.scrollTop).toBe(0);
+});
+
+test("the buttons that a release is tried with exist", async () => {
+  const user = userEvent.setup();
+  answers.app_info = { version: "0.1.0", updates: true };
+  answers.fetch_update = { version: "0.2.0", notes: "" };
+  const names = new Set([...windows.matchAll(/Need-Button '([^']+)'/g)].map(([, name]) => name!));
+  const need = async (name: string) => {
+    expect(names.delete(name)).toBe(true);
+    return screen.findByRole("button", { name });
+  };
+  render(<App />);
+  await need("Show your Skills");
+  await user.click(await need("Settings"));
+  await user.click(await need("Check now"));
+  await user.click(await screen.findByRole("button", { name: "Prowess 0.2.0 is ready" }));
+  await need("Update and restart");
+  expect([...names]).toEqual([]);
 });

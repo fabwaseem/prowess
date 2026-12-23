@@ -7,7 +7,7 @@ import {
   Refresh01Icon,
   Sun03Icon,
 } from "@hugeicons/core-free-icons";
-import { type MouseEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { type MouseEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { api, count, type Run } from "./api";
 import type { Offer, PlanView, Request, SkillRow, Update } from "./bindings";
 import { Agents } from "./pages/Agents";
@@ -161,6 +161,11 @@ export function App({ start = "Home" }: { start?: Page }) {
       window.removeEventListener("contextmenu", plain);
     };
   }, [open, project, reload, run, step]);
+  // All pages scroll in the same box, and each starts at its top.
+  const box = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (box.current) box.current.scrollTop = 0;
+  }, [place]);
   useEffect(() => localStorage.setItem(SIDEBAR, sidebar ? "shown" : "hidden"), [sidebar]);
 
   // Good news goes by itself; a problem stays until it is read.
@@ -324,7 +329,7 @@ export function App({ start = "Home" }: { start?: Page }) {
         />
       )}
       <div className="stage">
-        <main>
+        <main ref={box}>
           {!overview && busy && <p className="nothing">Looking at what your agents have. Only the first time takes a moment.</p>}
           {overview && page === "Home" && (
             <Home
@@ -397,7 +402,7 @@ export function App({ start = "Home" }: { start?: Page }) {
               ? <PluginsPage key={`${overview.project} ${startPlugin}`} overview={overview} found={plugins} allSigns={signs} busy={!!busy} run={run} mark={mark} start={startPlugin} discover={() => open("Discover plugins")} changed={installed.pluginsChanged} />
               : <p className="nothing">Reading the plugins of your agents…</p>
           )}
-          {overview && page === "Agents" && <Agents overview={overview} servers={servers} plugins={plugins} busy={!!busy} run={run} choose={chooseAgents} />}
+          {overview && page === "Agents" && <Agents overview={overview} servers={servers} plugins={plugins} busy={!!busy} run={run} choose={chooseAgents} showSkills={(id) => go({ page: "Skills", filter: `agent:${id}` })} />}
           {page === "Health" && <HealthPage key={overview?.project} found={health} setFound={setHealth} run={run} busy={!!busy} />}
           {overview && page === "History" && (
             <History changes={overview.history} servers={servers?.history ?? []} busy={!!busy} undo={() => ask({ kind: "undo" })} undoServer={undoServer} />

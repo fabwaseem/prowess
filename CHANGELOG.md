@@ -4,15 +4,9 @@ Format: [Keep a Changelog](https://keepachangelog.com). Versioning: [SemVer](htt
 
 ## [Unreleased]
 
-## [0.6.1] - 2026-12-23
+## [0.6.2] - 2026-12-23
 
-### Changed
-- The app opens with what it showed last, and looks for changes behind that. Nothing is locked meanwhile.
-- The files of skills and plugins are read again only if one of them changed. Looking at everything takes milliseconds instead of seconds, above all after a start of the computer.
-- A skill with thousands of files opens at once, and so does each of its files.
-- Agents are found several times faster, in the app and on the command line.
-
-## [0.6.0] - 2026-12-23
+0.6.0 and 0.6.1 were not published. What they had is in here.
 
 ### Added
 - Home: skills, MCP servers and plugins side by side, what needs you, what each agent has, and the latest changes.
@@ -27,6 +21,15 @@ Format: [Keep a Changelog](https://keepachangelog.com). Versioning: [SemVer](htt
 - What you search for stays when you go from one Discover page to another.
 - Agents and the status bar count servers and plugins as well.
 - A server that is only called `mcp` in the registry gets the name of its publisher.
+- The app opens with what it showed last, and looks for changes behind that. Nothing is locked meanwhile.
+- The files of skills and plugins are read again only if one of them changed. Looking at everything takes milliseconds instead of seconds, above all after a start of the computer.
+- A skill with thousands of files opens at once, and so does each of its files.
+- Agents are found several times faster, in the app and on the command line.
+- Agents: a short table with one line for each agent. Its folders, settings and program show when you open it, and agents that are not on this computer are folded away.
+- Settings: grouped lines with what a setting does on the left and the control on the right.
+
+### Fixed
+- A page always opens at its top. It could open halfway down if the page before was scrolled.
 
 ## [0.5.0] - 2026-12-23
 

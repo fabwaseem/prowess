@@ -1,4 +1,5 @@
-import { Folder01Icon } from "@hugeicons/core-free-icons";
+import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
+import { Fragment, useId, useState } from "react";
 import { count, type Run } from "../api";
 import type { AgentRow, Overview, Plugins, Servers } from "../bindings";
 import { Connect } from "../parts/Connect";
@@ -11,61 +12,50 @@ interface Props {
   busy: boolean;
   run: Run;
   choose: (ids: string[]) => void;
+  showSkills: (id: string) => void;
 }
 
-export function Agents({ overview, servers, plugins, busy, run, choose }: Props) {
-  const found = overview.agents.filter((agent) => agent.found);
-  const others = overview.agents.filter((agent) => !agent.found);
-  const { defaultAgents } = overview;
+export function Agents({ overview, servers, plugins, busy, run, choose, showSkills }: Props) {
+  const [open, setOpen] = useState<string>();
+  const { agents, skills, defaultAgents } = overview;
+  // One that gets new things belongs to the others, found or not.
+  const inUse = ({ id, found }: AgentRow) => found || defaultAgents.includes(id);
+  const used = agents.filter(inUse);
+  const rest = agents.filter((agent) => !inUse(agent));
+  const found = agents.filter((agent) => agent.found);
+  const all = found.length === defaultAgents.length && found.every(({ id }) => defaultAgents.includes(id));
 
-  const list = (agents: AgentRow[]) => (
-    <ul className="agents">
-      {agents.map((agent) => {
-        const skills = overview.skills.filter((skill) => skill.visibleTo.includes(agent.id)).length;
-        const others = [
-          count(servers?.servers.filter((server) => server.copies.some((copy) => copy.agent === agent.id)).length ?? 0, "MCP server"),
-          count(plugins?.plugins.filter((plugin) => plugin.agent === agent.id).length ?? 0, "plugin"),
-        ];
-        const byDefault = defaultAgents.includes(agent.id);
-        return (
-          <li key={agent.id} data-found={agent.found || undefined}>
-            <span className="agent-badge">
-              <AgentIcon id={agent.id} size={26} />
-            </span>
-            <div className="agent-text">
-              <h3>{agent.name}</h3>
-              <small>{agent.tested ? "Tested with the real program" : "Support is based on its documentation"}</small>
-            </div>
-            <span className="agent-count">
-              {[count(skills, "skill"), ...others].map((text) => (
-                <span key={text}>{text}</span>
-              ))}
-            </span>
-            <div className="agent-folders">
-              {agent.folders.map((folder) => (
-                <span key={folder}>
-                  <Icon of={Folder01Icon} size={14} />
-                  <code>{folder}</code>
-                </span>
-              ))}
-            </div>
-            <label className="switch">
-              <input
-                type="checkbox"
-                role="switch"
-                aria-label={`Install for ${agent.name} by default`}
-                disabled={busy || (byDefault && defaultAgents.length === 1)}
-                checked={byDefault}
-                onChange={() =>
-                  choose(byDefault ? defaultAgents.filter((id) => id !== agent.id) : [...defaultAgents, agent.id])
-                }
-              />
-              By default
-            </label>
-          </li>
-        );
-      })}
-    </ul>
+  const table = (rows: AgentRow[], label: string) => (
+    <table className="who agents" aria-label={label}>
+      <thead>
+        <tr>
+          <th scope="col">Agent</th>
+          <th scope="col">Skills</th>
+          <th scope="col">MCP servers</th>
+          <th scope="col">Plugins</th>
+          <th scope="col">New installs</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((agent) => (
+          <Row
+            key={agent.id}
+            agent={agent}
+            sizes={[
+              skills.filter((skill) => skill.visibleTo.includes(agent.id)).length,
+              servers?.servers.filter((server) => server.copies.some((copy) => copy.agent === agent.id)).length,
+              plugins?.plugins.filter((plugin) => plugin.agent === agent.id).length,
+            ]}
+            open={open === agent.id}
+            toggle={() => setOpen(open === agent.id ? undefined : agent.id)}
+            on={defaultAgents.includes(agent.id)}
+            fixed={busy || (defaultAgents.length === 1 && defaultAgents[0] === agent.id)}
+            set={(on) => choose(on ? [...defaultAgents, agent.id] : defaultAgents.filter((id) => id !== agent.id))}
+            showSkills={() => showSkills(agent.id)}
+          />
+        ))}
+      </tbody>
+    </table>
   );
 
   return (
@@ -73,22 +63,113 @@ export function Agents({ overview, servers, plugins, busy, run, choose }: Props)
       <div className="page-head">
         <div>
           <h1>Agents</h1>
-          <p className="soft">
-            {count(found.length, "agent")} found on this computer. New skills and MCP servers go to the ones switched on.
-          </p>
+          <p className="soft">{count(found.length, "agent")} found on this computer</p>
         </div>
-        <button disabled={busy} onClick={() => choose([])}>
-          Use all that are found
-        </button>
+        {found.length > 0 && !all && (
+          <button disabled={busy} onClick={() => choose([])}>
+            Turn on all found
+          </button>
+        )}
       </div>
-      {list(found)}
-      <Connect run={run} />
-      {others.length > 0 && (
-        <>
-          <h2>Not found here</h2>
-          {list(others)}
-        </>
+      {used.length > 0 ? table(used, "Your agents") : <p className="soft">No agent was found on this computer.</p>}
+      {rest.length > 0 && (
+        <details className="more-agents">
+          <summary>
+            <Icon of={ArrowRight01Icon} size={15} />
+            <span>{count(rest.length, "more agent")} supported, not found here</span>
+            <span className="more-icons" aria-hidden="true">
+              {rest.map(({ id }) => (
+                <AgentIcon key={id} id={id} size={16} />
+              ))}
+            </span>
+          </summary>
+          {table(rest, "Agents that were not found")}
+        </details>
       )}
+      <Connect run={run} />
     </div>
+  );
+}
+
+interface RowProps {
+  agent: AgentRow;
+  /** Skills, MCP servers and plugins. Not known until they were read. */
+  sizes: (number | undefined)[];
+  open: boolean;
+  toggle: () => void;
+  on: boolean;
+  /** The last one cannot be turned off. */
+  fixed: boolean;
+  set: (on: boolean) => void;
+  showSkills: () => void;
+}
+
+/** The numbers of one agent. Where its files are is shown on request. */
+function Row({ agent, sizes, open, toggle, on, fixed, set, showSkills }: RowProps) {
+  const { id, name, tested, program, settings, folders } = agent;
+  const more = useId();
+  return (
+    <Fragment>
+      <tr data-open={open || undefined}>
+        <th scope="row">
+          <button className="agent-name" aria-expanded={open} aria-controls={open ? more : undefined} onClick={toggle}>
+            <Icon of={ArrowRight01Icon} size={15} />
+            <AgentIcon id={id} size={20} />
+            {name}
+          </button>
+        </th>
+        {sizes.map((size, at) => (
+          <td key={at} data-none={size === 0 || undefined}>
+            {size?.toLocaleString()}
+          </td>
+        ))}
+        <td>
+          <label className="switch">
+            <input
+              type="checkbox"
+              role="switch"
+              aria-label={`Install for ${name} by default`}
+              title={fixed && on ? "At least one agent has to get new installs" : undefined}
+              disabled={fixed}
+              checked={on}
+              onChange={() => set(!on)}
+            />
+          </label>
+        </td>
+      </tr>
+      {open && (
+        <tr className="agent-more" id={more}>
+          <td colSpan={5}>
+            <dl>
+              <dt>Skill folders</dt>
+              <dd>
+                {folders.map((folder) => (
+                  <code key={folder}>{folder}</code>
+                ))}
+              </dd>
+              {settings && (
+                <>
+                  <dt>Settings</dt>
+                  <dd>
+                    <code>{settings}</code>
+                  </dd>
+                </>
+              )}
+              {program && (
+                <>
+                  <dt>Program</dt>
+                  <dd>
+                    <code>{program}</code>
+                  </dd>
+                </>
+              )}
+              <dt>Support</dt>
+              <dd>{tested ? "Tested with the real program" : "Based on its documentation"}</dd>
+            </dl>
+            {!!sizes[0] && <button onClick={showSkills}>Show its skills</button>}
+          </td>
+        </tr>
+      )}
+    </Fragment>
   );
 }
