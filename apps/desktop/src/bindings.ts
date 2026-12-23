@@ -661,6 +661,14 @@ export type OpinionView = { verdict: VerdictView, summary: string,
  */
 points: Array<[string, string]>, };
 
+export type PluginRecipe = { name: string, description: string, skills: Array<string>, servers: Array<string>, author: string, license: string, };
+
+export type MadePlugin = { 
+/**
+ * Environment variables that whoever installs it has to set.
+ */
+needs: Array<string>, notes: Array<string>, };
+
 export type KeptView = { agent: string, 
 /**
  * Something to do later, and not a memory.

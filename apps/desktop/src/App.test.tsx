@@ -1344,6 +1344,21 @@ test("what agents run by themselves is on the safety page", async () => {
   expect(within(part).getByText(/cannot be understood/)).toBeTruthy();
 });
 
+test("a set becomes a plugin", async () => {
+  const user = userEvent.setup();
+  const skill = { kind: "skill", name: "tone", agent: null, on: true };
+  answers.sets = { sets: [{ name: "My Writing!", on: true, members: [skill, { ...skill, kind: "server", name: "notes" }, { ...skill, name: "old", on: null }] }], choices: [] };
+  answers.make_plugin = { needs: ["NOTES_TOKEN"], notes: ["it has no licence yet"] };
+  render(<App start="Sets" />);
+  await user.click(await screen.findByRole("button", { name: "Make a plugin from My Writing!" }));
+  const go = screen.getByRole("button", { name: "Make" });
+  expect((go as HTMLButtonElement).disabled).toBe(true);
+  await user.type(screen.getByRole("textbox", { name: "What is it for?" }), "Texts");
+  await user.click(go);
+  expect(await screen.findByText(/has to set NOTES_TOKEN/)).toBeTruthy();
+  expect(asked("make_plugin")).toEqual([{ recipe: { name: "my-writing", description: "Texts", skills: ["tone"], servers: ["notes"], author: "", license: "" } }]);
+});
+
 test("a model is asked only after it was shown what it would read", async () => {
   const user = userEvent.setup();
   answers.servers = servers;

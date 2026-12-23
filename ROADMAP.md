@@ -83,7 +83,7 @@ This has not happened. The author chose to go on, so 0.9 was built on such guess
 
 *Make something good once, for every agent.*
 
-- **Make an Agent Plugin** (A1)
+- Built, not released: **make an Agent Plugin** (A1)
 - **Test a skill** with your own agent (A2)
 - Writing in the app (A3), publishing (A4), notes about what is new (A5), overlapping skills (S4), a quality score (F1), recommendations (F3), shared sets (F4), importers (M11)
 

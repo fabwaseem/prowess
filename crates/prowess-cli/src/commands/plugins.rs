@@ -11,7 +11,7 @@ use crate::failure::{Failure, Outcome, exit};
 use crate::ui::{BOLD, DIM, GREEN, YELLOW, clean, count, paint, path, severity, shorten};
 use prowess_agents::{detect, find};
 use prowess_engine::{
-    EngineError, Grain, PluginChange, PluginOffer, PluginPlan, ScopeContext, momentum,
+    EngineError, Grain, PluginChange, PluginOffer, PluginPlan, Recipe, ScopeContext, momentum,
 };
 use prowess_plugins::{Keeper, Parts, Place, Plugin, Reach, SHELVES, Sign};
 use serde_json::json;
@@ -25,6 +25,26 @@ impl App<'_> {
                 agent,
                 limit,
             } => self.search_plugins(&words, &agent, limit),
+            PluginCommand::New {
+                name,
+                description,
+                skill,
+                server,
+                author,
+                license,
+                out,
+                scope,
+            } => {
+                let recipe = Recipe {
+                    name,
+                    description,
+                    skills: skill,
+                    servers: server,
+                    author,
+                    license,
+                };
+                self.make_plugin(&recipe, &out, scope.global)
+            }
             PluginCommand::Show { id, agent } => self.show_plugin(&id, agent.as_deref()),
             PluginCommand::Install {
                 id,

@@ -753,6 +753,8 @@ mod tests {
             QuestionView::decl(&config),
             VerdictView::decl(&config),
             OpinionView::decl(&config),
+            crate::own::PluginRecipe::decl(&config),
+            crate::own::MadePlugin::decl(&config),
             KeptView::decl(&config),
             crate::servers::SafeKeys::decl(&config),
             TraceView::decl(&config),

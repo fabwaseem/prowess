@@ -4,10 +4,11 @@
 import { Add01Icon, Delete02Icon, Edit02Icon } from "@hugeicons/core-free-icons";
 import { useCallback, useEffect, useState } from "react";
 import { api, count, type Run } from "../api";
-import type { MemberView, Overview, SetPlanView, Sets as All, SetSwitch, SetView } from "../bindings";
+import type { MadePlugin, MemberView, Overview, PluginRecipe, SetPlanView, Sets as All, SetSwitch, SetView } from "../bindings";
 import { Dialog } from "../parts/Dialog";
 import { Empty } from "../parts/Empty";
 import { Icon } from "../parts/Icon";
+import { PluginMaker } from "../parts/PluginMaker";
 import { SetForm } from "../parts/SetForm";
 import { KIND_NAMES, Members, SetPlan } from "../parts/SetPlan";
 
@@ -34,6 +35,8 @@ export function Sets({ overview, reads, busy, run, changed }: Props) {
   const [form, setForm] = useState<{ set?: SetView }>();
   const [going, setGoing] = useState<SetView>();
   const [plan, setPlan] = useState<SetPlanView>();
+  const [making, setMaking] = useState<SetView>();
+  const [made, setMade] = useState<MadePlugin>();
   const read = useCallback(async () => setAll(await api.sets()), []);
   useEffect(() => {
     void run("Reading the sets", read);
@@ -56,6 +59,12 @@ export function Sets({ overview, reads, busy, run, changed }: Props) {
         await changed();
       }
       return "Done. Agents notice it when they start again.";
+    });
+
+  const makePlugin = (recipe: PluginRecipe) =>
+    void run("Making the plugin", async () => {
+      const done = await api.makePlugin(recipe);
+      if (done) setMade(done);
     });
 
   const make = (
@@ -112,6 +121,9 @@ export function Sets({ overview, reads, busy, run, changed }: Props) {
                 <button disabled={busy || nothing || set.on === false} aria-label={`Turn off ${set.name}`} onClick={() => ask(set, "off")}>
                   Turn off
                 </button>
+                <button disabled={busy || nothing} aria-label={`Make a plugin from ${set.name}`} onClick={() => setMaking(set)}>
+                  Make a plugin
+                </button>
               </div>
             </li>
           );
@@ -125,6 +137,32 @@ export function Sets({ overview, reads, busy, run, changed }: Props) {
           save={(name, members) => save(form.set, name, members)}
           close={() => setForm(undefined)}
         />
+      )}
+      {making && <PluginMaker set={making} make={makePlugin} close={() => setMaking(undefined)} />}
+      {made && (
+        <Dialog title="The plugin is made" close={() => setMade(undefined)}>
+          {(leave) => (
+            <>
+              <div className="plan">
+                <p>
+                  Put its folder into a repository of its own on GitHub. How others install it is in the documentation of their agent; in
+                  Claude Code it is <code>/plugin marketplace add owner/repository</code>.
+                </p>
+                {made.needs.length > 0 && <p>Whoever installs it has to set {made.needs.join(", ")}.</p>}
+                <ul className="plain">
+                  {made.notes.map((note) => (
+                    <li key={note}>{note}</li>
+                  ))}
+                </ul>
+              </div>
+              <footer>
+                <button className="primary" onClick={leave}>
+                  Done
+                </button>
+              </footer>
+            </>
+          )}
+        </Dialog>
       )}
       {plan && (
         <SetPlan

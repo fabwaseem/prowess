@@ -29,6 +29,8 @@ import type {
   Hooks,
   KeptView,
   SafeKeys,
+  MadePlugin,
+  PluginRecipe,
   ModelView,
   OpinionView,
   QuestionView,
@@ -147,6 +149,8 @@ export const api = {
   stop: () => invoke<boolean>("stop"),
   lookInFile: () => invoke<Offer[] | null>("look_in_file"),
   lookInFolder: () => invoke<Offer[] | null>("look_in_folder"),
+  /** `null` if no folder was chosen. */
+  makePlugin: (recipe: PluginRecipe) => invoke<MadePlugin | null>("make_plugin", { recipe }),
   createSkill: (name: string, description: string) => invoke<Offer[] | null>("create_skill", { name, description }),
   review: (id: string) => invoke<Offer>("review", { id }),
   dismiss: (id: string) => invoke<void>("dismiss", { id }),

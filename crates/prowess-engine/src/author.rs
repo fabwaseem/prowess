@@ -119,7 +119,7 @@ impl Engine {
     }
 }
 
-fn faults(files: &FileSet, folder: Option<&str>) -> impl Iterator<Item = String> {
+pub(crate) fn faults(files: &FileSet, folder: Option<&str>) -> impl Iterator<Item = String> {
     let broken = validate(files, folder)
         .into_iter()
         .filter(|issue| issue.level == IssueLevel::Error)

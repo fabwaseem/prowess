@@ -1663,6 +1663,69 @@ fn a_server_is_tried_only_after_a_yes() {
 }
 
 #[test]
+fn a_plugin_is_made_from_what_is_installed() {
+    let world = World::new();
+    assert_eq!(world.install(&["--all"]).code, 0);
+    let file = serde_json::json!({ "mcpServers": {
+        "notes": { "command": "npx", "args": ["-y", "notes-mcp@1.0.0"], "env": { "NOTES_TOKEN": "abcdefgh1234" } },
+        "web": { "type": "http", "url": "https://a.example/mcp", "headers": { "Authorization": "Bearer abcdefgh1234" } },
+        "open": { "type": "http", "url": "https://b.example/mcp" },
+        "mine": { "command": "/home/me/x" },
+    } });
+    world.write("project/.mcp.json", &file.to_string());
+    let new = |name: &str, more: &[&str]| {
+        world.run(
+            &[
+                &["plugin", "new", name, "-d", "For writing", "-o", "made"],
+                more,
+            ]
+            .concat(),
+        )
+    };
+    let all = ["--skill", "a,b", "--server", "notes,web,open"];
+    let made = new("writing", &all);
+    assert_eq!(made.code, 0, "{}", made.err);
+    assert!(made.out.contains("NOTES_TOKEN") && made.err.contains("licence"));
+    assert!(
+        made.err
+            .contains("web is only in the version for Claude Code")
+    );
+
+    let read = |path: &str| -> Value {
+        let text = fs::read_to_string(world.path("project/made/writing").join(path)).unwrap();
+        assert!(!text.contains("abcdefgh1234"), "a key in {path}");
+        serde_json::from_str(&text).unwrap()
+    };
+    assert_eq!(read("plugin.json")["name"], "writing");
+    assert_eq!(read(".claude-plugin/plugin.json")["version"], "0.1.0");
+    let shared = read("mcp.json")["mcpServers"].clone();
+    assert_eq!(shared["notes"]["env"], serde_json::json!({}));
+    assert_eq!(shared["open"]["type"], "streamable-http");
+    assert_eq!(shared["web"], Value::Null);
+    let claude = read(".mcp.json")["mcpServers"].clone();
+    assert_eq!(claude["notes"]["env"]["NOTES_TOKEN"], "${NOTES_TOKEN}");
+    assert!(
+        world
+            .path("project/made/writing/skills/b/SKILL.md")
+            .is_file()
+    );
+
+    let about = fs::read_to_string(world.path("project/made/writing/README.md")).unwrap();
+    assert!(about.contains("- `notes`") && about.contains("- `NOTES_TOKEN`"));
+
+    assert_eq!(new("writing", &all).code, 1, "it is already there");
+    for (name, more) in [
+        ("claude-writing", &["--skill", "a"][..]),
+        ("empty", &[]),
+        ("local", &["--server", "mine"]),
+        ("gone", &["--skill", "nobody"]),
+    ] {
+        assert_ne!(new(name, more).code, 0, "{name}");
+        assert!(!world.path("project/made").join(name).exists());
+    }
+}
+
+#[test]
 fn a_model_is_asked_only_after_a_yes() {
     let world = World::new();
     assert_eq!(world.install(&["--all"]).code, 0);

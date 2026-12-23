@@ -899,6 +899,33 @@ pub struct OpinionArgs {
 
 #[derive(Debug, Subcommand)]
 pub enum PluginCommand {
+    /// Make a plugin from skills and MCP servers that are installed here
+    ///
+    /// Writes a new folder that Claude Code can install, and agents that read
+    /// the shared format of agent-plugins.org. Keys are left out.
+    #[command(after_help = "Example:
+  prowess plugin new writing --description \"How we write\" --skill docs,tone --server notion")]
+    New {
+        name: String,
+        /// What it is for
+        #[arg(short, long)]
+        description: String,
+        #[arg(long, value_delimiter = ',')]
+        skill: Vec<String>,
+        #[arg(long, value_delimiter = ',')]
+        server: Vec<String>,
+        /// Your name, or that of your organisation
+        #[arg(long)]
+        author: Option<String>,
+        /// Such as MIT
+        #[arg(long)]
+        license: Option<String>,
+        /// Where the new folder goes
+        #[arg(short, long, default_value = ".")]
+        out: PathBuf,
+        #[command(flatten)]
+        scope: ScopeArg,
+    },
     /// List the plugins of every agent, and what is in them
     List {
         /// Only of these agents

@@ -6,11 +6,35 @@
 use crate::desk::{Answer, Desk, display, offers, remote, say};
 use crate::view::Offer;
 use prowess_core::is_valid_name;
-use prowess_engine::{EngineError, create_skill};
+use prowess_engine::{EngineError, Recipe, create_skill};
 use prowess_source::{Origin, Requested, SourceSpec};
+use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
+use ts_rs::TS;
 
 /// Checked before anyone has to choose a folder.
+/// What the window wants in a new plugin.
+#[derive(Debug, Clone, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct PluginRecipe {
+    pub name: String,
+    pub description: String,
+    pub skills: Vec<String>,
+    pub servers: Vec<String>,
+    pub author: String,
+    pub license: String,
+}
+
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct MadePlugin {
+    #[serde(skip)]
+    pub folder: PathBuf,
+    /// Environment variables that whoever installs it has to set.
+    pub needs: Vec<String>,
+    pub notes: Vec<String>,
+}
+
 pub fn check_name(name: &str) -> Answer<()> {
     if is_valid_name(name) {
         Ok(())
@@ -68,6 +92,24 @@ impl Desk {
         let folder = create_skill(parent, name, description).map_err(say)?;
         let offers = self.look_in(&folder)?;
         Ok((folder, offers))
+    }
+
+    pub fn make_plugin(&self, parent: &Path, recipe: PluginRecipe) -> Answer<MadePlugin> {
+        let recipe = Recipe {
+            name: recipe.name,
+            description: recipe.description,
+            skills: recipe.skills,
+            servers: recipe.servers,
+            author: Some(recipe.author),
+            license: Some(recipe.license),
+        };
+        let made = self.engine.make_plugin(&self.context()?, &recipe, parent);
+        let made = made.map_err(say)?;
+        Ok(MadePlugin {
+            folder: made.folder,
+            needs: made.needs.into_iter().collect(),
+            notes: made.notes,
+        })
     }
 
     /// Goes to the place an agent made a suggestion for and says what it is.

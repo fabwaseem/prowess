@@ -18,6 +18,7 @@ mod link;
 mod look;
 mod opinion;
 mod own;
+use own::{MadePlugin, PluginRecipe};
 mod plugins;
 mod project;
 mod related;
@@ -267,6 +268,25 @@ fn create_skill(
         .reveal_item_in_dir(folder)
         .map_err(|error| error.to_string())?;
     Ok(Some(offers))
+}
+
+/// Makes a plugin in a folder that is chosen in a system dialog, and shows it.
+#[tauri::command(async)]
+fn make_plugin(
+    app: AppHandle,
+    desk: State<'_, Desk>,
+    recipe: PluginRecipe,
+) -> Answer<Option<MadePlugin>> {
+    own::check_name(&recipe.name)?;
+    let Some(parent) = app.dialog().file().blocking_pick_folder() else {
+        return Ok(None);
+    };
+    let parent = parent.into_path().map_err(|error| error.to_string())?;
+    let made = desk.make_plugin(&parent, recipe)?;
+    app.opener()
+        .reveal_item_in_dir(&made.folder)
+        .map_err(|error| error.to_string())?;
+    Ok(Some(made))
 }
 
 #[tauri::command(async)]
@@ -701,6 +721,7 @@ fn main() {
             apply_set,
             open_bug_form,
             create_skill,
+            make_plugin,
             review,
             dismiss,
             forget_source,
