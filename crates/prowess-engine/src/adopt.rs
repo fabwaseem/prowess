@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Taking over skills that `npx skills` or `gh skill` installed.
 //!
 //! The first keeps lockfiles that say where each skill came from; the second

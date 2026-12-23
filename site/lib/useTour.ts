@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import { useInView } from "motion/react";
 import { type PointerEvent, type RefObject, useEffect, useRef, useState } from "react";
 

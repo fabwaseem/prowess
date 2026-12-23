@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Every server of the official MCP registry, to look for one: a list that the
 //! project makes once a day (see `scripts/catalogue/servers.mjs`). It is one
 //! file, the same for everybody, so a search tells nobody what is looked for.

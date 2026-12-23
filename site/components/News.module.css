@@ -1,3 +1,6 @@
+/* Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+   SPDX-License-Identifier: AGPL-3.0-only */
+
 .news { padding-bottom: clamp(80px, 10vw, 136px); }
 .head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 16px 40px; margin-bottom: 40px; }
 .parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 40px 56px; padding-top: 32px; border-top: 2px solid var(--navy); }

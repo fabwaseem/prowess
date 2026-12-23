@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! The open project: its file, and the projects opened before.
 
 use crate::desk::{Answer, Desk, display, say};

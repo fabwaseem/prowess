@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import { type Changes, REPOSITORY, type Release } from "../lib/release";
 import css from "./News.module.css";
 

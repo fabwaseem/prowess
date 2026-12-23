@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Looking into skills: what is in them, what is wrong with them, and what an
 //! update would change.
 

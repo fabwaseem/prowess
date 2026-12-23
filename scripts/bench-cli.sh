@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+# SPDX-License-Identifier: AGPL-3.0-only
+
 # Times whole commands, process start included. Prints the median of 21 runs.
 # The engine benchmarks (`cargo bench`) measure the same work without it.
 set -euo pipefail

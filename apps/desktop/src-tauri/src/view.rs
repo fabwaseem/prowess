@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! What the window shows. These types are the whole interface between the two
 //! sides; `src/bindings.ts` is generated from them.
 
@@ -688,7 +691,11 @@ mod tests {
             PluginRequest::decl(&config),
             PluginPlanView::decl(&config),
         ];
-        let mut text = String::from("// Generated from src-tauri/src/view.rs. Do not edit.\n");
+        let mut text = String::from(
+            "// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>\n\
+             // SPDX-License-Identifier: AGPL-3.0-only\n\n\
+             // Generated from src-tauri/src/view.rs. Do not edit.\n",
+        );
         for one in types {
             text += &format!("\nexport {one}\n");
         }

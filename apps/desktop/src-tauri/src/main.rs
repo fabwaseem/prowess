@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! The window around the engine. The web view may call the commands below and
 //! nothing else: it has no access to files, the shell or the network.
 

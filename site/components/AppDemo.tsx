@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 "use client";
 
 import { CheckmarkBadge01Icon, CheckmarkCircle02Icon, Download04Icon, LibraryIcon, PauseIcon, PlayIcon, Plug01Icon, PuzzleIcon, Search01Icon, StarIcon } from "@hugeicons/core-free-icons";

@@ -1,0 +1,10 @@
+/* Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+   SPDX-License-Identifier: AGPL-3.0-only */
+
+.founder { padding-bottom: clamp(80px, 10vw, 136px); }
+.row { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 32px 56px; }
+.mark { width: clamp(96px, 14vw, 160px); height: auto; border-radius: 24px; }
+.row :global(.lead) { max-width: 34em; margin-top: 16px; }
+.links { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; margin-top: 24px; }
+.links :global(.link) { display: inline-block; padding: 10px 0; }
+@media (max-width: 640px) { .row { grid-template-columns: minmax(0, 1fr); } }

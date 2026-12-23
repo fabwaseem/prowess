@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, isSerious } from "./api";
 import type { FindingView, PluginSigns, Scanned, ServerRow, Servers } from "./bindings";

@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import { Add01Icon, Alert02Icon, ArrowTurnBackwardIcon, FilePasteIcon } from "@hugeicons/core-free-icons";
 import { useEffect, useState } from "react";
 import { api, count, type Mark, type Run } from "../api";

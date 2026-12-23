@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! What to know before trusting a plugin. Hooks and programs are normal in
 //! one, but they run without being asked for each time.
 

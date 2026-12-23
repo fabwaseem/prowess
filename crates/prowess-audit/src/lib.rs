@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Local, static checks for risky content in a skill.
 //!
 //! Rules match text. They cannot prove intent, and a clean report is not proof

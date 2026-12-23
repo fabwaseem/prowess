@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Plugins: bundles of skills, commands, hooks and MCP servers that an agent
 //! installs as one. This crate reads what each agent has written down about
 //! them, and knows the agent's own commands for changing it. What the agents

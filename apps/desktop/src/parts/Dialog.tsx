@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import { Cancel01Icon } from "@hugeicons/core-free-icons";
 import { type MouseEvent, type ReactNode, type RefObject, useEffect, useRef } from "react";
 import { Icon } from "./Icon";

@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Writes what the app reads to find out about a new version. See
 // https://v2.tauri.app/plugin/updater/#static-json-file
 //

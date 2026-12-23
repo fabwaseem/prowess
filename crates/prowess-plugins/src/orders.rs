@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Changing plugins, with the agents' own commands. They alone know everything
 //! that has to change together, and they get the last word.
 

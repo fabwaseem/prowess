@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Marketplaces: lists of plugins that somebody keeps in a repository. Being
 //! on one says nothing about safety.
 

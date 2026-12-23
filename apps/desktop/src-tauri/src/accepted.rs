@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Danger signs, and which of them the user has marked as safe.
 
 use crate::desk::{Answer, Desk, say};

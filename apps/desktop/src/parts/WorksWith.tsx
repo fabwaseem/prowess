@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import { AiBrain01Icon, Plug01Icon, Search01Icon } from "@hugeicons/core-free-icons";
 import type { Relation } from "../bindings";
 import { Icon } from "./Icon";

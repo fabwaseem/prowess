@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Filesystem steps with the durability and retry behaviour transactions need.
 
 use crate::error::{EngineError, IoContext};

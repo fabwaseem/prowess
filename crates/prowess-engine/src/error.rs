@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 use crate::plan::Problem;
 use crate::policy::Violation;
 use prowess_core::FileSetError;

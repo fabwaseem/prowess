@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Links that other tools make from one agent's folder to a skill in another.
 //!
 //! When that skill is removed, its links lead nowhere, so they go as well. A

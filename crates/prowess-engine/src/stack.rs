@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! What a project is built with, read from its own files.
 //!
 //! Every answer names the file it came from. Nothing is guessed from source

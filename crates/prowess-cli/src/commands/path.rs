@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Whether terminals find `prowess`. On Windows that is a list of folders in
 //! the user's part of the registry. Every other folder in it stays exactly as
 //! it is written, also those with a variable such as `%USERPROFILE%`.

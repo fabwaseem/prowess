@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! The official MCP registry, and any other that speaks its protocol v0.1.
 //!
 //! An entry proves that its publisher controls the GitHub account or domain in

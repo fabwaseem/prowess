@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+# SPDX-License-Identifier: AGPL-3.0-only
+
 # Finds out which skill folders the real Codex, Copilot, Gemini and Cline read,
 # and which copy they use when a project and the user have the same skill.
 # It writes into the home folder, so run it in a throwaway container:

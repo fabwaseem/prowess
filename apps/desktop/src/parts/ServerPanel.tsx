@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import { Add01Icon, Cancel01Icon, CheckmarkCircle02Icon, Delete02Icon } from "@hugeicons/core-free-icons";
 import type { AgentRow, FindingView, Relation, ServerAgent, ServerHolder, ServerRow } from "../bindings";
 import { bySeverity, type Mark } from "../api";

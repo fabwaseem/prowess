@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Every MCP server there is, to look for one. What a server needs is asked of
 //! the registry when somebody chooses it.
 

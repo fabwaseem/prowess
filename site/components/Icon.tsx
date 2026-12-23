@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 
 export function Icon({ icon, size = 18, className }: { icon: IconSvgElement; size?: number; className?: string }) {

@@ -1,3 +1,6 @@
+/* Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+   SPDX-License-Identifier: AGPL-3.0-only */
+
 .footer { padding: clamp(72px, 8vw, 112px) 0 32px; background: linear-gradient(var(--navy), var(--deep)); }
 .close { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 28px; }
 .close h2 { max-width: 14em; }

@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import amp from "@lobehub/icons-static-svg/icons/amp.svg?raw";
 import antigravity from "@lobehub/icons-static-svg/icons/antigravity.svg?raw";
 import claude from "@lobehub/icons-static-svg/icons/claude.svg?raw";

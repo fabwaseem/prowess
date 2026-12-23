@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! The parts of Prowess that know what a skill *is*, and nothing about
 //! agents, git or installation.
 

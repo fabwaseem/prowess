@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+# SPDX-License-Identifier: AGPL-3.0-only
+
 # Installs from a .dmg on a clean computer and starts it. For CI only.
 set -euo pipefail
 package=$1 shots=$2

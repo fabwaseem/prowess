@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! What is installed, and whether it is still what was installed.
 
 use crate::context::{Engine, ScopeContext};

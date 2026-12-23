@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! The files of a plugin, on disk or not yet installed.
 
 use prowess_core::FileSet;

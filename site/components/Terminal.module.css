@@ -1,3 +1,6 @@
+/* Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+   SPDX-License-Identifier: AGPL-3.0-only */
+
 .panes { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 20px; }
 .pane { display: flex; flex-direction: column; overflow: hidden; border: 1px solid rgb(143 179 207 / 0.2); border-radius: 20px; background: var(--deep); }
 .top { display: flex; align-items: center; gap: 4px; min-height: 64px; padding: 0 12px; border-bottom: 1px solid rgb(143 179 207 / 0.16); }

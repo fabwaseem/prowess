@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Makes the lists of skills that the app shows:
 //
 //   node scripts/catalogue/build.mjs path/to/prowess folder

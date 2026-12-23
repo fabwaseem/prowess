@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Plugins from the offer to the removal, with the agents' own programs where
 //! these are on the search path. Everything happens in a folder of its own.
 

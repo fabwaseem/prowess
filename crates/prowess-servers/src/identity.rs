@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! What a server is, in one word that a policy can name: `npm:@a/server`,
 //! `docker:ghcr.io/a/b`, or its address.
 //!

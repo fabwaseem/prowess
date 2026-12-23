@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import { Search01Icon } from "@hugeicons/core-free-icons";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { plainSource } from "../api";

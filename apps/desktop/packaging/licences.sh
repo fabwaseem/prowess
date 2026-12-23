@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+# SPDX-License-Identifier: AGPL-3.0-only
+
 # Writes THIRD-PARTY.txt: the licences of everything inside the desktop app.
 # Needs cargo-about. Fails on a licence that nobody has looked at yet.
 set -euo pipefail

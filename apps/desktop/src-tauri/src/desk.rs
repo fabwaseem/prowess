@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Everything the window can ask for. No decision about skills is made here:
 //! each call goes to the engine, the same one the command line uses.
 

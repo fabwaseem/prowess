@@ -8,12 +8,13 @@
 
 Find, install, update, check and remove them for Claude Code, OpenAI Codex, GitHub Copilot, Gemini CLI, OpenCode, Cursor and 24 more agents, from one desktop app or the command line.
 
+[![Website](https://img.shields.io/badge/website-prowess.fabwaseem.com-17324d)](https://prowess.fabwaseem.com)
 [![Release](https://img.shields.io/github/v/release/fabwaseem/prowess?color=c77700)](https://github.com/fabwaseem/prowess/releases)
 [![CI](https://github.com/fabwaseem/prowess/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/fabwaseem/prowess/actions/workflows/ci.yml)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
 ![Windows, macOS and Linux](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-555)
 
-[Install](#install) · [Quick start](#quick-start) · [Supported agents](#supported-agents) · [Commands](#commands) · [FAQ](#faq) · [Docs](#documentation)
+[Website](https://prowess.fabwaseem.com) · [Install](#install) · [Quick start](#quick-start) · [Supported agents](#supported-agents) · [Commands](#commands) · [FAQ](#faq) · [Docs](#documentation)
 
 </div>
 
@@ -292,14 +293,24 @@ The MCP registry counts nothing. Prowess shows the GitHub stars of a server's re
 
 A high number says that something is popular, not that it is safe.
 
+## Founder
+
+<img src="https://github.com/fabwaseem.png?size=160" width="80" align="left" alt="Waseem Anjum">
+
+**[Waseem Anjum](https://fabwaseem.com)** founded and builds Prowess. Full stack and AI automation engineer in Lahore, Pakistan, working on AI agents, MCP servers and web products.
+
+[Website](https://fabwaseem.com) · [GitHub](https://github.com/fabwaseem) · [LinkedIn](https://www.linkedin.com/in/fabwaseem/) · [X](https://x.com/fabwaseeem) · [YouTube](https://www.youtube.com/@fabwaseem)
+
+<br clear="left">
+
 ## Contributing
 
 Bug reports, ideas and pull requests are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md). Please report security problems as described in [SECURITY.md](SECURITY.md), not in a public issue.
 
 ## License
 
-Copyright © 2026 Waseem Anjum. Prowess is free software under the [GNU Affero General Public License, version 3](LICENSE).
+Copyright © 2026 [Waseem Anjum](https://fabwaseem.com). Prowess is free software under the [GNU Affero General Public License, version 3](LICENSE).
 
-You may use, study, change and share it. If you share it or a changed version, or let others use a changed version over a network, you have to give them its source code under the same licence and keep the copyright notices. It comes without any warranty.
+You may use, study, change and share it. If you share it or a changed version, or let others use a changed version over a network, you have to give them its source code under the same licence and keep the copyright notices. That holds however the copy was made, also by an AI tool: see [NOTICE](NOTICE) and [AGENTS.md](AGENTS.md). It comes without any warranty.
 
 Versions up to 0.6.2 were released under the MIT licence, and those copies stay under it.

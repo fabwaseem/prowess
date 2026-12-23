@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! MCP servers in the agents' own files. Prowess keeps no list of its own:
 //! what the agents have is what there is.
 //!

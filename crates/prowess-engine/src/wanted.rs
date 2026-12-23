@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! The MCP servers that `prowess.toml` lists, and what the agents have.
 //!
 //! There is no lockfile for them: the file says all there is to say about a

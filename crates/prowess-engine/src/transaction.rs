@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! All-or-nothing changes to skill folders and the lockfile.
 //!
 //! Order of events: write the journal, stage new content, add the steps to the

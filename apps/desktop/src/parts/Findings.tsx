@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import { ShieldCheckIcon, UndoIcon } from "@hugeicons/core-free-icons";
 import type { Mark } from "../api";
 import type { FindingView } from "../bindings";

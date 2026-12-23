@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import { Alert02Icon, ArrowDown01Icon, ArrowUp01Icon, Plug01Icon } from "@hugeicons/core-free-icons";
 import { type KeyboardEvent, memo, type MouseEvent, useEffect } from "react";
 import { type Ask, count, isSerious, plainSource } from "../api";

@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 /** The newest release, read from the file that the app's own updater reads.
     GitHub's API would allow 60 questions an hour for everyone on a server. */
 export const REPOSITORY = "https://github.com/fabwaseem/prowess";

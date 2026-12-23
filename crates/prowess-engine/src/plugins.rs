@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Plugins of the agents: what they have, what is offered, and changing it
 //! with the agents' own commands.
 //!

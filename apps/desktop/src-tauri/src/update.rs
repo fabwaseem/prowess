@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! New versions of Prowess itself. They are downloaded and checked in the
 //! background, and installed only when the user says so.
 //!

@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Which skills and MCP servers go together. Only what can be read from the
 //! files counts; nothing is guessed from descriptions.
 

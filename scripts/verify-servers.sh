@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+# SPDX-License-Identifier: AGPL-3.0-only
+
 # Checks that the real Codex, Copilot, Gemini and Cline read the MCP servers
 # that Prowess wrote. It writes into the home folder, so it runs only in a
 # throwaway container, with a Linux build of `prowess` beside it:

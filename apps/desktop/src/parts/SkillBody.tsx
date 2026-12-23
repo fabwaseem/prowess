@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import { ArrowLeft01Icon, File01Icon, ShieldCheckIcon } from "@hugeicons/core-free-icons";
 import { useEffect, useState } from "react";
 import { bySeverity, count, type Mark } from "../api";

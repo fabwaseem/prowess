@@ -1,3 +1,6 @@
+/* Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+   SPDX-License-Identifier: AGPL-3.0-only */
+
 /* Quiet greys, and colour only where it says something. Amber means one thing:
    an agent can use it, or press here. Light is light everywhere. */
 :root {

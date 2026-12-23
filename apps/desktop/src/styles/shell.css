@@ -1,3 +1,6 @@
+/* Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+   SPDX-License-Identifier: AGPL-3.0-only */
+
 /* Every track may shrink: otherwise a long list makes the page larger than the window. */
 .shell { height: 100vh; display: grid; grid-template: 42px minmax(0, 1fr) 26px / minmax(0, 1fr); background: var(--chrome); }
 .shell[data-sidebar] { grid-template-columns: 216px minmax(0, 1fr); }

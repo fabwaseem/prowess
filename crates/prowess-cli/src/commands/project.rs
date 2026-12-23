@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Commands about a whole project: its manifest, who needs what, and
 //! repositories with several projects in them.
 

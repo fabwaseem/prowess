@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Dependencies between skills.
 //!
 //! A skill names what it needs in its `metadata`, under `prowess-requires`.

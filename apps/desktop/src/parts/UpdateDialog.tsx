@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import { Refresh01Icon } from "@hugeicons/core-free-icons";
 import type { NewVersion } from "../bindings";
 import { Dialog } from "./Dialog";

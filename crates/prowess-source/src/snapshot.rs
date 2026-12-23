@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! One fixed state of a source, and the skills found in it.
 
 use crate::git::{Git, TreeEntry};

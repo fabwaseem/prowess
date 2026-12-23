@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+# SPDX-License-Identifier: AGPL-3.0-only
+
 # Installs a .deb on a clean computer, starts it on a virtual screen, and
 # removes it again. For CI only.
 set -euo pipefail

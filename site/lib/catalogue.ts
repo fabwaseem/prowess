@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 /** What the app showed on 23 December 2026, for the demo on the page. */
 export type Kind = "skills" | "servers" | "plugins";
 export type Item = { name: string; by: string; about: string; count: string; colour: string; mark: string; official?: true };

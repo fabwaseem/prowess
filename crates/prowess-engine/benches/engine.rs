@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Operations with a target in PERFORMANCE.md. Run with `cargo bench`.
 
 use criterion::{BatchSize, Criterion, criterion_group, criterion_main};

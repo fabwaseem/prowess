@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Reads the public pages of skills.sh: the sitemaps, the start page, the list
 // of official publishers and one page per repository. Its robots.txt allows
 // these and forbids /api/ and /search, which are never asked. Its terms

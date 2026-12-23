@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! A narrow wrapper around the user's `git`.
 //!
 //! It never checks anything out: commits go into a bare cache repository and

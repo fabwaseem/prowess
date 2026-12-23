@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 /** Lets a thing on the page send a wave through the field of dots behind it. */
 const waves = new EventTarget();
 

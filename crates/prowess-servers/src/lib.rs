@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! MCP servers: programs and websites that give agents more tools. This crate
 //! knows how to describe one, where to find them, and how each agent stores
 //! them. It never starts a server.

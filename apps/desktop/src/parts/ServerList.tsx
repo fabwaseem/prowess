@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import { Alert02Icon } from "@hugeicons/core-free-icons";
 import type { KeyboardEvent, MouseEvent } from "react";
 import { count, isSerious } from "../api";

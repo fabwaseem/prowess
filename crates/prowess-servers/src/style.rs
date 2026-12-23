@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! How each agent writes a server down. Most differ only in a few words, so
 //! those are a table here and not code.
 

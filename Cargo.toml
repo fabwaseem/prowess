@@ -7,6 +7,9 @@ exclude = ["apps"]
 version = "0.7.0"
 edition = "2024"
 rust-version = "1.89"
+authors = ["Waseem Anjum"]
+homepage = "https://prowess.fabwaseem.com"
+repository = "https://github.com/fabwaseem/prowess"
 license = "AGPL-3.0-only"
 publish = false
 

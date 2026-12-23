@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Changing one server in an agent's file, and nothing else.
 //!
 //! These files belong to the user and the agent. They hold comments, passwords

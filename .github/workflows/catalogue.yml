@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+# SPDX-License-Identifier: AGPL-3.0-only
+
 name: Catalogue
 
 # Makes the list of skills once a day and keeps it on a branch of its own, where

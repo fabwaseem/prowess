@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import { useEffect } from "react";
 import { version } from "../package.json";
 import type { Overview, Plugins, PluginSigns, Relation, Scanned, Servers } from "./bindings";

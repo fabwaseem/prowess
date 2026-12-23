@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! All the skills there are: sorted into groups, searched and handed out in
 //! parts. The list has tens of thousands, too many to send to the window.
 

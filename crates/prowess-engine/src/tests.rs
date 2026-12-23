@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! End-to-end engine tests on temporary folders, including a failure at every
 //! step of a transaction.
 

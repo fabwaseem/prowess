@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+# SPDX-License-Identifier: AGPL-3.0-only
+
 # Builds the command line, which comes with the app, and puts it where Tauri
 # looks for it.
 set -euo pipefail

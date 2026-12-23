@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Validation of paths that come from untrusted sources.
 //!
 //! The rules are the union of what Windows, macOS and Linux need, applied on

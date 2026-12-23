@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import { LATEST_PAGE, isSystem, latestRelease } from "../../../lib/release.ts";
 
 /** /download/windows and the others always lead to the file of the newest release. */

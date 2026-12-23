@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! The `prowess` command. It turns arguments into engine calls and results
 //! into text or JSON; the decisions live in the engine.
 

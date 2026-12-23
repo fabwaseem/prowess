@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! The other side of `web`: what a website has to serve so that its skills can
 //! be installed. The same input always gives the same bytes.
 

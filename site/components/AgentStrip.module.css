@@ -1,3 +1,6 @@
+/* Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+   SPDX-License-Identifier: AGPL-3.0-only */
+
 .strip { display: flex; overflow: hidden; padding: 36px 0; mask: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); }
 .strip ul { display: flex; flex: none; animation: pass 80s linear infinite; }
 .strip:hover ul, :global([data-paused]) .strip ul { animation-play-state: paused; }

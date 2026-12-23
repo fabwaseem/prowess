@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! The pattern rules. Every rule carries one example that must fire and one
 //! near miss that must not; the test at the bottom checks both.
 

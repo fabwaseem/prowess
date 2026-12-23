@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Gemini CLI calls them extensions: one folder each.
 //! <https://github.com/google-gemini/gemini-cli/blob/main/docs/extensions/reference.md>
 //!

@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! What was found out about a folder, kept until something in it changes.
 //!
 //! Reading every file of every skill takes long after a start of the computer,

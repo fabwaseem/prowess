@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Skills published by a website, following the Agent Skills discovery draft,
 //! version 0.2.0: an index at a fixed address names one file or archive per
 //! skill, with its SHA-256.

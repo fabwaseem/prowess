@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Grok Build: `registry.json`, and lists of names in its settings.
 //! <https://docs.grok.com/build/features/skills-plugins-marketplaces>
 

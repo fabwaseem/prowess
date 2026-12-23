@@ -1,3 +1,6 @@
+/* Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+   SPDX-License-Identifier: AGPL-3.0-only */
+
 .card { overflow: hidden; border-radius: 22px; background: #fff; box-shadow: var(--lift); }
 .names { display: flex; gap: 4px; padding: 10px; overflow-x: auto; border-bottom: 1px solid var(--line); }
 .names button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 10px; background: none; font-weight: 600; color: var(--soft); white-space: nowrap; transition: background 0.2s, color 0.2s; }

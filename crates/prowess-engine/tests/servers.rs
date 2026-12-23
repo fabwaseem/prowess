@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! MCP servers in the files of several agents, in a made-up home folder.
 
 use prowess_agents::{Agent, Environment, find};

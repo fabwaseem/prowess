@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! A server as `prowess.toml` lists it: readable, the same for every agent,
 //! and without keys, because the file is shared.
 

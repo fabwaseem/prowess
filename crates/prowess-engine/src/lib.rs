@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Everything that changes state: plans, transactions, the lockfile, history,
 //! diagnostics and the search catalogue. It never prints and never prompts.
 

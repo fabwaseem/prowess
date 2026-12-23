@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! The agent table. Each entry needs a `reference`: the vendor page that
 //! states the directories, or the best source available for `Reported`.
 

@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! GitHub Copilot: `enabledPlugins` in its settings, and `installed-plugins`.
 //! <https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-plugin-reference>
 

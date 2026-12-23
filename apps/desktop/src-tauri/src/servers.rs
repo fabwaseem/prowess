@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! MCP servers in the window: what the agents have, what the registry offers,
 //! and changes. Keys never go to the page; it only learns that one is set.
 

@@ -1,3 +1,6 @@
+; Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+; SPDX-License-Identifier: AGPL-3.0-only
+
 ; What the installer does besides copying files: the command line that comes
 ; with the app is found by every terminal. NSIS would cut off a long list of
 ; folders, so the program changes the list itself.

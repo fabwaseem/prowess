@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Audit results as SARIF 2.1.0, the format GitHub code scanning reads.
 
 use prowess_audit::Severity;

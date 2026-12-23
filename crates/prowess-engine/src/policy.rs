@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Rules about which skills and MCP servers may be installed.
 //!
 //! There can be two policies: the organisation's, in a file outside the

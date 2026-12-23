@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Every skill that skills.sh has counted: a list that the project makes once a
 //! day (see `scripts/catalogue`). It is one file, the same for everybody, so
 //! asking for it says nothing about the person who asks, nor does a search.

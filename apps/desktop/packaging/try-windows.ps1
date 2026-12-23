@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+# SPDX-License-Identifier: AGPL-3.0-only
+
 # Installs a package on a clean computer, starts it, and removes it again.
 # With -Site it is also updated: the folder holds latest.json files that have
 # to be refused (bad-*.json) and one that has to work (good.json).

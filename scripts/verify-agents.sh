@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+# SPDX-License-Identifier: AGPL-3.0-only
+
 # Installs a skill into a temporary project and checks that the real Claude
 # Code and OpenCode list it. Agents that are not installed are skipped, and
 # nothing in your home folder is changed. Neither check calls a model.

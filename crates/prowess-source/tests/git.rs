@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Runs the real `git` against repositories created in a temporary folder.
 
 #![allow(clippy::unwrap_used, reason = "a panic is how a test fails")]

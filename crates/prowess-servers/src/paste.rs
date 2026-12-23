@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! What people copy from a server's instructions: an address, a command, or
 //! the settings of some agent. Nothing of it is run.
 

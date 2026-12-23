@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 use crate::error::{EngineError, IoContext};
 use crate::resolve::Requirement;
 use prowess_agents::{AGENTS, Scope};

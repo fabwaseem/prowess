@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Changing one value in YAML and leaving every other line as it is.
 //!
 //! This knows only the plain way of writing: one key per line, and what is

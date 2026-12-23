@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Makes the list of MCP servers that the app shows:
 //
 //   GH_TOKEN=… node scripts/catalogue/servers.mjs folder

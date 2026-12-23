@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Runs the real binary with a temporary home folder: exit codes, JSON,
 //! prompts and complete workflows against a local git repository.
 

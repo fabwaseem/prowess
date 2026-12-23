@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Everything the user sees. Text from skills and servers goes through
 //! [`clean`], so it cannot move the cursor or hide itself.
 

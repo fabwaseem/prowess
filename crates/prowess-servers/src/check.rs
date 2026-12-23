@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! What can be said about a server without starting it. Like the audit of
 //! skills, this finds signs, and their absence proves nothing.
 

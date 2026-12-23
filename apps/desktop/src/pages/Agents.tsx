@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
 import { Fragment, useId, useState } from "react";
 import { count, type Run } from "../api";

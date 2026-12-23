@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import { AgentStrip } from "../components/AgentStrip";
 import { Agents } from "../components/Agents";
 import { AppDemo } from "../components/AppDemo";
@@ -5,6 +8,7 @@ import { DotField } from "../components/DotField";
 import { DownloadButton } from "../components/DownloadButton";
 import { Downloads } from "../components/Downloads";
 import { Footer } from "../components/Footer";
+import { Founder } from "../components/Founder";
 import { Gallery } from "../components/Gallery";
 import { Header } from "../components/Header";
 import { News } from "../components/News";
@@ -12,6 +16,8 @@ import { Questions } from "../components/Questions";
 import { Reach } from "../components/Reach";
 import { Safety } from "../components/Safety";
 import { Terminal } from "../components/Terminal";
+import { ADDRESS } from "../lib/address";
+import { FOUNDER } from "../lib/founder";
 import { REPOSITORY, changesOf, fileSizes, latestRelease } from "../lib/release";
 import css from "./page.module.css";
 
@@ -29,8 +35,11 @@ export default async function Page() {
     operatingSystem: "Windows, macOS, Linux",
     softwareVersion: release?.version,
     license: "https://www.gnu.org/licenses/agpl-3.0.html",
-    url: REPOSITORY,
-    author: { "@type": "Person", name: "Waseem Anjum" },
+    url: ADDRESS,
+    sameAs: REPOSITORY,
+    copyrightYear: 2026,
+    author: { "@type": "Person", "@id": `${FOUNDER.site}/#person`, name: FOUNDER.name, jobTitle: FOUNDER.work, url: FOUNDER.site, sameAs: FOUNDER.links.map(([, to]) => to) },
+    copyrightHolder: { "@id": `${FOUNDER.site}/#person` },
     offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
   };
 
@@ -122,6 +131,7 @@ export default async function Page() {
           </div>
         </section>
         <Questions />
+        <Founder />
       </main>
       <Footer />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(facts).replace(/</g, "\\u003c") }} />

@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import { Alert02Icon, CheckmarkCircle02Icon, Download04Icon, FileValidationIcon } from "@hugeicons/core-free-icons";
 import { useCallback, useEffect, useState } from "react";
 import { api, type Ask, count, folderName, plainSource, type Run } from "../api";

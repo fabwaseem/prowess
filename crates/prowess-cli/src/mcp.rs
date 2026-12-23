@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! The Model Context Protocol over standard input and output, as far as a
 //! server with only tools needs it. It speaks the version of 2026, where each
 //! request stands alone, and the older ones, which begin with `initialize`.

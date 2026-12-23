@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+# SPDX-License-Identifier: AGPL-3.0-only
+
 # Checks that Droid, Qwen, Kilo, OpenClaw, Pi, Qoder, Auggie and Grok see the
 # skill and the MCP servers that Prowess gave them. It writes into the home
 # folder, so it runs only in a throwaway container, with a Linux build of

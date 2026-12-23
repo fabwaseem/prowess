@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Factory Droid: a file for each plugin, and `enabledPlugins` in the settings.
 //! <https://docs.factory.com/harness/plugins>
 

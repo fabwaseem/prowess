@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Where programs, desktop apps and extensions are on each system.
 
 use crate::{Agent, Environment};

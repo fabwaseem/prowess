@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 "use client";
 
 import { AppleIcon, ComputerTerminal01Icon, Download04Icon, WindowsNewIcon } from "@hugeicons/core-free-icons";

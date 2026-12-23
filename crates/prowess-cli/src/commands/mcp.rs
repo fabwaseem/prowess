@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! What an agent may do through `prowess mcp`: look, and leave a note.
 //!
 //! No tool takes a path or an address. An agent that follows a hostile text

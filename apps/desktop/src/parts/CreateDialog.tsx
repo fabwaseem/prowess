@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import { FolderAddIcon } from "@hugeicons/core-free-icons";
 import { type FormEvent, useState } from "react";
 import { Dialog } from "./Dialog";

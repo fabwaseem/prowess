@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! OpenCode: packages in its settings, and files in its folders. They are code
 //! that runs inside the agent, and nothing says what is in them.
 //! <https://opencode.ai/docs/plugins.md>

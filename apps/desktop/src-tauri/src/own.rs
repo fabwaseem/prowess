@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Skills from this computer, and those that agents ask for.
 
 use crate::desk::{Answer, Desk, display, offers, remote, say};

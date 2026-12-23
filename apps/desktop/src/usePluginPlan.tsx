@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import { useCallback, useState } from "react";
 import { api, count, type Run } from "./api";
 import type { Overview, PluginPlanView, PluginRequest, PluginRow } from "./bindings";

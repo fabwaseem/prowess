@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Danger signs that the user has read and found harmless. Only what is shown
 //! as a warning changes. Policies, and the question before something critical
 //! is installed, do not look at this list.

@@ -6,6 +6,7 @@
 name = "prowess-desktop"
 version = "0.7.0"
 edition = "2024"
+authors = ["Waseem Anjum"]
 license = "AGPL-3.0-only"
 publish = false
 

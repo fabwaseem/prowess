@@ -1,3 +1,6 @@
+/* Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+   SPDX-License-Identifier: AGPL-3.0-only */
+
 /* A skill's icon: white on a colour of its topic. */
 .glyph { flex: none; display: grid; place-items: center; width: var(--size); height: var(--size); border-radius: calc(var(--size) * 0.27); background: linear-gradient(to bottom, color-mix(in oklab, var(--hue) 86%, #fff), var(--hue)); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.08), inset 0 1px 0 rgb(255 255 255 / 0.28); color: #fff; font-size: calc(var(--size) * 0.41); font-weight: 700; line-height: 1; letter-spacing: -0.02em; }
 .glyph svg { color: #fff !important; }

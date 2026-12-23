@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! The user's settings, in `config.toml` in Prowess's own folder.
 
 use crate::context::Engine;

@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Claude Code: `installed_plugins.json`, and `enabledPlugins` in the settings.
 //! <https://code.claude.com/docs/en/plugins/loading.md>
 //!

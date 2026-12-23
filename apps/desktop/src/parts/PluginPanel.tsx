@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import { Cancel01Icon, CheckmarkCircle02Icon, Delete02Icon, FolderOpenIcon, LinkSquare02Icon, Refresh01Icon } from "@hugeicons/core-free-icons";
 import { api, bySeverity, type Mark, type Run } from "../api";
 import type { FindingView, PluginRow } from "../bindings";

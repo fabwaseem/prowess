@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Full-text search over sources the user added. Everything here can be
 //! rebuilt, so the database is never a source of truth.
 

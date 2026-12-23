@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import { Alert02Icon, CheckmarkCircle02Icon, ShieldCheckIcon, SparklesIcon } from "@hugeicons/core-free-icons";
 import { count } from "../api";
 import type { Overview } from "../bindings";

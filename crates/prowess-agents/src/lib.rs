@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! What each AI agent reads, how to tell whether it is present, and where to
 //! put a skill so that every requested agent finds it.
 

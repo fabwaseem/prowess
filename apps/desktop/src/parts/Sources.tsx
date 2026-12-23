@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import { Add01Icon, Delete02Icon, Folder01Icon, GithubIcon, Globe02Icon } from "@hugeicons/core-free-icons";
 import { type FormEvent, useState } from "react";
 import { count, plainSource } from "../api";

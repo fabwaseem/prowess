@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Skills that an agent would like to have. A suggestion is a note and nothing
 //! more: it is only ever installed through the usual plan, by a person.
 
