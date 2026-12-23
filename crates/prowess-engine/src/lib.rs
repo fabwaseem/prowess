@@ -28,6 +28,7 @@ mod plugins;
 mod policy;
 mod popular;
 mod related;
+mod report;
 mod resolve;
 mod server_list;
 mod servers;

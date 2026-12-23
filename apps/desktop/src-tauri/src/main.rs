@@ -325,6 +325,19 @@ fn whole_server_list(desk: State<'_, Desk>) -> Answer<()> {
     desk.whole_server_list()
 }
 
+#[tauri::command(async)]
+fn report(app: AppHandle, desk: State<'_, Desk>) -> Answer<String> {
+    desk.report(&app.package_info().version.to_string())
+}
+
+/// Opens an empty form for a bug. What goes into it is up to the user.
+#[tauri::command(async)]
+fn open_bug_form(app: AppHandle) -> Answer<()> {
+    let form = "https://github.com/fabwaseem/prowess/issues/new?template=bug.yml";
+    let opened = app.opener().open_url(form, None::<&str>);
+    opened.map_err(|error| error.to_string())
+}
+
 /// Opens the source of a server on GitHub.
 #[tauri::command(async)]
 fn open_server_page(app: AppHandle, desk: State<'_, Desk>, name: &str) -> Answer<()> {
@@ -477,6 +490,8 @@ fn main() {
             look_in_folder,
             look_in_file,
             stop,
+            report,
+            open_bug_form,
             create_skill,
             review,
             dismiss,

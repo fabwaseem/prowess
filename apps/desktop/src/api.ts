@@ -82,6 +82,9 @@ export const api = {
   sources: () => invoke<Source[]>("sources"),
   lookAt: (source: string) => invoke<Offer[]>("look_at", { source }),
   /** Nothing if the user chose no folder. */
+  /** What helps to understand a bug, without anything private. */
+  report: () => invoke<string>("report"),
+  openBugForm: () => invoke<void>("open_bug_form"),
   /** Ends what is being downloaded. */
   stop: () => invoke<boolean>("stop"),
   lookInFile: () => invoke<Offer[] | null>("look_in_file"),

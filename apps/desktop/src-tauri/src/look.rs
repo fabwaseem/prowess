@@ -275,6 +275,12 @@ impl Desk {
         self.engine.delete_dead_link(&contexts, path).map_err(say)
     }
 
+    /// What helps to understand a bug, without anything private.
+    pub fn report(&self, version: &str) -> Answer<String> {
+        let program = format!("Prowess {version}, desktop app");
+        Ok(self.engine.report(&self.all_contexts()?, &program))
+    }
+
     pub fn health(&self) -> Answer<Vec<Health>> {
         let checks = self.engine.doctor(&self.all_contexts()?);
         Ok(checks.iter().map(Health::from).collect())

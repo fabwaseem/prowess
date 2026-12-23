@@ -1521,6 +1521,32 @@ fn plugins_are_listed_and_switched() {
 }
 
 #[test]
+fn a_report_says_nothing_private() {
+    let world = World::new();
+    world.write(
+        "home/.vscode/extensions/anthropic.claude-code-2.1.0/package.json",
+        "{}",
+    );
+    world.write(
+        "home/.claude.json",
+        r#"{"mcpServers":{"secret-client":{"command":"no-such-secret-program","env":{"KEY":"hunter2"}}}}"#,
+    );
+    world.write("home/.claude/skills/secret-plan/SKILL.md", "broken");
+    let report = world.json(&["report"], 0)["report"].clone();
+    let report = report.as_str().unwrap();
+    assert!(report.starts_with("Prowess ") && report.contains("claude-code"));
+    assert!(
+        report.contains("Account: 0 managed skills, 1 server entries"),
+        "{report}"
+    );
+    assert!(report.contains("server-program (1)"), "{report}");
+    let folder = world.path("").display().to_string();
+    for private in ["secret", "hunter2", folder.trim_end_matches(['/', '\\'])] {
+        assert!(!report.contains(private), "{private} is in {report}");
+    }
+}
+
+#[test]
 fn the_first_look_starts_with_the_most_important() {
     let world = World::new();
     // Agents that are installed on this computer have no part in this.

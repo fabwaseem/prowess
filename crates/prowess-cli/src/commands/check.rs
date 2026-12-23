@@ -469,6 +469,15 @@ impl App<'_> {
         )
     }
 
+    pub fn report(&self) -> Result<Outcome, Failure> {
+        let program = concat!("Prowess ", env!("CARGO_PKG_VERSION"), ", command line");
+        let text = self.engine.report(&self.scopes(false)?, program);
+        self.ui.data(text.trim_end());
+        self.ui
+            .say("Paste it at https://github.com/fabwaseem/prowess/issues/new?template=bug.yml");
+        Outcome::with(json!({ "report": text }), 0)
+    }
+
     pub fn find_installed(&self, name: &str, global: bool) -> Result<(PathBuf, FileSet), Failure> {
         for context in self.scopes(global)? {
             match context.installed_files(name) {

@@ -213,6 +213,7 @@
 .connect-how pre { padding: 13px 16px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
 @media (max-width: 900px) { .connect { grid-template-columns: minmax(0, 1fr); } }
 
+.report-note { padding: 0 20px 14px; color: var(--soft); }
 .licences { max-height: 64vh; margin: 0; padding: 0 20px 20px; overflow: auto; white-space: pre-wrap; user-select: text; font-size: 11.5px; }
 
 .split { position: relative; display: flex; height: 100%; }

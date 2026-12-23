@@ -51,6 +51,7 @@ pub fn run(command: Command, ui: &Ui) -> Result<Outcome, Failure> {
     let app = App::new(ui)?;
     match command {
         Command::Start => app.first_look(),
+        Command::Report => app.report(),
         Command::Init { agent } => app.init(&agent),
         Command::Install(args) => app.install(args),
         Command::Adopt {

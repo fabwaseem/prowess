@@ -25,6 +25,7 @@ interface Props {
 
 export function Settings({ run, busy, updates, showNew, adoption }: Props) {
   const { info, ready, auto, setAuto, look } = updates;
+  const [report, setReport] = useState<string>();
   const [licences, setLicences] = useState<string>();
   const [theme, setTheme] = useState<Theme>(savedTheme);
   const lookNow = () =>
@@ -120,12 +121,47 @@ export function Settings({ run, busy, updates, showNew, adoption }: Props) {
       </Group>
 
       <Group title="About">
+        <Setting title="Report a problem" text="Something does not work? Say so on GitHub, with a few facts about this computer that you see first.">
+          <button disabled={busy} onClick={() => run("Collecting the facts", async () => setReport(await api.report()))}>
+            Report
+          </button>
+        </Setting>
         <Setting title="Free and open source" text="© 2026 Waseem Anjum, under the GNU AGPL-3.0 and without any warranty. The source is at github.com/fabwaseem/prowess. Built on the work of many others.">
           <button onClick={() => run("Reading the licences", async () => setLicences(await api.licences()))}>
             Show licences
           </button>
         </Setting>
       </Group>
+
+      {report !== undefined && (
+        <Dialog wide title="Report a problem" close={() => setReport(undefined)}>
+          {(close) => (
+            <>
+              <p className="report-note">This helps to find the cause. It has no names of skills, servers or plugins in it, no folders and no accounts.</p>
+              <pre className="licences" tabIndex={0}>
+                {report}
+              </pre>
+              <footer>
+                <span className="soft">Nothing is sent. You paste it into the form.</span>
+                <button onClick={close}>Cancel</button>
+                <button
+                  className="primary"
+                  onClick={() => {
+                    close();
+                    void run("Opening the form", async () => {
+                      await navigator.clipboard.writeText(report);
+                      await api.openBugForm();
+                      return "Copied. Paste it into the form.";
+                    });
+                  }}
+                >
+                  Copy and open the form
+                </button>
+              </footer>
+            </>
+          )}
+        </Dialog>
+      )}
 
       {licences !== undefined && (
         <Dialog wide title="Licences" close={() => setLicences(undefined)}>

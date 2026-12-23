@@ -66,6 +66,8 @@ pub struct ChangeArgs {
 pub enum Command {
     /// New here? Show what your agents have, what stands out, and what to do next
     Start,
+    /// Show what helps to understand a bug, without names, folders or anything private
+    Report,
     /// Start a prowess.toml with the skills and MCP servers that are installed here
     Init {
         /// The agents this project installs for
@@ -718,6 +720,7 @@ impl Command {
     pub fn name(&self) -> &'static str {
         match self {
             Self::Start => "start",
+            Self::Report => "report",
             Self::Init { .. } => "init",
             Self::Tree { .. } => "tree",
             Self::Why { .. } => "why",

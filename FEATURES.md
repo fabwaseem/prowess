@@ -4,7 +4,7 @@
 
 ## Installing (Phase 1)
 
-- [x] Sources: GitHub, GitLab, any git URL over HTTPS or SSH, local folders. HTTPS was also tried by hand against GitHub; SSH and GitLab only have their parsing tested
+- [x] Sources: GitHub, GitLab, any git URL over HTTPS or SSH, local folders, and `.skill`, `.zip` and `.tar.gz` files. HTTPS was also tried by hand against GitHub; SSH and GitLab only have their parsing tested
 - [x] One skill, several, or every skill in a source
 - [x] Follow a branch, a tag, a commit or a version range such as `^1.2`
 - [x] Smallest set of folders that covers the chosen agents

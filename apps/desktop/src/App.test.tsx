@@ -394,6 +394,18 @@ test("a file with skills can be opened, and a long download stopped", async () =
   expect(await screen.findByText("Stopped. Nothing was changed.")).toBeTruthy();
 });
 
+test("a report is shown before it is copied, and nothing is sent", async () => {
+  const user = userEvent.setup();
+  answers.report = "Prowess 0.1.0, desktop app";
+  render(<App start="Settings" />);
+  await user.click(await screen.findByRole("button", { name: "Report" }));
+  expect(await screen.findByText("Prowess 0.1.0, desktop app")).toBeTruthy();
+  expect(asked("open_bug_form").length).toBe(0);
+  await user.click(screen.getByRole("button", { name: "Copy and open the form" }));
+  await vi.waitFor(() => expect(asked("open_bug_form").length).toBe(1));
+  expect(await navigator.clipboard.readText()).toBe("Prowess 0.1.0, desktop app");
+});
+
 test("trending is offered only when growth is known, and says how much", async () => {
   const user = userEvent.setup();
   answers.discover = shelf([shelfSkill("old", 900)]);
