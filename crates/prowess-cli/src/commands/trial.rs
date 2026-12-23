@@ -6,9 +6,12 @@
 use super::App;
 use crate::failure::{Failure, Outcome, exit};
 use crate::ui::{BOLD, CYAN, DIM, GREEN, RED, YELLOW, clean, count, paint, severity};
-use prowess_engine::{CheckedSkill, EngineError, ScopeContext, SkillChange, TrialReport};
+use prowess_engine::{
+    CheckedSkill, EngineError, ScopeContext, SkillChange, ToolChange, TrialReport,
+};
 use prowess_servers::Link;
 use serde_json::json;
+use similar::{ChangeTag, TextDiff};
 use std::time::Duration;
 
 /// Nobody reads more than this of a description in a list.
@@ -123,6 +126,9 @@ impl App<'_> {
                     .data(format!("  {}  {}", clean(&tool.name), paint(DIM, about)));
             }
         }
+        for change in &report.changed_tools {
+            self.show_change(change);
+        }
         for finding in &report.findings {
             self.show_text_sign(finding);
         }
@@ -135,6 +141,35 @@ impl App<'_> {
         if !report.gone.is_empty() {
             let gone = clean(&report.gone.join(", "));
             self.ui.data(format!("  No longer there: {gone}"));
+        }
+    }
+
+    fn show_change(&self, change: &ToolChange) {
+        let what = change.tool.as_deref().map_or_else(
+            || "What it tells every agent".to_string(),
+            |tool| format!("The tool {}", clean(tool)),
+        );
+        let (before, now) = match (&change.before, &change.now) {
+            (None, _) => {
+                return self
+                    .ui
+                    .data(format!("  {}", paint(CYAN, format!("{what} is new"))));
+            }
+            (_, None) => return self.ui.data(format!("  {what} is no longer there")),
+            (Some(before), Some(now)) => (before, now),
+        };
+        self.ui.data(paint(
+            YELLOW,
+            format!("  {what} says something else than at the last test:"),
+        ));
+        let diff = TextDiff::from_lines(before.as_str(), now.as_str());
+        for line in diff.iter_all_changes() {
+            let text = clean(line.value().trim_end());
+            match line.tag() {
+                ChangeTag::Delete => self.ui.data(paint(RED, format!("    - {text}"))),
+                ChangeTag::Insert => self.ui.data(paint(GREEN, format!("    + {text}"))),
+                ChangeTag::Equal => {}
+            }
         }
     }
 

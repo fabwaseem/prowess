@@ -8,7 +8,7 @@ import { Code, languageOf } from "./Code";
 
 const SIGNS: Record<string, string> = { added: "+", removed: "−" };
 
-function Lines({ of, label, language }: { of: DiffLine[]; label: string; language: ReturnType<typeof languageOf> }) {
+export function Lines({ of, label, language }: { of: DiffLine[]; label: string; language?: ReturnType<typeof languageOf> }) {
   return (
     <pre className="diff" tabIndex={0} aria-label={label}>
       {of.map((line, index) => (

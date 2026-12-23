@@ -5,9 +5,10 @@
 //! came of it. Exactly what was shown is what runs.
 
 use crate::desk::{Answer, Desk, display, say};
+use crate::look::{difference, visible};
 use crate::servers::{is_local, values};
-use crate::view::FindingView;
-use prowess_engine::{CheckedSkill, SkillChange, TrialPlan, TrialReport};
+use crate::view::{DiffLine, FindingView};
+use prowess_engine::{CheckedSkill, SkillChange, ToolChange, TrialPlan, TrialReport};
 use serde::Serialize;
 use std::time::Duration;
 use ts_rs::TS;
@@ -57,12 +58,23 @@ pub struct TrialView {
     /// When it was tried before, in seconds since 1970.
     #[ts(type = "number | null")]
     pub before: Option<u64>,
+    pub changed_tools: Vec<ToolChangeView>,
     /// In what it says about itself and its tools.
     pub findings: Vec<FindingView>,
     /// The end of what a program wrote.
     pub said: Option<String>,
     pub notes: Vec<String>,
     pub seconds: f64,
+}
+
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ToolChangeView {
+    /// `null` for what the server says about itself.
+    pub tool: Option<String>,
+    /// `new`, `gone` or `changed`.
+    pub kind: String,
+    pub lines: Vec<DiffLine>,
 }
 
 #[derive(Debug, Clone, Serialize, TS)]
@@ -90,6 +102,20 @@ pub struct ServedSkillView {
 
 fn tokens(bytes: usize) -> u32 {
     u32::try_from(bytes.div_ceil(BYTES_PER_TOKEN)).unwrap_or(u32::MAX)
+}
+
+fn changed_tool(change: &ToolChange) -> ToolChangeView {
+    let kind = match (&change.before, &change.now) {
+        (None, _) => "new",
+        (_, None) => "gone",
+        _ => "changed",
+    };
+    let text = |text: &Option<String>| visible(text.as_deref().unwrap_or_default());
+    ToolChangeView {
+        tool: change.tool.clone(),
+        kind: kind.into(),
+        lines: difference(&text(&change.before), &text(&change.now)),
+    }
 }
 
 impl TrialPlanView {
@@ -159,6 +185,7 @@ impl From<&TrialReport> for TrialView {
             skills: skills.map(|all| all.iter().map(ServedSkillView::from).collect()),
             gone: report.gone.clone(),
             before: report.before,
+            changed_tools: report.changed_tools.iter().map(changed_tool).collect(),
             findings: report.findings.iter().map(FindingView::from).collect(),
             said: trial.said.clone(),
             notes: trial.notes.clone(),

@@ -9,6 +9,7 @@ use crate::cost::Measured;
 use crate::error::{EngineError, IoContext};
 use crate::fsx::write_atomic;
 use crate::policy::Violation;
+use crate::tool_change::{Texts, ToolChange, changes, texts};
 use prowess_agents::find_program;
 use prowess_audit::{Finding, Severity, audit};
 use prowess_core::{FileSet, Issue, Limits, sha256_hex, validate};
@@ -66,6 +67,8 @@ pub struct TrialReport {
     pub gone: Vec<String>,
     /// When that was, in seconds since 1970.
     pub before: Option<u64>,
+    /// What it says now about its tools and itself, and did not say then.
+    pub changed_tools: Vec<ToolChange>,
 }
 
 /// What is remembered about the skills of a server.
@@ -77,6 +80,9 @@ struct Known {
     /// How much an agent reads of it, if a test has counted that.
     #[serde(default)]
     size: Option<Measured>,
+    /// Not there if an older version has written this.
+    #[serde(default)]
+    tools: Option<Texts>,
 }
 
 type Memory = BTreeMap<String, Known>;
@@ -213,6 +219,7 @@ impl Engine {
             skills: None,
             gone: Vec::new(),
             before: known.as_ref().map(|known| known.time),
+            changed_tools: Vec::new(),
             trial,
         };
         if whole {
@@ -223,6 +230,9 @@ impl Engine {
                     .iter()
                     .filter(|(uri, _)| !now.skills.contains_key(*uri));
                 report.gone = gone.map(|(_, (name, _))| name.clone()).collect();
+                if let (Some(then), Some(now)) = (&known.tools, &now.tools) {
+                    report.changed_tools = changes(then, now);
+                }
             }
             // Another one may have been tried meanwhile.
             memory = self.served()?;
@@ -285,6 +295,7 @@ impl Known {
                 whole: trial.tools.iter().map(|tool| tool.size).sum(),
                 instructions: trial.instructions.as_ref().map_or(0, String::len),
             }),
+            tools: Some(texts(trial)),
         }
     }
 }

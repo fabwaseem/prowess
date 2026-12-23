@@ -641,7 +641,7 @@ gone: Array<string>,
 /**
  * When it was tried before, in seconds since 1970.
  */
-before: number | null, 
+before: number | null, changedTools: Array<ToolChangeView>, 
 /**
  * In what it says about itself and its tools.
  */
@@ -650,6 +650,16 @@ findings: Array<FindingView>,
  * The end of what a program wrote.
  */
 said: string | null, notes: Array<string>, seconds: number, };
+
+export type ToolChangeView = { 
+/**
+ * `null` for what the server says about itself.
+ */
+tool: string | null, 
+/**
+ * `new`, `gone` or `changed`.
+ */
+kind: string, lines: Array<DiffLine>, };
 
 export type ToolView = { name: string, description: string, tokens: number, };
 

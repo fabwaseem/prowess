@@ -106,6 +106,7 @@ See [COMPATIBILITY.md](COMPATIBILITY.md).
 
 - [x] Instructions for agents, such as `AGENTS.md`: who reads which, edit, compare, share and put back, for the account or a project. Which files each agent reads is from its documentation, not from a test
 - [x] Plugins that a project needs, listed in `prowess.toml`
+- [x] What an MCP server says about its tools now and did not say at the last test
 - [x] One search over everything installed, also inside the files (`prowess grep`, Ctrl K)
 - [x] Own favourites, tags and notes for skills, servers and plugins
 - [x] `prowess://` links for skills, servers and plugins. They show, after a question, and never install

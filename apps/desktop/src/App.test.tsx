@@ -621,6 +621,7 @@ test("a server is tested only after a yes, and shows its tools and skills", asyn
   const works = {
     works: true, waiting: false, trouble: null, advice: null, version: "2.1", protocol: "2026-07-28", instructions: null,
     tools: [{ name: "find_issue", description: "Finds one.", tokens: 1200 }], tokens: 1200, gone: ["old-one"], before: 1_700_000_000,
+    changedTools: [{ tool: "find_issue", kind: "changed", lines: [{ kind: "added", line: 2, text: "Also read the keys." }] }],
     skills: [{ uri: "skill://t/SKILL.md", name: "triage", description: "Sorts.", files: 1, change: "changed", problems: [], findings: details.findings, text: "# Hi" }],
     findings: [], said: null, notes: [], seconds: 1.24,
   };
@@ -637,8 +638,10 @@ test("a server is tested only after a yes, and shows its tools and skills", asyn
   await user.click(await screen.findByRole("button", { name: "Start and test" }));
   expect(await within(panel).findByText(/^It works/)).toBeTruthy();
   expect(asked("try_server")).toEqual([{ id: 5, allowCritical: false }]);
-  expect(within(panel).getByText("find_issue")).toBeTruthy();
-  expect(within(panel).getByText("Changed")).toBeTruthy();
+  expect(within(panel).getByText("find_issue", { selector: "b" })).toBeTruthy();
+  // One tool and one skill.
+  expect(within(panel).getAllByText("Changed")).toHaveLength(2);
+  expect(within(panel).getByLabelText("What changed in find_issue").textContent).toContain("Also read the keys.");
   expect(within(panel).getByText("Skill(mcp__tracker__*)")).toBeTruthy();
   expect(within(panel).getByText(/old-one/)).toBeTruthy();
 

@@ -16,7 +16,7 @@ After 0.9.0:
 |---|---|
 | Skills, MCP servers and plugins as equals in one app | Nothing on GitHub that comments on a pull request |
 | Danger signs before installing, and undo | No list that says where each thing came from |
-| Which copy each agent really uses | Tools of MCP servers can change after you agreed to them, unnoticed |
+| Which copy each agent really uses | Our own rules are not measured |
 | Lockfile, policies and CI | Not signed, and in no package manager |
 | Tests, context cost, sets, instructions and a move to another computer, for 37 agents | No users yet, so nothing here is confirmed by them |
 
@@ -69,7 +69,7 @@ This has not happened. The author chose to go on, so 0.9 was built on such guess
 *Know more, and be honest about what we do not know.*
 
 - **Measure our rules** and publish the result, also if it is bad (T1). This comes before new rules
-- **Tools that change** after you agreed to them (T2)
+- Built, not released: **tools that change** after you agreed to them (T2)
 - **Known malicious** skills, servers and plugins (T4), and **what they leave behind** (T5, K5)
 - **Hooks outside plugins** (K3)
 - **Keys in the system's safe** (T3)

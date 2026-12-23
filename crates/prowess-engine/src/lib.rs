@@ -42,6 +42,7 @@ mod stack;
 mod suggest;
 #[cfg(test)]
 mod tests;
+mod tool_change;
 mod transaction;
 mod trial;
 mod upkeep;
@@ -82,6 +83,7 @@ pub use sets::{Member, MemberState, SetChange, SetPlan, SetState, Switched, Tool
 pub use setup::{Missing, SavedSetup, SetupPlan};
 pub use stack::{Technology, technologies};
 pub use suggest::{Suggestion, Wanted, WishKind};
+pub use tool_change::ToolChange;
 pub use transaction::{HistoryItem, HistoryRecord};
 pub use trial::{CheckedSkill, SkillChange, TrialPlan, TrialReport};
 pub use upkeep::{CheckedServer, UpkeepReport};

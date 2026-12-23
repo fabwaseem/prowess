@@ -3,8 +3,9 @@
 
 import { Alert02Icon, CheckmarkCircle02Icon, TestTube01Icon } from "@hugeicons/core-free-icons";
 import { count } from "../api";
-import type { ServedSkillView, ServerHolder, TrialView } from "../bindings";
+import type { ServedSkillView, ServerHolder, ToolChangeView, TrialView } from "../bindings";
 import type { Trials } from "../useTrials";
+import { Lines } from "./Compare";
 import { Findings, Words } from "./Findings";
 import { Icon } from "./Icon";
 import { Markdown } from "./Markdown";
@@ -77,6 +78,7 @@ function Result({ of: result, name, blockingRule }: { of: TrialView; name: strin
           </ul>
         </details>
       )}
+      {result.changedTools.length > 0 && <ChangedTools of={result.changedTools} since={day(result.before)} />}
       {result.instructions && (
         <details>
           <summary>What it tells every agent</summary>
@@ -119,6 +121,27 @@ function Result({ of: result, name, blockingRule }: { of: TrialView; name: strin
 }
 
 const day = (seconds: number | null) => (seconds ? new Date(seconds * 1000).toLocaleDateString() : "the last test");
+
+const KINDS: Record<string, string> = { new: "New", gone: "Gone", changed: "Changed" };
+
+/** An agent follows these texts, so another text can make it another server. */
+function ChangedTools({ of, since }: { of: ToolChangeView[]; since: string }) {
+  return (
+    <section>
+      <h3 className="panel-title">Not as it was on {since}</h3>
+      {of.map(({ tool, kind, lines }) => (
+        <details key={tool} open={kind === "changed" || undefined}>
+          <summary>
+            {tool ?? "What it tells every agent"}
+            <span className={kind === "changed" ? "tag warn" : "tag"}>{KINDS[kind]}</span>
+          </summary>
+          <Lines of={lines} label={`What changed in ${tool ?? "what it tells every agent"}`} />
+        </details>
+      ))}
+      <p className="soft">Agents follow these texts. If you did not expect a change, read it before you go on using this server.</p>
+    </section>
+  );
+}
 
 function Served({ skill }: { skill: ServedSkillView }) {
   const worst = skill.findings.some(({ severity }) => severity === "critical" || severity === "high");

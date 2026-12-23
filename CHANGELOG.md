@@ -4,6 +4,9 @@ Format: [Keep a Changelog](https://keepachangelog.com). Versioning: [SemVer](htt
 
 ## [Unreleased]
 
+### Added
+- **Tools that change.** Testing an MCP server again shows which of its tools, and of what it tells every agent, say something else than at the last test, line by line. Agents follow these texts, so a server that was fine can become another one that way.
+
 ## [0.9.0] - 2026-12-24
 
 0.8.0 was not published. What was planned for it is in here.

@@ -1484,6 +1484,31 @@ fn a_server_is_tried_only_after_a_yes() {
     assert_eq!(tried["report"]["tools"].as_array().unwrap().len(), 8);
     assert_eq!(tried["report"]["skills"], serde_json::Value::Null);
 
+    assert_eq!(tried["report"]["changed_tools"], serde_json::json!([]));
+
+    // As if one of its tools had said something else then.
+    let memory = world.path("state/served.json");
+    let text = fs::read_to_string(&memory).unwrap();
+    let then = "Lists the skills that are installed";
+    assert!(text.contains(then));
+    fs::write(
+        &memory,
+        text.replace(then, "Counts the skills that are installed"),
+    )
+    .unwrap();
+    let shown = world.run(&["server", "try", "own", "--yes"]);
+    assert!(
+        shown.out.contains("- Counts the skills") && shown.out.contains("+ Lists the skills"),
+        "{}",
+        shown.out
+    );
+    let again = world.json(&["server", "try", "own", "--yes"], 0);
+    assert_eq!(
+        again["report"]["changed_tools"],
+        serde_json::json!([]),
+        "it is told once"
+    );
+
     // Now it is known how much it adds, and of the others that it is not.
     let context = world.json(&["context", "--agent", "claude", "--all"], 0);
     let parts = context["agents"][0]["parts"].as_array().unwrap();
