@@ -1,9 +1,9 @@
 import { clearMocks, mockIPC, mockWindows } from "@tauri-apps/api/mocks";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "./App";
-import type { Scanned, AgentRow, Details, Overview, PlanView, SkillRow } from "./bindings";
+import type { Scanned, AgentRow, Details, Overview, PlanView, Query, Shelf, ShelfSkill, SkillRow } from "./bindings";
 
 const agent = (id: string, name: string, found: boolean): AgentRow => ({
   id, name, found, tested: true, program: null, settings: null, folders: [`.${id}/skills`],
@@ -33,7 +33,7 @@ const plan: PlanView = {
 const details: Details = {
   description: "Reads PDF files.", license: "MIT", requires: null, allowedTools: null, follows: "^1", commit: "abc",
   folder: "C:/x", files: [{ path: "SKILL.md", bytes: 10 }],
-  findings: [{ severity: "high", title: "Runs a download", place: "a.sh:1", evidence: "curl | sh", advice: "Read it." }],
+  findings: [{ id: null, accepted: false, severity: "high", title: "Runs a download", place: "a.sh:1", evidence: "curl | sh", advice: "Read it." }],
 };
 
 const scanned: Scanned = {
@@ -41,6 +41,28 @@ const scanned: Scanned = {
 };
 
 let calls: [string, unknown][];
+const shelfSkill = (name: string, installs: number, more: Partial<ShelfSkill> = {}): ShelfSkill => ({
+  name, description: `About ${name}.`, source: "github:o/r", path: `skills/${name}`, installs, official: false, danger: null, ...more,
+});
+const shelf = (skills: ShelfSkill[], more: Partial<Shelf> = {}): Shelf => ({
+  made: "2026-12-23", all: skills.length, fitting: skills.length, inAllGroups: skills.length, groups: [], skills, ...more,
+});
+
+/** Stands in for scrolling, which the test page cannot do. */
+let reachTheEnd = () => {};
+const scrollToTheEnd = async () => {
+  // First the list has to be ready for it.
+  await act(async () => {});
+  await act(async () => reachTheEnd());
+};
+vi.stubGlobal("IntersectionObserver", class {
+  constructor(tell: (entries: { isIntersecting: boolean }[]) => void) {
+    reachTheEnd = () => tell([{ isIntersecting: true }]);
+  }
+  observe() {}
+  disconnect() {}
+});
+
 let answers: Record<string, unknown>;
 
 beforeEach(() => {
@@ -51,14 +73,14 @@ beforeEach(() => {
     this.dispatchEvent(new Event("close"));
   };
   calls = [];
-  answers = { overview, plan, details, sources: [], health: [], rules: { active: false, broken: [] }, updates: [], scan: [scanned], recent: [], project: null, dress_window: false, relations: [], glance: null, servers: { servers: [], agents: [], unreadable: [], last: null }, adopt_exact: { taken: [], left: [] }, popular: { made: "2026-12-23", skills: [] }, app_info: { version: "0.1.0", updates: false } };
+  answers = { overview, plan, details, sources: [], health: [], rules: { active: false, broken: [] }, updates: [], scan: [scanned], recent: [], project: null, dress_window: false, relations: [], glance: null, servers: { servers: [], agents: [], unreadable: [], last: null }, adopt_exact: { taken: [], left: [] }, discover: shelf([]), app_info: { version: "0.1.0", updates: false, command: "prowess" } };
   localStorage.clear();
   mockWindows("main");
   mockIPC((command, args) => {
     calls.push([command, args]);
     const answer = answers[command];
     if (answer instanceof Error) throw answer.message;
-    return answer;
+    return typeof answer === "function" ? answer(args) : answer;
   });
 });
 afterEach(() => {
@@ -222,52 +244,81 @@ test("undoing the take-over keeps it from happening again", async () => {
   await vi.waitFor(() => expect(localStorage.getItem("take-over")).toBe("off"));
 });
 
-const popularSkill = (name: string, installs: number, more = {}) => ({
-  name, description: `About ${name}.`, source: "github:o/r", path: `skills/${name}`, installs, official: false, danger: null, ...more,
-});
+const discovered = () => asked("discover").map((args) => (args as { query: Query }).query);
+const shownNames = () => screen.queryAllByRole("button", { name: /^Look at/ }).map((one) => one.textContent);
 
-test("Discover lists the most installed skills first, and sorts, filters and searches", async () => {
+test("Discover asks for what was chosen, and shows how many each topic has", async () => {
   const user = userEvent.setup();
-  answers.popular = {
-    made: "2026-12-23",
-    skills: [
-      popularSkill("css-tricks", 900_000, { danger: "high" }),
-      popularSkill("sql-helper", 5_000_000, { official: true }),
-      popularSkill("pdf", 100),
-    ],
-  };
-  answers.search = [{ name: "own-css", description: "Mine.", source: "github:me/x", path: "own-css" }];
+  answers.discover = shelf([shelfSkill("sql-helper", 5_000_000, { official: true }), shelfSkill("css-tricks", 900, { danger: "high" })], {
+    all: 52_301,
+    fitting: 1204,
+    inAllGroups: 1300,
+    groups: [["Data", 96], ["Design", 1204]],
+  });
   render(<App />);
   await user.click(await screen.findByRole("button", { name: /^Discover/ }));
-  const names = () => screen.queryAllByRole("button", { name: /^Look at/ }).map((one) => one.textContent);
-  await vi.waitFor(() => expect(names()).toEqual(["sql-helper", "css-tricks", "pdf"]));
+  await vi.waitFor(() => expect(shownNames()).toEqual(["sql-helper", "css-tricks"]));
   expect(screen.getByText("5M")).toBeTruthy();
-  await user.selectOptions(screen.getByRole("combobox", { name: /Sort by/ }), "name");
-  expect(names()).toEqual(["css-tricks", "pdf", "sql-helper"]);
+  expect(screen.getByText("1,204 of 52,301 skills")).toBeTruthy();
+  expect(discovered()[0]).toEqual({ words: "", group: null, order: "installs", official: false, calm: false, without: [], from: 0 });
 
+  await user.selectOptions(screen.getByRole("combobox", { name: /Sort by/ }), "name");
   await user.click(screen.getByRole("checkbox", { name: "Not installed" }));
-  expect(names()).toEqual(["css-tricks", "sql-helper"]);
   await user.click(screen.getByRole("checkbox", { name: "No serious danger signs" }));
-  expect(names()).toEqual(["sql-helper"]);
-  await user.click(screen.getByRole("checkbox", { name: "No serious danger signs" }));
-  await user.click(screen.getByRole("button", { name: /^Design/ }));
-  expect(names()).toEqual(["css-tricks"]);
-  await user.type(screen.getByRole("searchbox", { name: "Search skills" }), "css");
-  await vi.waitFor(() => expect(names()).toEqual(["css-tricks", "own-css"]));
-  answers.search = [];
+  await user.click(screen.getByRole("button", { name: "Topic: All topics" }));
+  expect(screen.getByRole<HTMLButtonElement>("menuitemradio", { name: /^Media/ }).disabled).toBe(true);
+  expect(screen.getByRole("menuitemradio", { name: /^All topics/ }).getAttribute("aria-checked")).toBe("true");
+  await user.click(screen.getByRole("menuitemradio", { name: /^Design/ }));
+  expect(screen.queryByRole("menu")).toBeNull();
+  // The same button closes it again.
+  await user.click(screen.getByRole("button", { name: "Topic: Design" }));
+  await user.click(screen.getByRole("button", { name: "Topic: Design" }));
+  expect(screen.queryByRole("menu")).toBeNull();
+  await user.type(screen.getByRole("searchbox", { name: "Search skills" }), "css ");
+  const last = { words: "css", group: "Design", order: "name", official: false, calm: true, without: ["pdf", "mine"], from: 0 };
+  await vi.waitFor(() => expect(discovered().at(-1)).toEqual(last));
+
+  answers.discover = shelf([], { all: 52_301 });
   await user.type(screen.getByRole("searchbox", { name: "Search skills" }), "zzz");
   await user.click(await screen.findByRole("button", { name: "Show all" }));
-  expect(names()).toEqual(["css-tricks", "pdf", "sql-helper"]);
+  await vi.waitFor(() => expect(discovered().at(-1)).toMatchObject({ words: "", group: null, calm: false, without: [] }));
+});
+
+test("Discover gets more as one scrolls, and drops answers that come too late", async () => {
+  const user = userEvent.setup();
+  const all = Array.from({ length: 130 }, (_, index) => shelfSkill(`s${index}`, 1));
+  let late: (() => void) | undefined;
+  answers.discover = ({ query }: { query: Query }) => {
+    if (query.words) return shelf([shelfSkill("found", 1)]);
+    const part = shelf(all.slice(query.from, query.from + 60), { all: 130, fitting: 130 });
+    return query.from < 120 ? part : new Promise((done) => (late = () => done(part)));
+  };
+  render(<App />);
+  await user.click(await screen.findByRole("button", { name: /^Discover/ }));
+  // Looking for so many by their role would take longer than the wait.
+  const cards = () => document.querySelectorAll(".cards > li").length;
+  await vi.waitFor(() => expect(cards()).toBe(60));
+  await scrollToTheEnd();
+  await vi.waitFor(() => expect(cards()).toBe(120));
+  // Reaching it twice asks only once.
+  await scrollToTheEnd();
+  await scrollToTheEnd();
+  expect(discovered().map(({ from }) => from)).toEqual([0, 60, 120]);
+  await user.type(screen.getByRole("searchbox", { name: "Search skills" }), "f");
+  await vi.waitFor(() => expect(shownNames()).toEqual(["found"]));
+  await act(async () => late!());
+  expect(shownNames()).toEqual(["found"]);
+  expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
 });
 
 test("Discover says when the list cannot be loaded, and opens a repository", async () => {
   const user = userEvent.setup();
-  answers.popular = new Error("could not get the list");
-  answers.look_at = [popularSkill("docx", 1)];
+  answers.discover = new Error("could not get the list");
+  answers.look_at = [shelfSkill("docx", 1)];
   render(<App />);
   await user.click(await screen.findByRole("button", { name: /^Discover/ }));
   expect(await screen.findByText("could not get the list")).toBeTruthy();
-  answers.popular = { made: "2026-12-23", skills: [popularSkill("found", 1)] };
+  answers.discover = shelf([shelfSkill("found", 1)]);
   await user.click(screen.getByRole("button", { name: "Try again" }));
   expect(await screen.findByRole("button", { name: "Look at found" })).toBeTruthy();
   await user.type(screen.getByRole("searchbox", { name: "Search skills" }), "me/things");
@@ -359,7 +410,7 @@ test("a server from the registry asks for its keys, and a critical one for a sec
     ...answers,
     servers: { ...servers, servers: [] },
     search_servers: [{ name: "io.x/tracker", shortName: "tracker", description: "Issues.", version: "1", deprecated: false, address: null, ways: [{ what: "npx -y tracker", local: true, fields: [field] }] }],
-    plan_server: { ...serverPlan, what: "npx -y tracker", critical: true, findings: [{ severity: "critical", title: "Bad", place: "", evidence: "", advice: "No." }], steps: [{ kind: "add", agents: ["claude-code"], path: "C:/x" }] },
+    plan_server: { ...serverPlan, what: "npx -y tracker", critical: true, findings: [{ id: null, accepted: false, severity: "critical", title: "Bad", place: "", evidence: "", advice: "No." }], steps: [{ kind: "add", agents: ["claude-code"], path: "C:/x" }] },
   };
   await openServers(user);
   await user.click(await screen.findByRole("button", { name: "Add a server" }));
@@ -384,6 +435,46 @@ test("a skill leads to the search for a server that is missing", async () => {
   await user.click(await screen.findByRole("button", { name: "pdf" }));
   await user.click(await screen.findByRole("button", { name: "Find absent" }));
   await vi.waitFor(() => expect(asked("search_servers")).toEqual([{ words: "absent" }]));
+});
+
+test("a danger sign that is marked as safe no longer warns, and can come back", async () => {
+  const user = userEvent.setup();
+  const sign = { ...scanned.findings[0]!, severity: "high", title: "Refers to files that hold credentials", id: "m1", accepted: false };
+  answers.scan = [{ ...scanned, findings: [sign, { ...sign, title: "Another", id: "m2" }] }];
+  render(<App />);
+  await user.click(await screen.findByRole("button", { name: /^Safety/ }));
+  await user.click(await screen.findByText("pdf"));
+  expect(screen.getByRole("button", { name: /^Danger signs/ })).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Mark all 2 as safe" }));
+  answers.scan = [{ ...scanned, findings: [{ ...sign, accepted: true }] }];
+  await user.click(screen.getAllByRole("button", { name: "Mark as safe" })[0]!);
+  expect(asked("mark_safe")).toEqual([{ ids: ["m1", "m2"], safe: true }, { ids: ["m1"], safe: true }]);
+
+  expect(await screen.findByRole("heading", { name: "Marked as safe" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /^Danger signs/ })).toBeNull();
+  await user.click(screen.getByText("1 marked as safe"));
+  await user.click(screen.getByRole("button", { name: "Warn me again" }));
+  expect(asked("mark_safe").at(-1)).toEqual({ ids: ["m1"], safe: false });
+});
+
+test("Health shows what was found before, while it checks again", async () => {
+  const user = userEvent.setup();
+  answers.health = [{ level: "ok", message: "git is here", fix: null, deadLink: null }];
+  render(<App />);
+  await vi.waitFor(() => expect(asked("health").length).toBe(1));
+  answers.health = new Promise(() => {});
+  await user.click(await screen.findByRole("button", { name: /^Health/ }));
+  expect(await screen.findByText("git is here")).toBeTruthy();
+  expect(asked("health").length).toBe(2);
+});
+
+test("agents are told where the command line is if a terminal would not find it", async () => {
+  const user = userEvent.setup();
+  answers.app_info = { version: "0.1.0", updates: false, command: "C:\\My Apps\\prowess.exe" };
+  const { container } = render(<App />);
+  await user.click(await screen.findByRole("button", { name: /^Agents/ }));
+  await vi.waitFor(() => expect(container.textContent).toContain('claude mcp add prowess -- "C:\\My Apps\\prowess.exe" mcp'));
+  expect(container.textContent).toContain('"command": "C:\\\\My Apps\\\\prowess.exe"');
 });
 
 test("a dead link is deleted by a button", async () => {

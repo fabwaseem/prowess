@@ -10,8 +10,8 @@ import type {
   Offer,
   Overview,
   PlanView,
-  Popular,
   ProjectView,
+  Query,
   Relation,
   Request,
   Rules,
@@ -21,6 +21,7 @@ import type {
   ServerPlanView,
   ServerRequest,
   Servers,
+  Shelf,
   Source,
   Update,
 } from "./bindings";
@@ -53,13 +54,14 @@ export const api = {
   rules: () => invoke<Rules>("rules"),
   chooseAgents: (ids: string[]) => invoke<void>("choose_agents", { ids }),
   health: () => invoke<Health[]>("health"),
+  /** Marks danger signs as harmless, or takes that back. */
+  markSafe: (ids: string[], safe: boolean) => invoke<void>("mark_safe", { ids, safe }),
   deleteLink: (path: string) => invoke<void>("delete_link", { path }),
-  /** The most installed first. */
-  popular: () => invoke<Popular>("popular"),
+  /** Some of all the skills there are, and how many there would be. */
+  discover: (query: Query) => invoke<Shelf>("discover", { query }),
   relations: () => invoke<Relation[]>("relations"),
   adoptExact: () => invoke<Adopted>("adopt_exact"),
   sources: () => invoke<Source[]>("sources"),
-  search: (text: string) => invoke<Offer[]>("search", { text }),
   lookAt: (source: string) => invoke<Offer[]>("look_at", { source }),
   /** Nothing if the user chose no folder. */
   lookInFolder: () => invoke<Offer[] | null>("look_in_folder"),
@@ -95,6 +97,10 @@ const rank = (severity: string) => SEVERITIES.indexOf(severity);
 
 export const bySeverity = (a: FindingView, b: FindingView) => rank(a.severity) - rank(b.severity);
 
-export const isSerious = (finding: FindingView) => finding.severity === "critical" || finding.severity === "high";
+/** What the user has marked as safe does not count. */
+export const isSerious = (finding: FindingView) =>
+  !finding.accepted && (finding.severity === "critical" || finding.severity === "high");
+
+export type Mark = (ids: string[], safe: boolean) => void;
 
 export const folderName = (path: string) => path.split(/[\\/]/).filter(Boolean).pop() ?? path;

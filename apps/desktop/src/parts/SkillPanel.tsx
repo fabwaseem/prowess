@@ -8,7 +8,7 @@ import {
   Refresh01Icon,
 } from "@hugeicons/core-free-icons";
 import { type MouseEvent, useCallback, useEffect, useState } from "react";
-import { api, type Ask, plainSource } from "../api";
+import { api, type Ask, plainSource, type Mark } from "../api";
 import type { AgentRow, Details, Relation, SkillRow, Update } from "../bindings";
 import { couldUse } from "../skillMenu";
 import { Glyph } from "./Glyph";
@@ -30,10 +30,11 @@ interface Props {
   looking: boolean;
   showServer: (name: string) => void;
   findServer: (name: string) => void;
+  mark: Mark;
   close: () => void;
 }
 
-export function SkillPanel({ skill, agents, update, busy, ask, menu, relations, why, looking, showServer, findServer, close }: Props) {
+export function SkillPanel({ skill, agents, update, busy, ask, menu, relations, why, looking, showServer, findServer, mark, close }: Props) {
   const { name, condition } = skill;
   const [details, setDetails] = useState<Details>();
   const [problem, setProblem] = useState<string>();
@@ -145,7 +146,7 @@ export function SkillPanel({ skill, agents, update, busy, ask, menu, relations, 
       {sees.length === 0 && <p className="soft">No agent sees it at the moment.</p>}
       {skill.neededBy.length > 0 && <p className="needed">Needed by {skill.neededBy.join(", ")}</p>}
       <WorksWith relations={relations} what="server" show={showServer} find={findServer} />
-      {details && <SkillBody key={details.files.length > 0 ? "files" : "none"} details={details} read={read} />}
+      {details && <SkillBody key={details.files.length > 0 ? "files" : "none"} details={details} read={read} mark={mark} />}
     </aside>
   );
 }

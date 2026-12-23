@@ -37,13 +37,24 @@ function Need-Button($like, $seconds = 60) {
   $found
 }
 function Press($button) { $button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke() }
+# As a terminal that is opened now would see it.
+function Get-List { (Get-Item 'HKCU:\Environment').GetValue('Path', '', 'DoNotExpandEnvironmentNames') }
+function Test-Command {
+  if ((Get-List).Split(';') -notcontains $home2) { throw 'terminals do not find the command line' }
+  $said = & "$home2\prowess.exe" --version
+  if ($LASTEXITCODE -ne 0 -or $said -notlike 'prowess *') { throw "the command line does not work: $said" }
+}
 function Close-App { Get-Process prowess-desktop -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 1 }
 
 New-Item -ItemType Directory -Force $Shots, "$env:USERPROFILE\.claude" | Out-Null
 '{}' | Set-Content "$env:USERPROFILE\.claude\settings.json"
+$listBefore = Get-List
 $run = Start-Process $Setup '/S' -Wait -PassThru
 if ($run.ExitCode -ne 0) { throw "the installer ended with $($run.ExitCode)" }
 foreach ($file in $exe, "$home2\THIRD-PARTY.txt", "$home2\LICENSE.txt") { if (-not (Test-Path $file)) { throw "$file is missing" } }
+Test-Command
+if (-not (Get-List).StartsWith($listBefore)) { throw 'the other folders were changed' }
+'Terminals find the command line.'
 Start-Process $exe
 [void](Need-Button 'All skills*')
 Shot 'windows'
@@ -66,6 +77,10 @@ if ($Site) {
   Start-Process $exe
   Press (Need-Button "Prowess $NewVersion is ready")
   Start-Sleep 1; Shot 'update'
+  # An agent may use the command line meanwhile.
+  $info = New-Object Diagnostics.ProcessStartInfo "$home2\prowess.exe", 'mcp'
+  $info.UseShellExecute = $false; $info.RedirectStandardInput = $true; $info.RedirectStandardOutput = $true
+  $agent = [Diagnostics.Process]::Start($info)
   $old = (Get-Process prowess-desktop | Select-Object -First 1).Id
   Press (Need-Button 'Update and restart')
   $end = (Get-Date).AddSeconds(90)
@@ -75,6 +90,9 @@ if ($Site) {
   Press (Need-Button 'Settings')
   Start-Sleep 1; Shot 'updated'
   if ((Get-ItemProperty $key).DisplayVersion -ne $NewVersion) { throw 'the old version is still installed' }
+  if ($agent.HasExited) { throw 'the running command line was stopped' }
+  $agent.Kill()
+  Test-Command
   "It updated itself to $NewVersion and started again."
 }
 
@@ -83,4 +101,5 @@ Start-Process "$home2\uninstall.exe" '/S' -Wait
 $end = (Get-Date).AddSeconds(30)
 while ((Test-Path $exe) -and (Get-Date) -lt $end) { Start-Sleep 1 }
 if (Test-Path $exe) { throw 'it is still there after removing it' }
+if ((Get-List) -ne $listBefore) { throw 'it left its folder in the list for terminals' }
 'It can be removed.'

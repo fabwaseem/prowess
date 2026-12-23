@@ -3,7 +3,9 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod accepted;
 mod desk;
+mod discover;
 mod look;
 mod own;
 mod project;
@@ -23,8 +25,8 @@ use tauri::{AppHandle, Manager, State, Theme, WebviewWindow};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
 use view::{
-    Adopted, Details, DiffLine, Health, Offer, Overview, PlanView, Popular, ProjectView, Relation,
-    Request, Rules, Scanned, Source, Update,
+    Adopted, Details, DiffLine, Health, Offer, Overview, PlanView, ProjectView, Query, Relation,
+    Request, Rules, Scanned, Shelf, Source, Update,
 };
 
 type Answer<T> = Result<T, String>;
@@ -173,6 +175,11 @@ fn health(desk: State<'_, Desk>) -> Answer<Vec<Health>> {
 }
 
 #[tauri::command(async)]
+fn mark_safe(desk: State<'_, Desk>, ids: Vec<String>, safe: bool) -> Answer<()> {
+    desk.mark_safe(&ids, safe)
+}
+
+#[tauri::command(async)]
 fn delete_link(desk: State<'_, Desk>, path: PathBuf) -> Answer<()> {
     desk.delete_link(&path)
 }
@@ -180,11 +187,6 @@ fn delete_link(desk: State<'_, Desk>, path: PathBuf) -> Answer<()> {
 #[tauri::command(async)]
 fn sources(desk: State<'_, Desk>) -> Answer<Vec<Source>> {
     desk.sources()
-}
-
-#[tauri::command(async)]
-fn search(desk: State<'_, Desk>, text: String) -> Answer<Vec<Offer>> {
-    desk.search(&text)
 }
 
 #[tauri::command(async)]
@@ -254,8 +256,8 @@ fn relations(desk: State<'_, Desk>) -> Answer<Vec<Relation>> {
 }
 
 #[tauri::command(async)]
-fn popular(desk: State<'_, Desk>) -> Answer<Popular> {
-    desk.popular()
+fn discover(desk: State<'_, Desk>, query: Query) -> Answer<Shelf> {
+    desk.discover(&query)
 }
 
 #[tauri::command(async)]
@@ -340,8 +342,8 @@ fn main() {
             choose_agents,
             health,
             delete_link,
+            mark_safe,
             sources,
-            search,
             look_at,
             look_in_folder,
             create_skill,
@@ -352,7 +354,7 @@ fn main() {
             apply,
             discard,
             relations,
-            popular,
+            discover,
             adopt_exact,
             servers,
             search_servers,

@@ -3,6 +3,8 @@ mod change;
 mod check;
 mod look;
 mod mcp;
+#[cfg(windows)]
+mod path;
 mod policy;
 mod project;
 mod servers;
@@ -32,6 +34,10 @@ pub fn run(command: Command, ui: &Ui) -> Result<Outcome, Failure> {
             &mut std::io::stdout(),
         );
         return Outcome::ok(());
+    }
+    #[cfg(windows)]
+    if let Command::Path { action } = command {
+        return path::run(ui, action);
     }
     let app = App::new(ui)?;
     match command {
@@ -108,6 +114,8 @@ pub fn run(command: Command, ui: &Ui) -> Result<Outcome, Failure> {
         Command::Mcp => app.mcp(),
         Command::Server(command) => app.server(command),
         Command::Suggestions { command } => app.suggestions(command),
+        #[cfg(windows)]
+        Command::Path { .. } => unreachable!("handled above"),
         Command::Completions { .. } => unreachable!("handled above"),
     }
 }

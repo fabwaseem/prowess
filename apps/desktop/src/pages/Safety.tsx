@@ -1,6 +1,6 @@
 import { ArrowDown01Icon, ShieldCheckIcon } from "@hugeicons/core-free-icons";
 import { useEffect, useMemo, useState } from "react";
-import { api, bySeverity, count } from "../api";
+import { api, bySeverity, count, type Mark } from "../api";
 import type { FindingView, Scanned, ServerRow } from "../bindings";
 import { Findings } from "../parts/Findings";
 import { Glyph } from "../parts/Glyph";
@@ -14,6 +14,7 @@ interface Props {
   reads: number;
   show: (skill: string) => void;
   showServer: (server: string) => void;
+  mark: Mark;
 }
 
 interface Checked {
@@ -26,11 +27,11 @@ interface Checked {
 /** Several agents can have the same server, and then it has one set of signs. */
 function checked(server: ServerRow): Checked {
   const all = server.copies.filter((copy) => copy.enabled).flatMap((copy) => copy.findings);
-  const findings = new Map(all.map((finding) => [finding.title + finding.advice, finding]));
+  const findings = new Map(all.map((finding) => [finding.id ?? finding.title + finding.advice, finding]));
   return { name: server.name, server: true, findings: [...findings.values()], problem: null };
 }
 
-export function Safety({ scan, reads, show, showServer }: Props) {
+export function Safety({ scan, reads, show, showServer, mark }: Props) {
   const [servers, setServers] = useState<ServerRow[]>();
   const [failed, setFailed] = useState<string>();
   useEffect(() => {
@@ -49,14 +50,19 @@ export function Safety({ scan, reads, show, showServer }: Props) {
   );
   if (!scan || !(servers || failed)) return <p className="nothing">Checking every file of every skill…</p>;
 
-  const of = (wanted: string) => all.filter((skill) => skill.findings.some((finding) => finding.severity === wanted));
+  const of = (wanted: string) => all.filter((skill) => skill.findings.some((finding) => !finding.accepted && finding.severity === wanted));
+  const open = (skill: Checked) => skill.findings.filter((finding) => !finding.accepted);
   const listed = all
     .map((skill) => ({
       ...skill,
       findings: skill.findings.filter((finding) => !level || finding.severity === level).sort(bySeverity),
     }))
-    .filter((skill) => skill.findings.length > 0 || (skill.problem && !level))
-    .sort((a, b) => (a.findings[0] && b.findings[0] ? bySeverity(a.findings[0], b.findings[0]) : 0));
+    .filter((skill) => open(skill).length > 0 || (skill.problem && !level))
+    .sort((a, b) => {
+      const [first, second] = [open(a)[0], open(b)[0]];
+      return first && second ? bySeverity(first, second) : 0;
+    });
+  const settled = all.filter((skill) => skill.findings.length > 0 && open(skill).length === 0 && !skill.problem);
   const clean = all.filter((skill) => skill.findings.length === 0 && !skill.problem).length;
 
   return (
@@ -87,38 +93,60 @@ export function Safety({ scan, reads, show, showServer }: Props) {
           <b>{clean}</b>
           <span>nothing found</span>
         </div>
+        {settled.length > 0 && (
+          <div className="levels-clean">
+            <b>{settled.length}</b>
+            <span>marked as safe</span>
+          </div>
+        )}
       </div>
       {failed && <p className="hint bad">Some servers could not be checked. {failed}</p>}
       {listed.length === 0 && (
         <p className="nothing clear">
           <Icon of={ShieldCheckIcon} />
-          No known danger signs anywhere.
+          {settled.length > 0 ? "Nothing left to look at." : "No known danger signs anywhere."}
         </p>
       )}
-      <ul className="risks">
-        {listed.map((skill) => (
-          <li key={`${skill.server}${skill.name}`}>
-            <details>
-              <summary>
-                <Glyph name={skill.name} />
-                <b>
-                  {skill.name} {skill.server && <span className="tag">MCP server</span>}
-                </b>
-                <span className="risk-dots" aria-label={count(skill.findings.length, "finding")}>
-                  {skill.findings.slice(0, 12).map((finding, index) => (
-                    <i key={index} data-severity={finding.severity} />
-                  ))}
-                </span>
-                <span className="soft">{skill.problem ? "Cannot be read" : count(skill.findings.length, "finding")}</span>
-                <Icon of={ArrowDown01Icon} />
-              </summary>
-              {skill.problem && <p className="hint bad">{skill.problem}</p>}
-              <Findings of={skill.findings} label={`Findings in ${skill.name}`} />
-              <button onClick={() => (skill.server ? showServer : show)(skill.name)}>Open {skill.name}</button>
-            </details>
-          </li>
-        ))}
-      </ul>
+      <Risks of={listed} {...{ show, showServer, mark }} />
+      {settled.length > 0 && !level && (
+        <>
+          <h2>Marked as safe</h2>
+          <Risks of={settled} {...{ show, showServer, mark }} />
+        </>
+      )}
     </div>
+  );
+}
+
+/** Skills and servers with their signs. */
+function Risks({ of, show, showServer, mark }: { of: Checked[] } & Pick<Props, "show" | "showServer" | "mark">) {
+  return (
+    <ul className="risks">
+      {of.map((skill) => {
+      const open = skill.findings.filter((finding) => !finding.accepted);
+      return (
+        <li key={`${skill.server}${skill.name}`}>
+          <details>
+            <summary>
+              <Glyph name={skill.name} />
+              <b>
+                {skill.name} {skill.server && <span className="tag">MCP server</span>}
+              </b>
+              <span className="risk-dots" aria-label={count(open.length, "finding")}>
+                {open.slice(0, 12).map((finding, index) => (
+                  <i key={index} data-severity={finding.severity} />
+                ))}
+              </span>
+              <span className="soft">{skill.problem ? "Cannot be read" : open.length > 0 ? count(open.length, "finding") : "Safe"}</span>
+              <Icon of={ArrowDown01Icon} />
+            </summary>
+            {skill.problem && <p className="hint bad">{skill.problem}</p>}
+            <Findings of={skill.findings} label={`Findings in ${skill.name}`} mark={mark} />
+            <button onClick={() => (skill.server ? showServer : show)(skill.name)}>Open {skill.name}</button>
+          </details>
+        </li>
+      );
+    })}
+    </ul>
   );
 }

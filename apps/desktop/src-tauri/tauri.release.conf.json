@@ -1,6 +1,12 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "bundle": {
+    "externalBin": ["binaries/prowess"],
+    "windows": {
+      "nsis": {
+        "installerHooks": "windows/hooks.nsh"
+      }
+    },
     "resources": {
       "../THIRD-PARTY.txt": "THIRD-PARTY.txt",
       "../../../LICENSE": "LICENSE.txt"

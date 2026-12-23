@@ -6,34 +6,32 @@ import {
   GithubIcon,
   Search01Icon,
 } from "@hugeicons/core-free-icons";
-import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, type Ask, count, plainSource, type Run } from "../api";
-import type { Offer, Overview, Popular, Source } from "../bindings";
+import type { Offer, Order, Overview, Source } from "../bindings";
 import { CreateDialog } from "../parts/CreateDialog";
+import { Endless } from "../parts/Endless";
 import { Icon } from "../parts/Icon";
 import { InstallFor } from "../parts/InstallFor";
 import { Notice } from "../parts/Notice";
-import { type Card, keyOf, OfferGrid, whatIsHere } from "../parts/OfferGrid";
+import { OfferGrid } from "../parts/OfferGrid";
 import { sourceIcon, Sources } from "../parts/Sources";
-import { GROUPS, type Group, groupOf } from "../topics";
+import { Topics } from "../parts/Topics";
+import { useShelf } from "../useShelf";
 
-const PAUSE = 250;
-const LEAST = 2;
 /** `owner/repository`, a website or the address of a repository. */
 const ADDRESS = /^([\w.-]+\/[\w.-]+|web:\S+|https:\/\/\S+)$/;
 
-const byName = (a: Card, b: Card) => a.name.localeCompare(b.name);
-const byInstalls = (a: Card, b: Card) => (b.installs ?? -1) - (a.installs ?? -1);
-const ORDERS = {
-  installs: { label: "Most installed", compare: byInstalls },
-  fewest: { label: "Least installed", compare: (a: Card, b: Card) => (a.installs ?? Infinity) - (b.installs ?? Infinity) },
-  name: { label: "Name, A to Z", compare: byName },
-  source: { label: "Publisher", compare: (a: Card, b: Card) => a.source.localeCompare(b.source) || byInstalls(a, b) },
+const ORDERS: Record<Order, string> = {
+  installs: "Most installed",
+  fewest: "Least installed",
+  name: "Name, A to Z",
+  source: "Publisher",
 };
 
 const LIMITS = {
   official: { label: "Official", title: "Published by the maker of the product" },
-  calm: { label: "No serious danger signs", title: "By the safety check of the day the list was made" },
+  calm: { label: "No serious danger signs", title: "By the safety check of the day the skill was read" },
   fresh: { label: "Not installed", title: "Leaves out what you have already" },
 };
 type Limit = keyof typeof LIMITS;
@@ -46,14 +44,10 @@ interface Props {
 }
 
 export function Discover({ overview, busy, run, ask }: Props) {
-  const [popular, setPopular] = useState<Popular>();
-  const [problem, setProblem] = useState<string>();
   const [sources, setSources] = useState<Source[]>([]);
-  /** What the sources that the user added have for the words. */
-  const [own, setOwn] = useState<Offer[]>([]);
   const [words, setWords] = useState("");
-  const [group, setGroup] = useState<Group>();
-  const [order, setOrder] = useState<keyof typeof ORDERS>("installs");
+  const [group, setGroup] = useState<string>();
+  const [order, setOrder] = useState<Order>("installs");
   const [limits, setLimits] = useState<ReadonlySet<Limit>>(new Set());
   const [listing, setListing] = useState(false);
   /** What one place has, while it is looked at. */
@@ -61,64 +55,26 @@ export function Discover({ overview, busy, run, ask }: Props) {
   const [creating, setCreating] = useState(false);
   const [agents, setAgents] = useState<string[]>(overview.defaultAgents);
 
-  const loadPopular = useCallback(() => {
-    setProblem(undefined);
-    api.popular().then(setPopular, (error) => setProblem(String(error)));
-  }, []);
   const loadSources = useCallback(async () => setSources(await api.sources()), []);
-  useEffect(loadPopular, [loadPopular]);
   useEffect(() => {
     void run("Reading your sources", loadSources);
   }, [run, loadSources]);
 
   const text = words.trim();
+  const { shelf, problem, more, done, again } = useShelf({
+    words: text,
+    group: group ?? null,
+    order,
+    official: limits.has("official"),
+    calm: limits.has("calm"),
+    without: limits.has("fresh") ? overview.skills.map((skill) => skill.name) : [],
+  });
+  const sizes = useMemo(() => new Map(shelf?.groups), [shelf?.groups]);
+  // A new choice starts at the top, not where the last list was left.
+  const top = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (text.length < LEAST) return setOwn([]);
-    let current = true;
-    const timer = setTimeout(
-      () =>
-        api.search(text).then(
-          (found) => current && setOwn(found),
-          (error) => current && setProblem(String(error)),
-        ),
-      PAUSE,
-    );
-    return () => {
-      current = false;
-      clearTimeout(timer);
-    };
-  }, [text]);
-
-  const wanted = useDeferredValue(text.toLowerCase());
-  const here = useMemo(() => whatIsHere(overview), [overview]);
-  const all = useMemo(
-    () => (popular?.skills ?? []).map((skill): Card & { group: Group } => ({ ...skill, group: groupOf(skill) })),
-    [popular],
-  );
-  /** Everything but the group, so that each group can say how many it has. */
-  const matching = useMemo(() => {
-    const parts = wanted.split(/\s+/).filter(Boolean);
-    const known = new Set(all.map(keyOf));
-    const more: typeof all = own.filter((offer) => !known.has(keyOf(offer))).map((offer) => ({ ...offer, group: groupOf(offer) }));
-    const fits = ({ name, source, description }: Offer) => {
-      const inside = `${name} ${source} ${description}`.toLowerCase();
-      return parts.every((part) => inside.includes(part));
-    };
-    return [...all.filter(fits), ...more].filter(
-      (card) =>
-        (!limits.has("official") || card.official) &&
-        (!limits.has("calm") || (card.danger !== "critical" && card.danger !== "high")) &&
-        (!limits.has("fresh") || !here(card)),
-    );
-  }, [all, own, wanted, limits, here]);
-  const shown = useMemo(() => {
-    const { compare } = ORDERS[order];
-    // Someone who types a name wants that skill first.
-    const exact = (card: Card) => (wanted && card.name.toLowerCase() === wanted ? 0 : 1);
-    const picked = matching.filter((card) => !group || card.group === group);
-    return picked.sort((a, b) => exact(a) - exact(b) || compare(a, b));
-  }, [matching, group, order, wanted]);
-  const sizes = useMemo(() => Map.groupBy(matching, (card) => card.group), [matching]);
+    if (top.current && top.current.getBoundingClientRect().top < 0) top.current.scrollIntoView();
+  }, [text, group, order, limits]);
 
   const open = (source: string) =>
     void run(`Looking at ${plainSource(source)}`, async () => {
@@ -189,7 +145,11 @@ export function Discover({ overview, busy, run, ask }: Props) {
         <div>
           <h1>Discover</h1>
           <p className="soft">
-            {shown.length === all.length || !popular ? count(shown.length, "skill") : `${shown.length} of ${count(all.length, "skill")}`}
+            {!shelf
+              ? "Getting the list of skills…"
+              : shelf.fitting === shelf.all
+                ? count(shelf.all, "skill")
+                : `${shelf.fitting.toLocaleString()} of ${count(shelf.all, "skill")}`}
           </p>
         </div>
         <div className="tools">
@@ -220,20 +180,9 @@ export function Discover({ overview, busy, run, ask }: Props) {
       </div>
       {creating && <CreateDialog create={create} close={() => setCreating(false)} />}
 
-      <div className="groups" role="group" aria-label="Topic">
-        <button aria-pressed={!group} onClick={() => setGroup(undefined)}>
-          All <small>{matching.length}</small>
-        </button>
-        {GROUPS.map((name) => {
-          const size = sizes.get(name)?.length ?? 0;
-          return (
-            <button key={name} aria-pressed={group === name} disabled={size === 0 && group !== name} onClick={() => setGroup(group === name ? undefined : name)}>
-              {name} <small>{size}</small>
-            </button>
-          );
-        })}
-      </div>
+      <div ref={top} className="narrow-top" />
       <div className="narrow">
+        <Topics sizes={sizes} total={shelf?.inAllGroups ?? 0} chosen={group} choose={setGroup} />
         {(Object.keys(LIMITS) as Limit[]).map((limit) => (
           <label key={limit} className="pick" title={LIMITS[limit].title}>
             <input type="checkbox" checked={limits.has(limit)} onChange={() => toggle(limit)} />
@@ -243,8 +192,8 @@ export function Discover({ overview, busy, run, ask }: Props) {
         {pickAgents}
         <label className="sort">
           <span>Sort by</span>
-          <select value={order} onChange={(event) => setOrder(event.target.value as keyof typeof ORDERS)}>
-            {Object.entries(ORDERS).map(([id, { label }]) => (
+          <select value={order} onChange={(event) => setOrder(event.target.value as Order)}>
+            {Object.entries(ORDERS).map(([id, label]) => (
               <option key={id} value={id}>
                 {label}
               </option>
@@ -256,7 +205,7 @@ export function Discover({ overview, busy, run, ask }: Props) {
       {problem && (
         <div className="library-note">
           <Notice icon={Alert02Icon} title="Something could not be loaded" lines={[problem]} />
-          <button onClick={loadPopular}>Try again</button>
+          <button onClick={again}>Try again</button>
         </div>
       )}
       {ADDRESS.test(text) && (
@@ -265,17 +214,18 @@ export function Discover({ overview, busy, run, ask }: Props) {
           See every skill in {plainSource(text)}
         </button>
       )}
-      {!popular && !problem && <p className="nothing">Getting the popular skills…</p>}
-      <OfferGrid {...grid} offers={shown} />
-      {popular && shown.length === 0 && (
+      {!shelf && !problem && <p className="nothing">Getting the list of skills. The first time takes a moment.</p>}
+      {shelf && <OfferGrid {...grid} offers={shelf.skills} />}
+      {shelf && !done && <Endless shown={shelf.skills.length} more={more} />}
+      {shelf?.fitting === 0 && (
         <div className="nothing">
           <p>No skill matches.</p>
           <button onClick={reset}>Show all</button>
         </div>
       )}
-      {popular && shown.length > 0 && (
+      {shelf && done && shelf.fitting > 0 && (
         <p className="soft footnote">
-          Install counts from skills.sh, {popular.made}. Popular does not mean safe: look at a skill before you install it.
+          That is all. Install counts from skills.sh, {shelf.made}. Popular does not mean safe: look at a skill before you install it.
         </p>
       )}
     </div>

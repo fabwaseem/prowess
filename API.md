@@ -49,7 +49,7 @@ Within schema 1, fields may be added but not removed or changed. `ok` is true wh
 | `PROWESS_HOME` | Moves all state |
 | `PROWESS_POLICY` | The organisation's policy. The file has to exist |
 | `PROWESS_MCP_REGISTRY` | Another MCP registry than the official one |
-| `PROWESS_CATALOGUE` | Another address for the list of popular skills |
+| `PROWESS_CATALOGUE` | Another address for the list of skills, in the format of `skills.json` |
 | `NO_COLOR` | Disables colour |
 | `CLAUDE_CONFIG_DIR` | Honoured for Claude Code's user directory |
 

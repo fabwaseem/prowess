@@ -1,6 +1,6 @@
 import { Add01Icon, Cancel01Icon, CheckmarkCircle02Icon, Delete02Icon } from "@hugeicons/core-free-icons";
 import type { AgentRow, FindingView, Relation, ServerAgent, ServerHolder, ServerRow } from "../bindings";
-import { bySeverity } from "../api";
+import { bySeverity, type Mark } from "../api";
 import type { Ask } from "../pages/Servers";
 import { Findings } from "./Findings";
 import { Glyph } from "./Glyph";
@@ -16,6 +16,7 @@ interface Props {
   ask: Ask;
   relations: Relation[];
   showSkill: (name: string) => void;
+  mark: Mark;
   close: () => void;
 }
 
@@ -30,9 +31,9 @@ function alike(copies: ServerHolder[]) {
 }
 
 const unique = (findings: FindingView[]) =>
-  [...new Map(findings.map((finding) => [finding.title + finding.advice, finding])).values()].sort(bySeverity);
+  [...new Map(findings.map((finding) => [finding.id ?? finding.title + finding.advice, finding])).values()].sort(bySeverity);
 
-export function ServerPanel({ server, agents, takers, busy, ask, relations, showSkill, close }: Props) {
+export function ServerPanel({ server, agents, takers, busy, ask, relations, mark, showSkill, close }: Props) {
   const { name, copies } = server;
   const nameOf = (id: string) => agents.find((agent) => agent.id === id)?.name ?? id;
   const source = copies.find((copy) => copy.understood);
@@ -134,7 +135,7 @@ export function ServerPanel({ server, agents, takers, busy, ask, relations, show
       <WorksWith relations={relations} what="skill" show={showSkill} />
       <h3 className="panel-title">Safety</h3>
       {findings.length > 0 ? (
-        <Findings of={findings} label={`Findings in ${name}`} />
+        <Findings of={findings} label={`Findings in ${name}`} mark={mark} />
       ) : (
         <p className="clear">
           <Icon of={CheckmarkCircle02Icon} size={16} />

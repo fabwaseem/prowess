@@ -1,6 +1,7 @@
 //! Everything the window can ask for. No decision about skills is made here:
 //! each call goes to the engine, the same one the command line uses.
 
+use crate::discover::Shelves;
 use crate::look::Seen;
 use crate::servers::ServerPlanView;
 use crate::view::{
@@ -15,9 +16,9 @@ use prowess_engine::{
 use prowess_source::{Candidate, Origin, Requested, SourceSpec};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-const RESULTS: usize = 60;
+pub(crate) const RESULTS: usize = 60;
 
 pub struct Desk {
     pub(crate) engine: Engine,
@@ -42,6 +43,8 @@ pub(crate) struct State {
     /// The files of the skill that was looked at last.
     pub inspected: Option<FileSet>,
     pub seen: Seen,
+    /// Every skill there is, once Discover was opened.
+    pub shelves: Option<Arc<Shelves>>,
     /// Folders the user has chosen since the start, as sources.
     pub folders: BTreeSet<String>,
 }
@@ -199,18 +202,13 @@ impl Desk {
         self.engine.choose_agents(&known(ids)?).map_err(say)
     }
 
-    fn catalog(&self) -> Answer<Catalog> {
+    pub(crate) fn catalog(&self) -> Answer<Catalog> {
         Catalog::open(&self.engine.catalog_path()).map_err(say)
     }
 
     pub fn sources(&self) -> Answer<Vec<Source>> {
         let sources = self.catalog()?.sources().map_err(say)?;
         Ok(sources.into_iter().map(Source::from).collect())
-    }
-
-    pub fn search(&self, text: &str) -> Answer<Vec<Offer>> {
-        let hits = self.catalog()?.search(text, RESULTS).map_err(say)?;
-        Ok(hits.into_iter().map(Offer::from).collect())
     }
 
     /// Lists what a source has, and remembers it for the search.

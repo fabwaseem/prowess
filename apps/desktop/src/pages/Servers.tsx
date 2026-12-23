@@ -1,6 +1,6 @@
 import { Add01Icon, Alert02Icon, ArrowTurnBackwardIcon } from "@hugeicons/core-free-icons";
 import { useCallback, useEffect, useState } from "react";
-import { api, count, type Run } from "../api";
+import { api, count, type Mark, type Run } from "../api";
 import type { Overview, Relation, ServerPlanView, ServerRequest, Servers as Found } from "../bindings";
 import { Empty } from "../parts/Empty";
 import { Icon } from "../parts/Icon";
@@ -19,6 +19,7 @@ interface Props {
   busy: boolean;
   run: Run;
   relations: Relation[];
+  mark: Mark;
   /** Where to start: at one server, or at the search for one. */
   start?: Start;
   showSkill: (name: string) => void;
@@ -33,7 +34,7 @@ export interface Start {
 
 export type Ask = (request: ServerRequest) => void;
 
-export function Servers({ overview, reads, busy, run, relations, start, showSkill, changed }: Props) {
+export function Servers({ overview, reads, busy, run, relations, mark, start, showSkill, changed }: Props) {
   const [found, setFound] = useState<Found>();
   const [adding, setAdding] = useState(!!start?.find);
   const [wanted, setWanted] = useState<Wanted>();
@@ -173,6 +174,7 @@ export function Servers({ overview, reads, busy, run, relations, start, showSkil
         <>
           <Splitter />
           <ServerPanel
+            mark={mark}
             key={server.name}
             server={server}
             agents={agents}

@@ -1,11 +1,12 @@
 //! Looking into skills: what is in them, what is wrong with them, and what an
 //! update would change.
 
+use crate::accepted::skill_findings;
 use crate::desk::{Answer, Desk, display, say};
 use crate::view::{Details, DiffLine, FileRow, FindingView, Health, Rules, Scanned, Update};
 use prowess_audit::audit;
 use prowess_core::{FileSet, Limits, SKILL_FILE, Skill};
-use prowess_engine::{LockEntry, ScopeContext};
+use prowess_engine::{Accepted, LockEntry, ScopeContext};
 use similar::{ChangeTag, TextDiff};
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
@@ -15,6 +16,8 @@ const LONGEST_FILE: usize = 200_000;
 /// How long what was looked at counts as the newest. Installing asks again.
 const FRESH: Duration = Duration::from_secs(10 * 60);
 const MOST_SEEN: usize = 50;
+/// Larger ones are read from the disk again, to save memory.
+const LARGEST_SEEN: u64 = 5 * 1024 * 1024;
 /// Unchanged lines around each difference.
 const CONTEXT: usize = 3;
 
@@ -71,10 +74,11 @@ impl Desk {
         match self.folders(&context)?.remove(name) {
             Some(folder) => {
                 let files = read(&folder)?;
-                Ok(describe(&files, entry, Some(display(&folder))))
+                let findings = skill_findings(name, &files, &self.accepted()?);
+                Ok(describe(&files, findings, entry, Some(display(&folder))))
             }
             // Its files are put away, but the rest is still known.
-            None if entry.is_some() => Ok(describe(&FileSet::new(), entry, None)),
+            None if entry.is_some() => Ok(describe(&FileSet::new(), Vec::new(), entry, None)),
             None => Err(format!("{name} is not installed")),
         }
     }
@@ -112,14 +116,14 @@ impl Desk {
                     // The time of the question counts, not that of its reuse.
                     let commit = (now, revision);
                     seen.commits.entry(source.into()).or_insert(commit);
-                    if seen.skills.len() < MOST_SEEN {
+                    if seen.skills.len() < MOST_SEEN && found.files.total_bytes() < LARGEST_SEEN {
                         seen.skills.insert(place, (now, found.files.clone()));
                     }
                 }
                 found.files
             }
         };
-        let details = describe(&files, None, None);
+        let details = describe(&files, signs(&files), None, None);
         self.state().inspected = Some(files);
         Ok(details)
     }
@@ -143,12 +147,14 @@ impl Desk {
     /// Reads and checks every skill.
     pub fn scan(&self) -> Answer<Vec<Scanned>> {
         let folders: Vec<_> = self.folders(&self.context()?)?.into_iter().collect();
+        let accepted = self.accepted()?;
+        let check = |skill: &(String, PathBuf)| check(skill, &accepted);
         let workers = std::thread::available_parallelism().map_or(1, |n| n.get().min(8));
         let share = folders.len().div_ceil(workers).max(1);
         Ok(std::thread::scope(|scope| {
             let parts: Vec<_> = folders
                 .chunks(share)
-                .map(|part| scope.spawn(|| part.iter().map(check).collect::<Vec<_>>()))
+                .map(|part| scope.spawn(|| part.iter().map(&check).collect::<Vec<_>>()))
                 .collect();
             parts
                 .into_iter()
@@ -241,7 +247,16 @@ fn text(files: &FileSet, path: &str) -> Answer<String> {
     Ok(visible(text))
 }
 
-fn describe(files: &FileSet, entry: Option<&LockEntry>, folder: Option<String>) -> Details {
+fn signs(files: &FileSet) -> Vec<FindingView> {
+    audit(files).iter().map(FindingView::from).collect()
+}
+
+fn describe(
+    files: &FileSet,
+    findings: Vec<FindingView>,
+    entry: Option<&LockEntry>,
+    folder: Option<String>,
+) -> Details {
     let file = files.get(SKILL_FILE);
     let skill = file.and_then(|file| Skill::parse(&file.bytes).ok());
     let field = |key: &str| {
@@ -263,11 +278,11 @@ fn describe(files: &FileSet, entry: Option<&LockEntry>, folder: Option<String>) 
                 bytes: file.bytes.len() as u64,
             })
             .collect(),
-        findings: audit(files).iter().map(FindingView::from).collect(),
+        findings,
     }
 }
 
-fn check((name, folder): &(String, PathBuf)) -> Scanned {
+fn check((name, folder): &(String, PathBuf), accepted: &Accepted) -> Scanned {
     let read = read(folder);
     let problem = read.as_ref().err().cloned();
     let files = read.unwrap_or_default();
@@ -278,7 +293,7 @@ fn check((name, folder): &(String, PathBuf)) -> Scanned {
         description: skill.map(|skill| visible(&skill.description)),
         files: files.len() as u32,
         bytes: files.total_bytes(),
-        findings: audit(&files).iter().map(FindingView::from).collect(),
+        findings: skill_findings(name, &files, accepted),
         problem,
     }
 }

@@ -18,8 +18,14 @@ if grep -E '^## .+ - [0-9]' "$list" | grep -vE "$allowed"; then
 fi
 
 cargo about generate --locked --fail -c packaging/about.toml -m src-tauri/Cargo.toml -o "$web/rust.txt" ../../about.hbs
+# The command line comes with the app, and it has a few libraries of its own.
+cargo about generate --locked --fail -c packaging/about.toml -m ../../crates/prowess-cli/Cargo.toml -o "$web/command.txt" ../../about.hbs
 {
   cat "$web/rust.txt"
+  echo "================================================================================"
+  echo "The command line"
+  echo
+  cat "$web/command.txt"
   echo "================================================================================"
   echo "Fonts, icons and web libraries"
   echo

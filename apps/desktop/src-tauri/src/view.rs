@@ -72,6 +72,8 @@ pub struct AppInfo {
     pub version: String,
     /// Whether this copy can be updated from within.
     pub updates: bool,
+    /// How to start the command line: its name, or where it is.
+    pub command: Option<String>,
 }
 
 /// A version of Prowess that is downloaded and ready to be installed.
@@ -290,24 +292,60 @@ pub struct Companion {
     pub agents: Vec<String>,
 }
 
-/// Popular skills, the most installed first.
+/// What to show of all the skills there are.
+#[derive(Debug, Clone, Default, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct Query {
+    pub words: String,
+    pub group: Option<String>,
+    pub order: Order,
+    /// Only from the makers of the products.
+    pub official: bool,
+    /// None with serious danger signs.
+    pub calm: bool,
+    /// Names to leave out.
+    pub without: Vec<String>,
+    /// How many of them are shown already.
+    pub from: usize,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum Order {
+    #[default]
+    Installs,
+    Fewest,
+    Name,
+    Source,
+}
+
+/// Some of the skills that fit a query.
 #[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
-pub struct Popular {
+pub struct Shelf {
     /// The day the list was made.
     pub made: String,
-    pub skills: Vec<PopularSkill>,
+    /// How many skills are on the list.
+    pub all: usize,
+    /// How many of them fit.
+    pub fitting: usize,
+    /// How many would fit in each group, and in all groups together.
+    pub groups: Vec<(String, usize)>,
+    pub in_all_groups: usize,
+    /// The next of those that fit.
+    pub skills: Vec<ShelfSkill>,
 }
 
 #[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
-pub struct PopularSkill {
+pub struct ShelfSkill {
     pub name: String,
     pub description: String,
     pub source: String,
     pub path: String,
-    #[ts(type = "number")]
-    pub installs: u64,
+    /// Unknown for those from the user's own sources.
+    #[ts(type = "number | null")]
+    pub installs: Option<u64>,
     pub official: bool,
     /// The worst danger sign when the list was made.
     pub danger: Option<String>,
@@ -373,6 +411,10 @@ pub struct ItemView {
 #[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct FindingView {
+    /// To mark it as safe. `None` where that is not possible.
+    pub id: Option<String>,
+    /// The user has marked it as safe.
+    pub accepted: bool,
     pub severity: String,
     pub title: String,
     pub place: String,
@@ -407,6 +449,8 @@ impl From<&Finding> for FindingView {
     fn from(finding: &Finding) -> Self {
         let line = finding.line.map(|line| format!(":{line}"));
         Self {
+            id: None,
+            accepted: false,
             severity: finding.severity.label().into(),
             title: finding.title.into(),
             place: format!("{}{}", finding.file, line.unwrap_or_default()),
@@ -602,8 +646,10 @@ mod tests {
             Request::decl(&config),
             PlanView::decl(&config),
             Companion::decl(&config),
-            Popular::decl(&config),
-            PopularSkill::decl(&config),
+            Query::decl(&config),
+            Order::decl(&config),
+            Shelf::decl(&config),
+            ShelfSkill::decl(&config),
             Relation::decl(&config),
             Adopted::decl(&config),
             ItemView::decl(&config),

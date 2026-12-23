@@ -6,14 +6,14 @@ import { Glyph } from "./Glyph";
 import { Icon } from "./Icon";
 import { OfferDialog } from "./OfferDialog";
 
-/** Something to install. The list of popular skills knows more about it. */
-export type Card = Offer & { installs?: number; official?: boolean; danger?: string | null };
+/** Something to install. The list of all skills knows more about it. */
+type Card = Offer & { installs?: number | null; official?: boolean; danger?: string | null };
 
 const few = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
-export const keyOf = ({ source, path, name }: Offer) => `${source} ${path || name}`;
+const keyOf = ({ source, path, name }: Offer) => `${source} ${path || name}`;
 
 /** Whether a skill is here, or another one that has its name. */
-export function whatIsHere(overview: Overview) {
+function whatIsHere(overview: Overview) {
   const sources = new Map(overview.skills.map((skill) => [skill.name, skill.source]));
   return ({ name, source }: Offer) => {
     if (!sources.has(name)) return undefined;
@@ -58,7 +58,7 @@ export function OfferGrid({ offers, overview, busy, canInstall, install }: Props
               </div>
               <p title={offer.description}>{offer.description}</p>
               <footer>
-                {installs !== undefined && (
+                {installs != null && (
                   <span title={`${installs.toLocaleString()} installs, counted by skills.sh`}>
                     <Icon of={Download04Icon} size={14} />
                     {few.format(installs)}

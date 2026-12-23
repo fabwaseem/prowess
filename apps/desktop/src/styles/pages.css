@@ -274,12 +274,17 @@
 .with-back { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .with-back .ghost { margin-left: -10px; }
 .field.wide { width: clamp(180px, 26vw, 420px); }
-.groups { display: flex; flex-wrap: wrap; gap: 6px; }
-.groups button { height: 28px; padding: 0 11px; border-radius: 14px; font-weight: 550; }
-.groups small { font-size: 11px; font-variant-numeric: tabular-nums; }
-.groups button[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: var(--page); }
-.groups button[aria-pressed="true"] small { color: inherit; opacity: 0.75; }
-.narrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 16px; }
+.discover .page-head > div:first-child { flex: none; }
+.discover .page-head p { white-space: nowrap; }
+.discover .page-head .tools { min-width: 0; }
+.discover .page-head .field { flex: 1 1 340px; min-width: 120px; }
+.topic { min-width: 148px; justify-content: flex-start; font-weight: 600; }
+.topic svg:first-child { color: var(--hue, var(--soft)); }
+.topic svg:last-child { margin-left: auto; color: var(--soft); }
+.narrow-top { scroll-margin-top: 52px; }
+/* Stays in reach, however far down the list one is. */
+.narrow { position: sticky; top: 52px; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: -8px -20px 2px; padding: 10px 20px; background: var(--page); }
+.endless { display: flex; margin: 18px auto 0; color: var(--soft); }
 .install-for { display: flex; align-items: center; gap: 4px; margin-left: auto; }
 .install-for legend { float: left; margin-right: 6px; padding: 0; color: var(--soft); font-size: 12px; }
 .install-for button { color: var(--soft); }

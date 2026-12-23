@@ -1234,12 +1234,16 @@ fn popular_skills_are_listed_and_searched() {
     let world = World::new();
     let skill = |name: &str, installs: u64| {
         serde_json::json!({
-            "name": name, "description": "Does it.", "source": "github:o/r", "path": name,
-            "installs": installs, "official": false, "danger": null,
+            "name": name, "description": "Does it.", "path": name,
+            "installs": installs, "danger": null,
         })
     };
     let list = serde_json::json!({
-        "version": 1, "made": "2026-12-23", "skills": [skill("one", 9), skill("two", 5)],
+        "version": 2, "made": "2026-12-23",
+        "repositories": [{
+            "source": "o/r", "checked": "2026-12-23", "failed": 0, "official": false,
+            "skills": [skill("one", 9), skill("two", 5)],
+        }],
     });
     world.write("web/list.json", &list.to_string());
     let address = format!("http://{}/list.json", serve(world.path("web")));

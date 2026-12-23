@@ -1,10 +1,11 @@
 //! MCP servers in the window: what the agents have, what the registry offers,
 //! and changes. Keys never go to the page; it only learns that one is set.
 
+use crate::accepted::server_findings;
 use crate::desk::{Answer, Desk, display, known, say};
 use crate::view::{Companion, FindingView};
 use prowess_agents::Agent;
-use prowess_engine::{Copies, ServerAction, ServerCopy, ServerPlan, StepKind};
+use prowess_engine::{Accepted, Copies, ServerAction, ServerCopy, ServerPlan, StepKind};
 use prowess_servers::{Finding, Link, Offer, Status, understand};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -205,6 +206,8 @@ fn is_local(link: &Link) -> bool {
 impl From<&Finding> for FindingView {
     fn from(finding: &Finding) -> Self {
         Self {
+            id: None,
+            accepted: false,
             severity: finding.severity.label().into(),
             title: finding.title.into(),
             place: String::new(),
@@ -214,8 +217,8 @@ impl From<&Finding> for FindingView {
     }
 }
 
-impl From<&ServerCopy> for ServerHolder {
-    fn from(copy: &ServerCopy) -> Self {
+impl ServerHolder {
+    fn new(copy: &ServerCopy, accepted: &Accepted) -> Self {
         let link = copy.entry.link.as_ref();
         Self {
             agent: copy.agent.into(),
@@ -229,7 +232,7 @@ impl From<&ServerCopy> for ServerHolder {
             enabled: copy.entry.enabled,
             path: display(&copy.path),
             private: copy.private,
-            findings: copy.findings.iter().map(FindingView::from).collect(),
+            findings: server_findings(copy, accepted),
         }
     }
 }
@@ -301,13 +304,17 @@ impl Desk {
     pub fn servers(&self) -> Answer<Servers> {
         let context = self.context()?;
         let list = self.engine.servers(&context);
+        let accepted = self.accepted()?;
         let mut servers: Vec<ServerRow> = Vec::new();
         for group in list.servers.chunk_by(|a, b| a.entry.name == b.entry.name) {
             let first = &group[0].entry;
             servers.push(ServerRow {
                 name: first.name.clone(),
                 differs: group.iter().any(|copy| copy.entry.link != first.link),
-                copies: group.iter().map(ServerHolder::from).collect(),
+                copies: group
+                    .iter()
+                    .map(|copy| ServerHolder::new(copy, &accepted))
+                    .collect(),
             });
         }
         let agents = self.engine.server_agents(&context).into_iter();

@@ -302,8 +302,22 @@ The agent cannot install, change or remove anything. What it suggests waits in
         #[command(subcommand)]
         command: Option<SuggestionCommand>,
     },
+    /// Let terminals find this program, or no longer. The installer runs this
+    #[cfg(windows)]
+    #[command(hide = true)]
+    Path {
+        #[arg(value_enum)]
+        action: PathAction,
+    },
     /// Print a completion script for your shell
     Completions { shell: Shell },
+}
+
+#[cfg(windows)]
+#[derive(Debug, Clone, Copy, ValueEnum)]
+pub enum PathAction {
+    Add,
+    Remove,
 }
 
 #[derive(Debug, Args)]
@@ -542,6 +556,8 @@ impl Command {
             Self::Mcp => "mcp",
             Self::Server(_) => "server",
             Self::Suggestions { .. } => "suggestions",
+            #[cfg(windows)]
+            Self::Path { .. } => "path",
             Self::Completions { .. } => "completions",
         }
     }

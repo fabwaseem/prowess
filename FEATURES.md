@@ -49,7 +49,7 @@
 - [x] `search` over repositories and websites you add, without a network
 - [x] Websites that publish an Agent Skills index, version 0.2.0: `web:example.com`. Tried by hand with Cloudflare and Vercel, on Windows and Linux (Phase 5)
 - [x] `recommend` from the project's own files, each with its evidence (Phase 4)
-- [x] Popular skills by installs, with topics, filters and sorting
+- [x] Every skill that skills.sh has counted, with topics, filters and sorting
 - [ ] Trending, and registries with versions (Phase 5)
 
 ## MCP servers

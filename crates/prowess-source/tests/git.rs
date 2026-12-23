@@ -308,7 +308,7 @@ fn several_commits_of_one_repository_at_once() {
 
 #[test]
 fn a_skill_with_too_many_files_is_refused_before_it_is_downloaded() {
-    let names: Vec<String> = (0..2_001).map(|i| format!("big/{i}.txt")).collect();
+    let names: Vec<String> = (0..10_001).map(|i| format!("big/{i}.txt")).collect();
     let mut files: Vec<(&str, &str)> = names.iter().map(|name| (name.as_str(), "x")).collect();
     files.push(("big/SKILL.md", "---\nname: big\ndescription: d\n---\n"));
     files.push(("small/SKILL.md", "---\nname: small\ndescription: d\n---\n"));

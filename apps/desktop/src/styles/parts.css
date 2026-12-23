@@ -45,6 +45,12 @@ summary { color: var(--link); }
 .agent-tags.lit .give { padding: 0; background: none; }
 .give button { gap: 4px; min-height: 22px; padding: 0 8px 0 5px; border: 1px dashed var(--edge); border-radius: 6px; background: none; box-shadow: none; color: var(--soft); font-size: 12px; }
 
+.findings-all { display: grid; gap: 10px; justify-items: start; width: 100%; }
+.finding-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 26px; }
+.finding-foot button { flex: none; margin: 0 -6px -3px 0; }
+.accepted { width: 100%; }
+.accepted summary { padding: 4px 0; color: var(--soft); font-weight: 550; }
+.accepted .findings { margin-top: 6px; opacity: 0.8; }
 .findings { display: grid; gap: 10px; width: 100%; }
 .findings li { display: grid; gap: 6px; padding: 10px 12px; border-radius: 8px; background: var(--amber-wash); }
 .findings :is([data-severity="critical"], [data-severity="high"]) { background: var(--bad-wash); }

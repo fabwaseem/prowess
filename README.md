@@ -30,7 +30,7 @@ Prowess does. It installs skills from GitHub repositories, websites and local fo
 ## Features
 
 - **One place for all agents.** See every installed skill and which agents can use it. Where agents share a folder, one copy serves them all.
-- **Discover.** The most installed skills with topics, filters and sorting, and a search over the repositories and websites you add.
+- **Discover.** Tens of thousands of skills, the most installed first, with topics, filters and sorting, and a search over the repositories and websites you add.
 - **MCP servers too.** Add a server once and give it to every agent, each in its own format. Take it from the official registry, or paste what its instructions say. Keys go into environment variables, not into files that get shared.
 - **What belongs together stays together.** Prowess shows which skills and MCP servers work together, and removes or restores them as one.
 - **Safety check before installing.** Prowess reads instructions as well as scripts, shows the file and line of anything suspicious, and blocks the few patterns that have no innocent use. It never runs code from a skill.
@@ -48,7 +48,7 @@ Prowess needs [`git`](https://git-scm.com/downloads).
 
 ### Command line
 
-Download the file for your system from the [latest release](https://github.com/fabwaseem/prowess/releases/latest), unpack it, and put `prowess` in a folder on your `PATH`.
+It comes with the desktop app below. For the command line alone, download the file for your system from the [latest release](https://github.com/fabwaseem/prowess/releases/latest), unpack it, and put `prowess` in a folder on your `PATH`.
 
 | System | File |
 |---|---|
@@ -80,7 +80,7 @@ The programs are not signed with a Microsoft or Apple certificate, so your syste
 
 ### Desktop app
 
-The [latest release](https://github.com/fabwaseem/prowess/releases/latest) also has the desktop app. It tells you about new versions and installs them when you agree.
+The [latest release](https://github.com/fabwaseem/prowess/releases/latest) also has the desktop app. It tells you about new versions and installs them when you agree. The `prowess` command comes with it: on Windows and Linux it works in every terminal you open afterwards, and on macOS it is `/Applications/Prowess.app/Contents/MacOS/prowess`.
 
 | System | File | First start |
 |---|---|---|
@@ -219,7 +219,7 @@ Treat a skill like code from a stranger: it can tell your agent what to do. Prow
 
 ### Does Prowess send any data?
 
-No usage data. It contacts the sources you use, and the MCP registry when you search it. The list of popular skills is one file on GitHub, the same for everybody. The desktop app also looks up the sources of skills that other tools installed, and asks GitHub for new versions of itself; both can be turned off.
+No usage data. It contacts the sources you use, and the MCP registry when you search it. The list of skills is one file on GitHub, the same for everybody, and is searched on your computer. The desktop app also looks up the sources of skills that other tools installed, and asks GitHub for new versions of itself; both can be turned off.
 
 ## Documentation
 
@@ -232,7 +232,7 @@ No usage data. It contacts the sources you use, and the MCP registry when you se
 
 ### Where do the install counts come from?
 
-From [skills.sh](https://www.skills.sh), which counts installs made with `npx skills`. Once a day a [workflow](.github/workflows/catalogue.yml) reads its start page and checks every skill on it. A high number says that a skill is popular, not that it is safe.
+From [skills.sh](https://www.skills.sh), which counts installs made with `npx skills`. Once a day a [workflow](.github/workflows/catalogue.yml) reads its public pages and checks the skills listed there. Each repository is read again about once a week. A high number says that a skill is popular, not that it is safe.
 
 ## Contributing
 

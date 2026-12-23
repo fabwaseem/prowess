@@ -10,6 +10,11 @@ export interface MenuItem {
   /** Starts a new group. */
   apart?: boolean;
   keys?: string;
+  /** Said after the label, such as a number. */
+  note?: string;
+  /** For a list of which one is chosen. */
+  chosen?: boolean;
+  hue?: string;
   act: () => void;
 }
 
@@ -23,7 +28,7 @@ interface Props {
 
 const EDGE = 8;
 
-/** The menu a right click opens. */
+/** The menu that a right click or a button opens. */
 export function Menu({ label, x, y, items, close }: Props) {
   const box = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -35,15 +40,19 @@ export function Menu({ label, x, y, items, close }: Props) {
   }, [x, y]);
   useEffect(() => {
     const before = document.activeElement;
-    box.current?.querySelector<HTMLElement>("button:not(:disabled)")?.focus();
+    const first = box.current?.querySelector<HTMLElement>("[aria-checked=true]:not(:disabled)");
+    (first ?? box.current?.querySelector<HTMLElement>("button:not(:disabled)"))?.focus();
     const leave = (event: Event) => {
       if (!(event.target instanceof Node && box.current?.contains(event.target))) close();
     };
     document.addEventListener("pointerdown", leave);
+    // It would stay behind while the page moves away under it.
+    document.addEventListener("wheel", leave, { passive: true });
     window.addEventListener("resize", close);
     window.addEventListener("blur", close);
     return () => {
       document.removeEventListener("pointerdown", leave);
+      document.removeEventListener("wheel", leave);
       window.removeEventListener("resize", close);
       window.removeEventListener("blur", close);
       if (before instanceof HTMLElement) before.focus({ preventScroll: true });
@@ -69,7 +78,9 @@ export function Menu({ label, x, y, items, close }: Props) {
       {items.map((item) => (
         <button
           key={item.label}
-          role="menuitem"
+          role={item.chosen === undefined ? "menuitem" : "menuitemradio"}
+          aria-checked={item.chosen}
+          data-hue={item.hue}
           className={item.danger ? "danger" : undefined}
           data-apart={item.apart || undefined}
           disabled={item.off}
@@ -81,6 +92,7 @@ export function Menu({ label, x, y, items, close }: Props) {
         >
           <Icon of={item.icon} size={16} />
           <span>{item.label}</span>
+          {item.note && <small>{item.note}</small>}
           {item.keys && <kbd>{item.keys}</kbd>}
         </button>
       ))}

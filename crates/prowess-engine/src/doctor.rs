@@ -4,12 +4,13 @@
 use crate::context::{Engine, ScopeContext};
 use crate::inventory::{TargetState, all_dirs};
 use crate::links::is_dead;
+use crate::ops::parallel;
 use crate::plan::{Folder, display_path, read_folder};
 use prowess_agents::{Agent, Precedence, Scope, detect, find_program};
 use prowess_core::{SKILL_FILE, Skill};
 use prowess_servers::Link;
 use serde::Serialize;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
@@ -122,17 +123,26 @@ struct Copy {
     checksum: Option<String>,
 }
 
-/// Skill name to every copy of it that one agent can see.
-type Copies = BTreeMap<String, Vec<Copy>>;
+/// Skill name to every folder with it that one agent can see.
+type Copies = BTreeMap<String, Vec<(Scope, PathBuf)>>;
 
 impl Engine {
     /// Checks the installation and repairs interrupted changes. `contexts`
     /// holds the user scope and, inside a project, the project scope.
     pub fn doctor(&self, contexts: &[ScopeContext]) -> Vec<Check> {
-        let mut checks = vec![match self.git.version() {
-            Ok(version) => check(CheckLevel::Ok, "git", version, None),
-            Err(error) => check(CheckLevel::Error, "git", error.to_string(), None),
-        }];
+        std::thread::scope(|scope| {
+            let git = scope.spawn(|| match self.git.version() {
+                Ok(version) => check(CheckLevel::Ok, "git", version, None),
+                Err(error) => check(CheckLevel::Error, "git", error.to_string(), None),
+            });
+            let checks = self.check_all(contexts);
+            let git = git.join().unwrap_or_else(|e| std::panic::resume_unwind(e));
+            std::iter::once(git).chain(checks).collect()
+        })
+    }
+
+    fn check_all(&self, contexts: &[ScopeContext]) -> Vec<Check> {
+        let mut checks = Vec::new();
         for context in contexts {
             self.check_scope(context, &mut checks);
             check_server_copies(self, context, &mut checks);
@@ -158,9 +168,30 @@ impl Engine {
                 None,
             ));
         }
-        for detection in &found {
-            for (name, copies) in visible_copies(detection.agent, contexts) {
-                checks.extend(explain_copies(detection.agent, &name, &copies));
+        // Agents share folders, so each is read only once.
+        let seen = found
+            .iter()
+            .map(|d| (d.agent, visible_copies(d.agent, contexts)));
+        let seen: Vec<_> = seen.collect();
+        let places = seen
+            .iter()
+            .flat_map(|(_, copies)| copies.values().flatten());
+        let places: BTreeSet<_> = places.map(|(_, path)| path.clone()).collect();
+        let checksums = parallel(places.into_iter().collect(), |path| {
+            match read_folder(path) {
+                Folder::Files(files) => Some(files.checksum()),
+                _ => None,
+            }
+        });
+        let checksums: BTreeMap<_, _> = checksums.into_iter().collect();
+        for (agent, all) in seen {
+            for (name, places) in all {
+                let copies = places.into_iter().map(|(scope, path)| Copy {
+                    scope,
+                    checksum: checksums[&path].clone(),
+                    path,
+                });
+                checks.extend(explain_copies(agent, &name, &copies.collect::<Vec<_>>()));
             }
         }
         checks
@@ -266,8 +297,9 @@ impl Engine {
     }
 }
 
+/// Only skills that are there more than once.
 fn visible_copies(agent: &Agent, contexts: &[ScopeContext]) -> Copies {
-    let mut paths: BTreeMap<String, Vec<(Scope, PathBuf)>> = BTreeMap::new();
+    let mut paths = Copies::new();
     for context in contexts {
         for dir in agent.dirs(context.scope) {
             let root = context.env.resolve(context.scope, &context.base, dir);
@@ -287,21 +319,8 @@ fn visible_copies(agent: &Agent, contexts: &[ScopeContext]) -> Copies {
             }
         }
     }
+    paths.retain(|_, places| places.len() > 1);
     paths
-        .into_iter()
-        .filter(|(_, places)| places.len() > 1)
-        .map(|(name, places)| {
-            let copies = places.into_iter().map(|(scope, path)| Copy {
-                scope,
-                checksum: match read_folder(&path) {
-                    Folder::Files(files) => Some(files.checksum()),
-                    _ => None,
-                },
-                path,
-            });
-            (name, copies.collect())
-        })
-        .collect()
 }
 
 fn explain_copies(agent: &Agent, name: &str, copies: &[Copy]) -> Option<Check> {

@@ -4,6 +4,17 @@ Format: [Keep a Changelog](https://keepachangelog.com). Versioning: [SemVer](htt
 
 ## [Unreleased]
 
+### Added
+- Discover and `popular` list every skill that skills.sh has counted, not only the 500 most installed. More of them load as you scroll, the topics are a list with their numbers, and the filters stay in reach. Searching happens on your computer.
+- Danger signs can be marked as safe, one at a time or all of a skill. They no longer warn, and come back if the file or the server changes. Policies, and the question before something critical is installed, stay as strict as before.
+- The packages of the app bring the `prowess` command line along. On Windows and Linux every new terminal finds it.
+
+### Changed
+- A skill may have up to 10,000 files and 250 MB, instead of 2,000 and 50 MB. Some popular ones had grown past that and could no longer be updated.
+- Large skills are written and checked several files at a time.
+- Health shows its last result at once and checks again behind it. Folders that several agents share are read only once.
+- The page for connecting agents names the full path of the command line if a terminal would not find it.
+
 ## [0.3.1] - 2026-12-23
 
 ### Changed

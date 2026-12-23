@@ -12,7 +12,7 @@ import { api, count, type Run } from "./api";
 import type { Offer, Overview, PlanView, Relation, Request, Scanned, SkillRow, Update } from "./bindings";
 import { Agents } from "./pages/Agents";
 import { Discover } from "./pages/Discover";
-import { HealthPage } from "./pages/Health";
+import { checkHealth, type Checked, HealthPage } from "./pages/Health";
 import { History } from "./pages/History";
 import { ProjectPage } from "./pages/Project";
 import { Servers, type Start } from "./pages/Servers";
@@ -55,6 +55,8 @@ export function App() {
   const [reads, setReads] = useState(0);
   const [scan, setScan] = useState<ReadonlyMap<string, Scanned>>();
   const [updates, setUpdates] = useState<ReadonlyMap<string, Update>>();
+  /** Checked early, so that the page has something to show. */
+  const [health, setHealth] = useState<Checked>();
   const [relations, setRelations] = useState<Relation[]>([]);
   const [selected, setSelected] = useState<string>();
   const [plan, setPlan] = useState<PlanView>();
@@ -89,6 +91,8 @@ export function App() {
       (found) => setScan(new Map(found.map((skill) => [skill.name, skill]))),
       (error) => setMessage({ text: `Could not check the skills: ${error}`, bad: true }),
     );
+    // The page itself says what is wrong with this one.
+    checkHealth().then(setHealth, () => setHealth(undefined));
   }, []);
 
   useEffect(() => {
@@ -184,6 +188,7 @@ export function App() {
     void run(doing, async () => {
       if ((await work()) === false) return;
       setScan(undefined);
+      setHealth(undefined);
       if (page === "Project") open("Skills");
       setUpdates(undefined);
       setSelected(undefined);
@@ -210,6 +215,15 @@ export function App() {
       await api.chooseAgents(ids);
       await reload();
     });
+
+  const mark = useCallback(
+    (ids: string[], safe: boolean) =>
+      void run("Saving", async () => {
+        await api.markSafe(ids, safe);
+        await reload();
+      }),
+    [run, reload],
+  );
 
   const show = useCallback((name: string) => {
     setSelected(name);
@@ -297,20 +311,21 @@ export function App() {
           {project && overview && page === "Project" && (
             <ProjectPage overview={overview} busy={!!busy} run={run} ask={ask} show={visit} showServer={showServer} />
           )}
-          {overview && page === "Safety" && <Safety scan={scan} reads={reads} show={visit} showServer={showServer} />}
+          {overview && page === "Safety" && <Safety scan={scan} reads={reads} show={visit} showServer={showServer} mark={mark} />}
           {overview && page === "Discover" && (
             <Discover key={overview.project} overview={overview} busy={!!busy} run={run} ask={ask} />
           )}
           {overview && page === "MCP servers" && (
             <Servers key={overview.project} overview={overview} reads={reads} busy={!!busy} run={run}
               relations={relations}
+              mark={mark}
               start={startServer}
               showSkill={visit}
               changed={reload}
             />
           )}
           {overview && page === "Agents" && <Agents overview={overview} busy={!!busy} run={run} choose={chooseAgents} />}
-          {page === "Health" && <HealthPage key={overview?.project} run={run} busy={!!busy} />}
+          {page === "Health" && <HealthPage key={overview?.project} found={health} setFound={setHealth} run={run} busy={!!busy} />}
           {overview && page === "History" && (
             <History changes={overview.history} busy={!!busy} undo={() => ask({ kind: "undo" })} />
           )}
@@ -333,6 +348,7 @@ export function App() {
                 looking={adoption.looking}
                 showServer={showServer}
                 findServer={findServer}
+                mark={mark}
                 close={() => setSelected(undefined)}
               />
             ) : (

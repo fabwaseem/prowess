@@ -6,6 +6,7 @@ package=$(realpath "$1") shots=$(mkdir -p "$2" && realpath "$2")
 
 sudo apt-get install -y "$package" xvfb xdotool imagemagick dbus-x11 >/dev/null
 test -s "$(dpkg -L prowess | grep THIRD-PARTY.txt)"
+prowess --version
 mkdir -p "$HOME/.claude" && echo '{}' > "$HOME/.claude/settings.json"
 
 export shots
@@ -24,4 +25,5 @@ test "$colours" -gt 200
 echo "It starts."
 sudo apt-get remove -y prowess >/dev/null
 ! command -v prowess-desktop
+! command -v prowess
 echo "It can be removed."

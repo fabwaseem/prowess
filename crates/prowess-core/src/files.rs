@@ -19,12 +19,14 @@ pub struct Limits {
 impl Default for Limits {
     fn default() -> Self {
         Self {
-            max_files: 2_000,
+            max_files: 10_000,
             max_file_bytes: 20 * 1024 * 1024,
-            max_total_bytes: 50 * 1024 * 1024,
+            max_total_bytes: 250 * 1024 * 1024,
         }
     }
 }
+
+const WRITERS: usize = 8;
 
 #[derive(Debug, Error)]
 pub enum FileSetError {
@@ -46,6 +48,17 @@ pub enum FileSetError {
     TooLarge(u64),
     #[error("could not access {}: {source}", path.display())]
     Io { path: PathBuf, source: io::Error },
+}
+
+fn write(path: &Path, entry: &FileEntry) -> Result<(), FileSetError> {
+    let mut file = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(path)
+        .map_err(io_err(path))?;
+    file.write_all(&entry.bytes).map_err(io_err(path))?;
+    set_executable(&file, entry.executable).map_err(io_err(path))?;
+    file.sync_all().map_err(io_err(path))
 }
 
 fn io_err(path: &Path) -> impl FnOnce(io::Error) -> FileSetError + '_ {
@@ -204,21 +217,30 @@ impl FileSet {
     /// them to disk.
     pub fn write_to(&self, root: &Path) -> Result<(), FileSetError> {
         fs::create_dir(root).map_err(io_err(root))?;
+        let mut files = Vec::with_capacity(self.files.len());
         for (rel, entry) in &self.files {
             let path = root.join(rel);
             if let Some(parent) = path.parent() {
                 fs::create_dir_all(parent).map_err(io_err(parent))?;
             }
-            let mut file = fs::OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .open(&path)
-                .map_err(io_err(&path))?;
-            file.write_all(&entry.bytes).map_err(io_err(&path))?;
-            set_executable(&file, entry.executable).map_err(io_err(&path))?;
-            file.sync_all().map_err(io_err(&path))?;
+            files.push((path, entry));
         }
-        Ok(())
+        // Flushing is mostly waiting, and some skills have thousands of files.
+        let share = files.len().div_ceil(WRITERS).max(1);
+        std::thread::scope(|scope| {
+            let parts: Vec<_> = files
+                .chunks(share)
+                .map(|part| {
+                    scope.spawn(|| part.iter().try_for_each(|(path, entry)| write(path, entry)))
+                })
+                .collect();
+            // All are waited for, so nothing is written after an error.
+            let done: Vec<_> = parts
+                .into_iter()
+                .map(|part| part.join().unwrap_or_else(|e| std::panic::resume_unwind(e)))
+                .collect();
+            done.into_iter().collect()
+        })
     }
 
     /// `sha256:<hex>` over the sorted files. See ARCHITECTURE.md, "Checksum".

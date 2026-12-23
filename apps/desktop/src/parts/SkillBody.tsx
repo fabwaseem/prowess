@@ -1,6 +1,6 @@
 import { ArrowLeft01Icon, File01Icon, ShieldCheckIcon } from "@hugeicons/core-free-icons";
 import { useEffect, useState } from "react";
-import { bySeverity, count } from "../api";
+import { bySeverity, count, type Mark } from "../api";
 import type { Details } from "../bindings";
 import { Code, languageOf } from "./Code";
 import { Findings } from "./Findings";
@@ -19,15 +19,16 @@ interface Props {
   read: (path: string) => Promise<string>;
   /** The instructions, if they are known already. Shown until they are read. */
   early?: string;
+  mark?: Mark;
 }
 
 /** What is in a skill, installed or not. */
-export function SkillBody({ details, read, early }: Props) {
+export function SkillBody({ details, read, early, mark }: Props) {
   const [tab, setTab] = useState<Tab>(details.files.length > 0 ? "Instructions" : "Details");
   const [file, setFile] = useState<string>();
   const { findings, files } = details;
   const tabs = files.length > 0 ? TABS : TABS.slice(3);
-  const tally: Partial<Record<Tab, number>> = { Files: files.length, Safety: findings.length };
+  const tally: Partial<Record<Tab, number>> = { Files: files.length, Safety: findings.filter((finding) => !finding.accepted).length };
 
   return (
     <div className="body">
@@ -73,7 +74,7 @@ export function SkillBody({ details, read, early }: Props) {
           ))}
         {tab === "Safety" &&
           (findings.length > 0 ? (
-            <Findings of={findings.toSorted(bySeverity)} label="Findings" />
+            <Findings of={findings.toSorted(bySeverity)} label="Findings" mark={mark} />
           ) : (
             <p className="clear">
               <Icon of={ShieldCheckIcon} />

@@ -1,6 +1,7 @@
 //! Everything that changes state: plans, transactions, the lockfile, history,
 //! diagnostics and the search catalogue. It never prints and never prompts.
 
+mod accepted;
 mod adopt;
 mod author;
 mod catalog;
@@ -28,6 +29,7 @@ mod tests;
 mod transaction;
 mod wanted;
 
+pub use accepted::{Accepted, mark};
 pub use adopt::Adopted;
 pub use author::{Packed, create_skill};
 pub use catalog::{Catalog, Hit, SourceRow};

@@ -38,7 +38,20 @@ pub fn app_info(app: AppHandle) -> AppInfo {
     AppInfo {
         version: app.package_info().version.to_string(),
         updates: can_update(&app),
+        command: command(),
     }
+}
+
+/// Just its name if a terminal finds it, or else the one that came with this
+/// app.
+fn command() -> Option<String> {
+    let name = format!("prowess{}", std::env::consts::EXE_SUFFIX);
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    if std::env::split_paths(&path).any(|dir| dir.join(&name).is_file()) {
+        return Some("prowess".into());
+    }
+    let beside = std::env::current_exe().ok()?.with_file_name(name);
+    beside.is_file().then(|| beside.display().to_string())
 }
 
 /// Looks for a new version and downloads it. Nothing if this is the newest.

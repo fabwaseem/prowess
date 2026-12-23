@@ -12,6 +12,7 @@ app=/Applications/Prowess.app
 # Apple silicon refuses programs whose signature is broken.
 codesign --verify --deep --strict "$app"
 test -s "$app/Contents/Resources/THIRD-PARTY.txt"
+"$app/Contents/MacOS/prowess" --version
 open "$app"
 sleep 20
 pgrep -f "$app" >/dev/null

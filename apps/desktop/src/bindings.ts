@@ -102,7 +102,11 @@ export type AppInfo = { version: string,
 /**
  * Whether this copy can be updated from within.
  */
-updates: boolean, };
+updates: boolean, 
+/**
+ * How to start the command line: its name, or where it is.
+ */
+command: string | null, };
 
 export type NewVersion = { version: string, 
 /**
@@ -163,13 +167,53 @@ chosen: boolean,
  */
 agents: Array<string>, };
 
-export type Popular = { 
+export type Query = { words: string, group: string | null, order: Order, 
+/**
+ * Only from the makers of the products.
+ */
+official: boolean, 
+/**
+ * None with serious danger signs.
+ */
+calm: boolean, 
+/**
+ * Names to leave out.
+ */
+without: Array<string>, 
+/**
+ * How many of them are shown already.
+ */
+from: number, };
+
+export type Order = "installs" | "fewest" | "name" | "source";
+
+export type Shelf = { 
 /**
  * The day the list was made.
  */
-made: string, skills: Array<PopularSkill>, };
+made: string, 
+/**
+ * How many skills are on the list.
+ */
+all: number, 
+/**
+ * How many of them fit.
+ */
+fitting: number, 
+/**
+ * How many would fit in each group, and in all groups together.
+ */
+groups: Array<[string, number]>, inAllGroups: number, 
+/**
+ * The next of those that fit.
+ */
+skills: Array<ShelfSkill>, };
 
-export type PopularSkill = { name: string, description: string, source: string, path: string, installs: number, official: boolean, 
+export type ShelfSkill = { name: string, description: string, source: string, path: string, 
+/**
+ * Unknown for those from the user's own sources.
+ */
+installs: number | null, official: boolean, 
 /**
  * The worst danger sign when the list was made.
  */
@@ -193,7 +237,15 @@ left: Array<[string, string]>, };
 
 export type ItemView = { name: string, action: string, source: string | null, from: string | null, to: string | null, agents: Array<string>, folders: Array<string>, neededBy: Array<string>, added: Array<string>, changed: Array<string>, removed: Array<string>, findings: Array<FindingView>, };
 
-export type FindingView = { severity: string, title: string, place: string, evidence: string, advice: string, };
+export type FindingView = { 
+/**
+ * To mark it as safe. `None` where that is not possible.
+ */
+id: string | null, 
+/**
+ * The user has marked it as safe.
+ */
+accepted: boolean, severity: string, title: string, place: string, evidence: string, advice: string, };
 
 export type ServerRow = { name: string, 
 /**

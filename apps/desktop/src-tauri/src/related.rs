@@ -2,7 +2,7 @@
 //! other tools installed.
 
 use crate::desk::{Answer, Desk, say};
-use crate::view::{Adopted, Companion, Popular, PopularSkill, Relation};
+use crate::view::{Adopted, Companion, Relation};
 use prowess_engine::{Action, Plan, ScopeContext, ServerPlan, StepKind, Why};
 use std::collections::BTreeSet;
 
@@ -98,23 +98,6 @@ impl Desk {
             agents: Vec::new(),
         });
         Ok(found.collect())
-    }
-
-    pub fn popular(&self) -> Answer<Popular> {
-        let list = self.engine.popular().map_err(say)?;
-        let skills = list.skills.into_iter().map(|skill| PopularSkill {
-            name: skill.name,
-            description: skill.description,
-            source: skill.source,
-            path: skill.path,
-            installs: skill.installs,
-            official: skill.official,
-            danger: skill.danger,
-        });
-        Ok(Popular {
-            made: list.made,
-            skills: skills.collect(),
-        })
     }
 
     /// Takes over the skills whose source is certain. No file of theirs changes.

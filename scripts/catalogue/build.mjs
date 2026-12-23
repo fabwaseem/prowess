@@ -10,7 +10,8 @@
 // Everything else comes from the repositories themselves: names, descriptions,
 // folders, and what `prowess audit` finds. No code from them runs.
 import { execFile } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join as pathOf } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -83,7 +84,8 @@ async function audit(program, source) {
     if (!answer.ok) throw new Error(answer.error?.message);
     return answer.data.skills;
   } finally {
-    rmSync(home, { recursive: true, force: true, maxRetries: 3 });
+    // What was read is good, even if the rest cannot be thrown away.
+    await rm(home, { recursive: true, force: true, maxRetries: 3 }).catch((error) => console.error(error.message));
   }
 }
 
