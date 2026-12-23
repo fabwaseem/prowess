@@ -101,7 +101,7 @@ An agent is offered if its program, its desktop app or its editor extension is o
 | Metadata conversion between agents | Not needed for the agents above; not implemented |
 | MCP servers | [Supported](#mcp-servers) |
 | Plugins | [Supported](#plugins) |
-| Hooks outside of plugins | Not supported |
+| Hooks outside of plugins | Shown and checked for Claude Code, Codex, Gemini CLI, Copilot CLI, Cursor, Windsurf (Devin), Droid, Qwen Code, Kiro, Cline, Augment, Qoder, CodeBuddy, Grok Build and Hermes. Never changed. From their documentation, December 2026. OpenCode has none, only plugins |
 
 ## MCP servers
 

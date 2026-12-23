@@ -603,6 +603,22 @@ inside: number,
  */
 servers: number, };
 
+export type HookView = { agent: string, 
+/**
+ * The file it stands in, as it is shown.
+ */
+path: string, 
+/**
+ * It belongs to the open project, and not to the account.
+ */
+ofProject: boolean, event: string, what: string, off: boolean, 
+/**
+ * Scripts that it starts.
+ */
+scripts: Array<string>, findings: Array<FindingView>, };
+
+export type Hooks = { hooks: Array<HookView>, unreadable: Array<string>, };
+
 export type TrialPlanView = { id: number, name: string, what: string, local: boolean, values: Array<[string, string]>, 
 /**
  * Environment variables that it needs and that are not set.

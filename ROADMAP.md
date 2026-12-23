@@ -71,7 +71,7 @@ This has not happened. The author chose to go on, so 0.9 was built on such guess
 - **Measure our rules** and publish the result, also if it is bad (T1). This comes before new rules
 - Built, not released: **tools that change** after you agreed to them (T2)
 - **Known malicious** skills, servers and plugins (T4), and **what they leave behind** (T5, K5)
-- **Hooks outside plugins** (K3)
+- Built, not released: **hooks outside plugins** (K3)
 - **Keys in the system's safe** (T3)
 - A second opinion from a model, off by default (T6)
 - Built, not released: CycloneDX and SPDX (T11), `pre-commit` (T12)

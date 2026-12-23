@@ -7,6 +7,7 @@ mod change;
 mod check;
 mod cost;
 mod discover;
+mod hooks;
 mod instructions;
 mod labels;
 mod look;
@@ -58,6 +59,7 @@ pub fn run(command: Command, ui: &Ui) -> Result<Outcome, Failure> {
         Command::Start => app.first_look(),
         Command::Report => app.report(),
         Command::Set { command, global } => app.sets(command, global),
+        Command::Hooks { scope } => app.hooks(scope.global),
         Command::Bom {
             format,
             out,

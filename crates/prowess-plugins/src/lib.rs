@@ -8,6 +8,7 @@
 
 mod agents;
 mod files;
+mod hooks;
 mod market;
 mod orders;
 mod parts;
@@ -15,6 +16,7 @@ mod signs;
 
 pub use agents::{Found, find, looks_at, variables};
 pub use files::Files;
+pub use hooks::{Loose, loose_hooks};
 pub use market::{
     Market, MarketPlace, Offer, Place, SHELVES, Shelf, counts, gallery, growth, markets, own_name,
     understand,

@@ -72,6 +72,8 @@ Newest last. Changing one means adding an entry that replaces it.
 | D-066 | Links name one thing of a public kind: a skill on GitHub, a server of the registry, a plugin of a list. No options, commands, versions or addresses | A link is the easiest way to bring a stranger's choice in front of somebody. What it cannot say cannot be abused | Skills from GitLab or a website, and settings of a server, cannot be linked to |
 | D-067 | The search inside files reads them each time, without an index, and covers keys before it looks | It is fast enough, and an index would be one more copy of everybody's files. Whoever asks for a part of a key does not learn that it is there | Very large plugins are found only by what they say about themselves |
 | D-068 | Favourites, tags and notes belong to a name, in `labels.json`, and stay when the thing is removed | They are the user's words, not a part of the thing | Something else with the same name gets them too |
+| D-069 | Hooks are read and checked, not changed | They stand in the settings files of agents, between things we know nothing about. Taking one out of there is one edit for the user, and for us a new way to break 15 formats | To remove one, people have to open the file |
+| D-070 | A list of parts has the host of a server, not its address | The rest of an address can be a key, and such a list is made to be passed on | Two servers on one host look alike but for their names |
 
 ## Differences from the original brief
 

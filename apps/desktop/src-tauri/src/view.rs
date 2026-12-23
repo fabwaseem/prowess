@@ -671,6 +671,7 @@ mod tests {
     use crate::setup::{SetupPlanView, SetupSaved, SetupServer};
 
     use crate::cost::{CostView, PartView};
+    use crate::hooks::{HookView, Hooks};
     use crate::trial::{ServedSkillView, ToolChangeView, ToolView, TrialPlanView, TrialView};
 
     /// Fails when the file is out of date. `UPDATE_BINDINGS=1` rewrites it.
@@ -743,6 +744,8 @@ mod tests {
             ServerStepView::decl(&config),
             CostView::decl(&config),
             PartView::decl(&config),
+            HookView::decl(&config),
+            Hooks::decl(&config),
             TrialPlanView::decl(&config),
             TrialView::decl(&config),
             ToolChangeView::decl(&config),

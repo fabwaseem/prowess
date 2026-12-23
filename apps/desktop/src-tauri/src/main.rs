@@ -10,6 +10,7 @@ mod accepted;
 mod cost;
 mod desk;
 mod discover;
+mod hooks;
 mod instructions;
 mod labels;
 mod link;
@@ -541,6 +542,11 @@ fn plan_trial(desk: State<'_, Desk>, name: &str, agent: &str, path: &str) -> Ans
 }
 
 #[tauri::command(async)]
+fn hooks(desk: State<'_, Desk>) -> Answer<hooks::Hooks> {
+    desk.hooks()
+}
+
+#[tauri::command(async)]
 fn costs(desk: State<'_, Desk>, agents: Vec<String>) -> Answer<Vec<CostView>> {
     desk.costs(&agents)
 }
@@ -700,6 +706,7 @@ fn main() {
             plan_trial,
             try_server,
             costs,
+            hooks,
             plugins,
             plugin_signs,
             discover_plugins,

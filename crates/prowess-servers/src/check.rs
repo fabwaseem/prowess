@@ -42,7 +42,7 @@ pub(crate) static TELLING: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 /// Text that may be shown: known shapes of keys are covered.
-pub(crate) fn covered(text: &str) -> String {
+pub fn covered(text: &str) -> String {
     KEY.replace_all(text, |found: &regex::Captures| {
         let found = &found[0];
         match (found.split_once('='), found.strip_prefix("://")) {

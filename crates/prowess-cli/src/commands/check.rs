@@ -22,7 +22,7 @@ use serde_json::{Value, json};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-#[derive(Serialize)]
+#[derive(PartialEq, Serialize)]
 pub struct Audited {
     pub name: String,
     /// Where it was read from: a folder, or a path in the source.
@@ -188,7 +188,11 @@ impl App<'_> {
                 vec![audited(name, path(&place), &files)]
             }
             Some(source) => self.audit_source(source, &mut unread)?,
-            None => self.audit_installed(global, &mut unread)?,
+            None => {
+                let mut all = self.audit_installed(global, &mut unread)?;
+                all.extend(self.audit_hooks(global, &mut unread)?);
+                all
+            }
         };
         // Servers belong to a place, not to a skill or a source.
         let servers = match target {
@@ -262,6 +266,41 @@ impl App<'_> {
     }
 
     /// The same server in the same file is one, whoever reads it.
+    /// Each finding where it is: in the settings, or in a script.
+    fn audit_hooks(&self, global: bool, unread: &mut Vec<Value>) -> Result<Vec<Audited>, Failure> {
+        let list = self.engine.hooks(&self.scope(global)?);
+        for (file, error) in &list.unreadable {
+            self.not_audited(&path(file), error, unread);
+        }
+        let mut results = Vec::new();
+        for hook in list.hooks.iter().filter(|hook| !hook.off) {
+            for finding in &hook.findings {
+                let named = |script: &&PathBuf| {
+                    script
+                        .file_name()
+                        .is_some_and(|name| *name == *finding.file)
+                };
+                let file = hook.scripts.iter().find(named).unwrap_or(&hook.path);
+                let (Some(folder), Some(name)) = (file.parent(), file.file_name()) else {
+                    continue;
+                };
+                let one = Audited {
+                    name: format!("hook {}", hook.event),
+                    place: path(folder),
+                    description: None,
+                    findings: vec![Finding {
+                        file: name.to_string_lossy().into_owned(),
+                        ..finding.clone()
+                    }],
+                };
+                if !results.contains(&one) {
+                    results.push(one);
+                }
+            }
+        }
+        Ok(results)
+    }
+
     pub fn audit_servers(
         &self,
         global: bool,

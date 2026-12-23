@@ -16,6 +16,7 @@ mod error;
 mod find;
 mod fsx;
 mod growth;
+mod hooks;
 mod instructions;
 mod inventory;
 mod known;
@@ -60,6 +61,7 @@ pub use doctor::{Check, CheckLevel};
 pub use error::EngineError;
 pub use find::{Found, FoundLine, Place};
 pub use growth::{Grain, momentum};
+pub use hooks::{AgentHook, HookList};
 pub use instructions::{
     Instructed, InstructionChange, InstructionFile, InstructionText, Instructions, Share,
     ShareKind, SharePlan,

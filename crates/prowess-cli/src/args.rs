@@ -285,6 +285,14 @@ pub enum Command {
         #[command(flatten)]
         scope: ScopeArg,
     },
+    /// Show the commands that agents run by themselves, and check them
+    ///
+    /// Hooks in the settings of each agent. Those of plugins are shown with
+    /// the plugin.
+    Hooks {
+        #[command(flatten)]
+        scope: ScopeArg,
+    },
     /// List everything installed as CycloneDX or SPDX, for other tools
     ///
     /// Such a list, an SBOM, says what is there and where it came from. No
@@ -969,6 +977,7 @@ impl Command {
             Self::Start => "start",
             Self::Report => "report",
             Self::Set { .. } => "set",
+            Self::Hooks { .. } => "hooks",
             Self::Bom { .. } => "bom",
             Self::Grep { .. } => "grep",
             Self::Label(_) => "label",

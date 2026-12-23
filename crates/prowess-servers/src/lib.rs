@@ -20,7 +20,7 @@ mod value;
 mod wanted;
 mod yaml;
 
-pub use check::{Finding, check};
+pub use check::{Finding, check, covered};
 pub use entry::Entry;
 pub use file::{File, Raw};
 pub use paste::{Draft, understand};
@@ -31,7 +31,6 @@ pub use upkeep::{Index, Indexes, Release, State, Upkeep};
 pub use value::Value;
 pub use wanted::is_server_name;
 
-use check::covered;
 use serde::ser::SerializeMap;
 use serde::{Serialize, Serializer};
 use std::collections::{BTreeMap, BTreeSet};

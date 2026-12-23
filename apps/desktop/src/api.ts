@@ -26,6 +26,7 @@ import type {
   PluginQuery,
   PluginRequest,
   PluginShelf,
+  Hooks,
   PluginSigns,
   Plugins,
   ProjectView,
@@ -164,6 +165,7 @@ export const api = {
   applyServer: (id: number, allowCritical: boolean, also: string[]) =>
     invoke<void>("apply_server", { id, allowCritical, also }),
   /** What everything adds to the start of these agents. */
+  hooks: () => invoke<Hooks>("hooks"),
   costs: (agents: string[]) => invoke<CostView[]>("costs", { agents }),
   /** What testing this copy would start. Starts nothing. */
   planTrial: (name: string, agent: string, path: string) => invoke<TrialPlanView>("plan_trial", { name, agent, path }),

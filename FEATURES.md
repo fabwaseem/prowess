@@ -41,6 +41,7 @@
 - [x] `doctor`: which copy of a skill each agent uses, damaged installs, and broken links, which `--fix` deletes
 - [x] `inspect` a source without installing
 - [x] Policies for an organisation and a project, with exceptions that expire (Phase 4)
+- [x] Hooks outside of plugins: shown and checked, with the scripts they start. Written after the documentation of 15 agents, and not tried with each of them
 - [x] `bom`: everything installed as CycloneDX 1.6 or SPDX 2.3. Checked with the validators of both
 - [x] Hooks for `pre-commit`. Tried with the real one
 - [x] SARIF for GitHub code scanning (Phase 4). Checked by a test, not yet uploaded to GitHub

@@ -964,9 +964,11 @@ dependencies = [
  "prowess-servers",
  "prowess-source",
  "serde",
+ "serde-saphyr",
  "serde_json",
  "tempfile",
  "thiserror",
+ "toml",
  "toml_edit",
 ]
 

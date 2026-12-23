@@ -195,6 +195,13 @@
 .risks summary > svg:last-child { width: 15px; color: var(--soft); transition: rotate 130ms; }
 .risks [open] summary > svg:last-child { rotate: 180deg; }
 .risks details > :not(summary) { margin: 4px 14px 12px 54px; width: auto; }
+.agent-hooks { margin-bottom: 24px; }
+.agent-hooks > h2 { margin: 4px 0; }
+.agent-hooks > .soft { max-width: 76ch; margin-bottom: 10px; }
+.agent-hooks summary code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: none; padding: 0; }
+.hook-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 5px 14px; font-size: 12.5px; }
+.hook-facts dt { color: var(--soft); }
+.hook-facts dd { margin: 0; overflow-wrap: anywhere; user-select: text; }
 .risk-dots { display: flex; gap: 3px; }
 .risk-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--edge); }
 .risk-dots [data-severity="medium"] { background: var(--amber); }

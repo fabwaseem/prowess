@@ -4,7 +4,8 @@
 import { ArrowDown01Icon, ShieldCheckIcon } from "@hugeicons/core-free-icons";
 import { useMemo, useState } from "react";
 import { bySeverity, count, type Mark } from "../api";
-import type { FindingView, PluginSigns, Scanned, ServerRow, Servers } from "../bindings";
+import type { FindingView, Overview, PluginSigns, Scanned, ServerRow, Servers } from "../bindings";
+import { AgentHooks } from "../parts/AgentHooks";
 import { Findings } from "../parts/Findings";
 import { Glyph } from "../parts/Glyph";
 import { AgentIcon, Icon } from "../parts/Icon";
@@ -14,6 +15,7 @@ import type { Chosen } from "../usePluginPlan";
 const LEVELS = ["critical", "high", "medium", "low", "info"] as const;
 
 interface Props {
+  overview: Overview;
   scan?: ReadonlyMap<string, Scanned>;
   servers?: Servers;
   signs?: PluginSigns[];
@@ -42,7 +44,7 @@ const checkedPlugin = ({ name, agent, id, findings }: PluginSigns): Checked => (
   name, plugin: { agent, id }, findings, problem: null,
 });
 
-export function Safety({ scan, servers: found, signs, failed, show, showServer, showPlugin, mark }: Props) {
+export function Safety({ overview, scan, servers: found, signs, failed, show, showServer, showPlugin, mark }: Props) {
   const servers = found?.servers;
   const plugins = useMemo(() => (signs ?? []).filter((plugin) => plugin.enabled), [signs]);
   const unread = failed.servers ?? (found?.unreadable.join("; ") || undefined);
@@ -108,9 +110,10 @@ export function Safety({ scan, servers: found, signs, failed, show, showServer, 
       {listed.length === 0 && (
         <p className="nothing clear">
           <Icon of={ShieldCheckIcon} />
-          {settled.length > 0 ? "Nothing left to look at." : "No known danger signs anywhere."}
+          {settled.length > 0 ? "Nothing left to look at." : "No known danger signs in your skills, servers and plugins."}
         </p>
       )}
+      <AgentHooks overview={overview} />
       <Risks of={listed} {...{ show, showServer, showPlugin, mark }} />
       {settled.length > 0 && !level && (
         <>

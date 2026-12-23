@@ -344,13 +344,26 @@ fn hooks(files: &dyn Files, manifest: &Map<String, Value>) -> Vec<Hook> {
 }
 
 /// Agents nest them differently, but all say what to run in the same few words.
-fn commands(value: &Value, add: &mut dyn FnMut(String)) {
+pub(crate) fn commands(value: &Value, add: &mut dyn FnMut(String)) {
     match value {
         Value::Array(list) => list.iter().for_each(|one| commands(one, add)),
         Value::Object(map) => {
-            let words = ["command", "bash", "powershell", "url", "prompt"];
-            let said = words.iter().find_map(|key| map.get(*key)?.as_str());
-            if let Some(said) = said {
+            let text = |key: &str| map.get(key).and_then(Value::as_str);
+            let words = [
+                "command",
+                "commandWindows",
+                "command_windows",
+                "bash",
+                "powershell",
+                "exec",
+                "url",
+                "prompt",
+            ];
+            if let (Some(server), Some(tool)) = (text("server"), text("tool")) {
+                add(format!("MCP server {server}, tool {tool}"));
+            }
+            // It can have one for each system.
+            for said in words.iter().filter_map(|key| text(key)) {
                 let args = map.get("args").and_then(Value::as_array);
                 let args = args.into_iter().flatten().filter_map(Value::as_str);
                 let words: Vec<&str> = [said].into_iter().chain(args).collect();
