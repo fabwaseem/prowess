@@ -202,7 +202,7 @@ prowess server list                                           # who has what
 prowess server undo
 ```
 
-Prowess shows which files it will change, leaves everything else in them as it is, and warns about servers without a fixed version or with a key in plain text. It works with Claude Code, Codex, GitHub Copilot, Gemini CLI, OpenCode, Cline, Windsurf and Cursor; [COMPATIBILITY.md](COMPATIBILITY.md#mcp-servers) says which of them were tested.
+Prowess shows which files it will change, leaves everything else in them as it is, and warns about servers without a fixed version or with a key in plain text. It works with 29 agents, among them Claude Code, Codex, GitHub Copilot, OpenCode, Cline and Cursor; [COMPATIBILITY.md](COMPATIBILITY.md#mcp-servers) says which of them were tested.
 
 ### Manage plugins
 
@@ -270,7 +270,7 @@ Treat them like code from a stranger. A skill tells your agent what to do, and a
 
 ### How is it different from `npx skills`, `gh skill` or APM?
 
-[`npx skills`](https://github.com/vercel-labs/skills) supports many more agents, [`gh skill`](https://cli.github.com/manual/gh_skill) comes with the GitHub CLI, and [APM](https://github.com/microsoft/apm) also manages other things than skills. Our [comparison](docs/research/LANDSCAPE.md) says where each is stronger.
+[`npx skills`](https://github.com/vercel-labs/skills) supports many more agents, [`gh skill`](https://cli.github.com/manual/gh_skill) comes with the GitHub CLI, and [APM](https://github.com/microsoft/apm) also manages other things than skills. [CC Switch](https://github.com/farion1231/cc-switch) is the better choice for changing model providers and keys. Our comparisons, of [package managers](docs/research/LANDSCAPE.md) and of [apps](docs/research/FUTURE.md#other-tools), say where each is stronger.
 
 ### Does Prowess send any data?
 

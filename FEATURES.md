@@ -42,20 +42,21 @@
 - [x] `inspect` a source without installing
 - [x] Policies for an organisation and a project, with exceptions that expire (Phase 4)
 - [x] SARIF for GitHub code scanning (Phase 4). Checked by a test, not yet uploaded to GitHub
-- [ ] Quality score, author-defined checks, a ready-made GitHub Action (Phase 4)
+- [ ] Quality score, author-defined checks, and rules measured on labelled samples (Phase 4)
+- [x] A GitHub Action that checks a repository, `action.yml` (Phase 4)
 
 ## Finding (Phase 1)
 
 - [x] `search` over repositories and websites you add, without a network
 - [x] Websites that publish an Agent Skills index, version 0.2.0: `web:example.com`. Tried by hand with Cloudflare and Vercel, on Windows and Linux (Phase 5)
 - [x] `recommend` from the project's own files, each with its evidence (Phase 4)
-- [x] Every skill that skills.sh has counted, every server of the MCP registry and four lists of plugins, each with topics, filters and sorting
+- [x] Every skill that skills.sh has counted, every server of the MCP registry and five public lists of plugins, each with topics, filters and sorting
 - [x] `discover`: one search over all three
 - [ ] Trending, and registries with versions (Phase 5)
 
 ## MCP servers
 
-- [x] List, add, share, replace, remove, switch on and off, and undo, for eight agents
+- [x] List, add, share, replace, remove, switch on and off, and undo, for 29 agents. Not every agent can switch a server off
 - [x] From the official registry, a command, an address, or pasted settings of any agent
 - [x] The registry as a list, by GitHub stars where the publisher owns the repository
 - [x] Keys as environment variables; warnings about open versions, shells, plain keys and unencrypted addresses
@@ -65,10 +66,10 @@
 
 ## Plugins
 
-- [x] List the plugins of five agents with everything they bring
-- [x] Turn on and off, install, update and remove with the agent's own command, for four agents
+- [x] List the plugins of nine agents with everything they bring
+- [x] Turn on and off, install, update and remove with the agent's own command, for eight agents. Not every one of them can do all of it
 - [x] Contents and danger signs before an install, and a comparison afterwards
-- [x] Four public lists, and the marketplaces the user has added
+- [x] Five public lists for seven agents, and the marketplaces the user has added
 - [x] Policies: sources, commits, severity, agents
 - [~] Connectors: shown, with a link to the account where they are managed. No agent lets another program change them
 - [x] Install counts from Anthropic, stars from Gemini's gallery
@@ -77,10 +78,10 @@
 
 ## Agents
 
-- [x] Nine agents in the table, detected by program or settings folder
-- [x] Claude Code, OpenCode, Codex, Copilot, Gemini and Cline checked against the real programs
+- [x] 30 agents in the table, detected by their program, app or extension
+- [x] Skills checked against the real programs of eleven agents
 - [x] Default agents for the user or for a project: `agents --set-default`
-- [ ] Windsurf, Roo Code and Cursor checked the same way (Phase 2)
+- [ ] The other agents checked the same way. Some need an account
 
 See [COMPATIBILITY.md](COMPATIBILITY.md).
 
@@ -97,5 +98,5 @@ See [COMPATIBILITY.md](COMPATIBILITY.md).
 - [~] Desktop application, with equal pages for skills, MCP servers and plugins: see, inspect, compare, find, install, update, share between agents, disable, remove and undo; taking over skills by itself; projects; suggestions from agents; own skills. Packages exist from 0.2.0 on; see [what is missing](docs/roadmap/phase-6.md) (Phase 6)
 - [x] MCP server with which an agent searches, inspects and suggests, and a person decides. The connection was checked with Claude Code 2.1.337 (Phase 7)
 - [x] `create` a skill, and `pack` a folder of them for any website (Phase 5)
-- [ ] Publishing to a registry (Phase 5)
-- [ ] Signatures, organisations (Phase 7)
+
+What comes next is in the [roadmap](ROADMAP.md), and everything we could add in the [list of ideas](docs/roadmap/ideas.md).

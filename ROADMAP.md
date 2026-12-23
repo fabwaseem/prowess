@@ -1,87 +1,161 @@
 # Roadmap
 
+Written on 2026-12-23, after 0.7.0. It says what comes next and why. [Every idea](docs/roadmap/ideas.md) has its own list, and the [research](docs/research/FUTURE.md) has the evidence.
+
 ## Vision
 
-Manage every AI agent skill, plugin and MCP server from one place, and always be able to answer three questions: *what is installed, where did it come from, and which copy will my agent actually use?*
+Manage everything your AI agents use from one place, and always be able to answer: *what is installed, where did it come from, what does it cost, is it dangerous, and which copy will my agent actually use?*
 
-Prowess is local-first and open source. It needs no account, no daemon and no telemetry.
+Prowess is local-first and open source. It needs no account, no background service and no telemetry.
 
-## Who it is for
+## Where we stand
 
-| Audience | Their problem | What they get |
+| We are ahead | We are behind |
+|---|---|
+| Skills, MCP servers and plugins as equals in one app | No instructions such as `AGENTS.md` |
+| Danger signs before installing, and undo | No sets to switch between |
+| Which copy each agent really uses | No way to move to another computer |
+| Lockfile, policies and CI | Not signed, and in no package manager |
+| 30 agents | No users yet, so nothing here is confirmed by them |
+
+## The order
+
+Each version has one subject and is useful alone. IDs point to the [list](docs/roadmap/ideas.md). Within a version, **bold** decides whether it is done; the rest may move.
+
+### 0.8 See what you have
+
+*Everything an agent gets, what it costs and whether it works.*
+
+- **Skills that MCP servers bring** (S3). First, because Claude Code turns them on for Team and Enterprise plans on 21 January 2027, and no check at install sees them
+- **Try a server:** does it start, what tools does it have, why does it fail (S2). S1 and S3 need this
+- **Context cost** for each skill, server and plugin, and what to turn off (S1)
+- **A first start** that shows what was found and what to do next (P4)
+- **Claude Desktop** (X1), and moving from Gemini CLI to Antigravity (M5)
+- Abandoned servers (T7), many at once (M8), trending (F2), `.zip` files (M10), stopping a download (P8), a report for bugs (P11)
+- Agents can suggest servers and plugins, with a skill that teaches them how (G1, G2)
+- Weekly checks with the real agents (X3)
+
+*Done when:* someone with 5 servers and 20 skills sees within a minute what each agent loads, how large it is, and which server is broken.
+
+### Stop and ask
+
+Before 0.9, talk to at least ten people who use two or more agents, found through the launch, issues and comments. If they need something else more, this order changes. Without that, 0.9 to 0.11 are informed guesses.
+
+### 0.9 One setup everywhere
+
+*The right things for each project, on each computer.*
+
+- **Sets** of skills, servers and plugins, turned on as one (M1)
+- **Instructions:** `AGENTS.md`, `CLAUDE.md` and others, and which one each agent reads (M2)
+- **Move to a new computer,** without keys in the file (M3)
+- Plugins in `prowess.toml` (M6), own agents and folders (M9), install links (M7), more agents (X2), search in everything installed (S5), tags (S8)
+
+*Done when:* a new computer has the same setup after one command, and changing from one project's set to another's takes one click.
+
+### 0.10 Trust
+
+*Know more, and be honest about what we do not know.*
+
+- **Measure our rules** and publish the result, also if it is bad (T1). This comes before new rules
+- **Tools that change** after you agreed to them (T2)
+- **Known malicious** skills, servers and plugins (T4), and **what they leave behind** (T5, K5)
+- **Hooks outside plugins** (K3)
+- **Keys in the system's safe** (T3)
+- A second opinion from a model, off by default (T6), CycloneDX and SPDX (T11), `pre-commit` (T12)
+
+*Done when:* the published figures can be repeated by anyone, and no key has to stand in a file for the agents we tested.
+
+### 0.11 Authors
+
+*Make something good once, for every agent.*
+
+- **Make an Agent Plugin** (A1)
+- **Test a skill** with your own agent (A2)
+- Writing in the app (A3), publishing (A4), notes about what is new (A5), overlapping skills (S4), a quality score (F1), recommendations (F3), shared sets (F4), importers (M11)
+
+*Done when:* a skill goes from an empty folder to a tested plugin that two different agents load.
+
+### 1.0 Ready for everyone
+
+*Nothing new, everything solid.*
+
+- **Signed** for Windows and macOS (P1), and in WinGet, Homebrew and Scoop where they accept us (P2)
+- **Checked by hand** on macOS and Linux (P7), with screen readers (P6)
+- **Stable:** `prowess.toml` gets the promise that the lockfile and `--json` have had since 0.1: a version of its own, and no silent breaks
+- Intel Macs, Windows on ARM and `.rpm` (P3), other languages (P5), a documentation website (P10)
+
+*Done when:* someone who has never heard of Prowess installs it without a warning from the system.
+
+### After 1.0 Teams
+
+A catalogue of approved things (O1), our policies as settings that agents enforce themselves (O2), updates as pull requests (O5), reports over many repositories (O3), and other CI systems than GitHub (O7). Signatures and a private registry only after talking to five organisations.
+
+### Always
+
+- New versions of MCP: 30 March 2027, then every six months (G3)
+- Agents that change their folders or formats (X3, X4)
+- Security reports before everything else
+
+## Dates we do not control
+
+| Date | What | For us |
 |---|---|---|
-| Developer using two or more agents | The same skills and servers set up again and again, drifting | One command, fewest copies, one inventory of skills, servers and plugins |
-| Team lead | Everyone has a different setup | A lockfile that reproduces it, checked in CI |
-| Skill author | No way to know if a skill is valid or alarming | `validate` and `audit` locally and in CI |
-| Security reviewer | Skills, servers and plugins that nobody reviewed | Evidence with file and line, and policy (Phase 4) |
+| 12 January 2027 | Product Hunt launch | The first users. What they say goes into *Stop and ask* |
+| 21 January 2027 | Claude Code turns on skills from MCP servers for Team and Enterprise | S3 should be out |
+| 30 March 2027 | Next MCP version | G3 |
 
-## Core journeys
+We give no dates for our own versions.
 
-1. **First install.** `prowess install anthropics/skills/pdf` → sees the plan and findings → approves → the agent has it.
-2. **New laptop.** Clone the project → `prowess install --frozen` → identical content or a clear failure.
-3. **Update without fear.** `prowess update --dry-run` shows changed files and new findings → update → `prowess rollback` if it was worse.
-4. **"Why is my agent ignoring my skill?"** `prowess doctor` → "Claude Code loads the user copy, which hides the project copy".
-5. **CI.** `prowess status` and `prowess audit` fail the build on drift or risk.
+## How we decide
 
-## Phases
+1. Does it help to answer one of the questions in the vision?
+2. Did people ask for it, or does something break without it?
+3. Does it work for several agents?
+4. Can it stay local, reversible and explained?
+5. Does another tool already do it well? Then we link to it.
 
-| Phase | Outcome | Complexity | Depends on | Status |
-|---|---|---|---|---|
-| [0 Research and architecture](docs/roadmap/phase-0.md) | Decisions grounded in evidence | M | — | Done |
-| [1 Core engine and CLI](docs/roadmap/phase-1.md) | A safe, useful local package manager | L | 0 | Done |
-| [2 Agent integrations](docs/roadmap/phase-2.md) | Every listed agent tested | L | 1 | Done except for three agents that need an account to test |
-| [3 Advanced package management](docs/roadmap/phase-3.md) | Manifest and dependency resolution | L | 1 | Mostly done |
-| [4 Security and quality](docs/roadmap/phase-4.md) | Policy, scoring, recommendations | L | 1 | In progress: policy, SARIF and recommendations done |
-| [5 Registry and discovery](docs/roadmap/phase-5.md) | Search beyond your own sources | XL | 3, 4 | Started: websites work as sources, `pack` makes one, and skills, MCP servers and plugins can be discovered |
-| [6 Desktop application](docs/roadmap/phase-6.md) | The same engine with a UI | XL | 1–4 stable | Released with 0.2.0; by-hand checks on macOS and Linux are left |
-| [7 Enterprise and ecosystem](docs/roadmap/phase-7.md) | Signing, federation, MCP server | XL | 5 | Started: an MCP server for agents, and managing their MCP servers and plugins |
+What we [will not build](docs/roadmap/ideas.md#what-we-will-not-build): model providers and keys, usage costs, chat history, a registry of our own, a format of our own, telemetry, or a label that says "safe".
 
-Phases 2, 3 and 4 can run in parallel once Phase 1 is released.
+## How we know it works
 
-## MVP scope
-
-**In:** git and local sources, validation, agent detection, two tested adapters, install, remove, list, update, lockfile, audit, rollback, doctor, search over sources you add.
-
-**Out, on purpose:** dependency resolution, a manifest file, scoring, recommendations, HTTP registries, desktop, MCP server, running skill scripts.
-
-## Requirements
-
-- **Functional:** [FEATURES.md](FEATURES.md)
-- **Security:** [SECURITY.md](SECURITY.md)
-- **Performance:** [PERFORMANCE.md](PERFORMANCE.md)
-- **Compatibility:** [COMPATIBILITY.md](COMPATIBILITY.md)
-- **Testing:** [TESTING.md](TESTING.md)
-
-Reliability targets for Phase 1:
-- An error or crash at any step leaves either the old or the new state after the next command. Tested by injecting failures at each step.
-- No command removes a file Prowess did not install, or that the user edited, unless `--force` is given. A backup is kept even then.
-- A failed remote check never exits 0.
+There is no telemetry, so we look at what is public: downloads of each version (automatic ones are in there too), issues opened by others, pull requests, and what people say when asked. Stars are nice and prove little.
 
 ## Biggest risks
 
 | Risk | Likelihood | Impact | Response |
 |---|---|---|---|
-| APM already covers most needs | High | High | Compete on precedence, safety and audit depth; test that with users before Phase 5 |
-| An ordinary word as a name is hard to find in a search, and trademarks are unchecked | High | Medium | Say what it manages wherever the name stands; check trademarks before release ([D-014](DECISIONS.md)) |
-| Agents change directories without notice | High | Medium | Adapters are data, carry an evidence level, and are retested against real agents |
-| Users read a clean audit as "safe" | High | High | The tool never says "safe"; every report states its limits |
-| Lookalike and dependency-confusion attacks | Medium | High | No default registry; names resolve only to an explicit source |
-| Scope: eight phases, few contributors | High | High | Each phase ships on its own; stop after any |
+| Nobody finds it | High | High | Launch, package managers, signing. Talk to users before 0.9 |
+| CC Switch or Skills Manager adds the rest | High | High | Be the one that explains and checks. That is harder to add than a list |
+| Agents build it in themselves | High | Medium | They do it for themselves only. Stay the place for all of them |
+| Too much for few people | High | High | One subject for each version; "may move" is meant |
+| Agents change folders or formats | High | Medium | Agents are rows in a table with their evidence; weekly checks |
+| People read a clean check as "safe" | High | High | Never say it; publish what we miss |
+| Trying a server runs its code | Certain | High | Only on request, after showing what will start |
+| The AGPL keeps companies away | Medium | Medium | Ask in the first conversations with teams |
+| The name is hard to search for, and trademarks are unchecked | High | Medium | Say what it manages wherever it stands (D-014) |
 
-## Releases
+## What came before
 
-Semantic versioning. `0.x` until Phase 4 is done. The lockfile and `--json` output each have their own version and are covered by the compatibility promise from `0.1`.
+Phases 0 to 7 led to 0.7.0. Their pages stay as a record; what was left of them is in the list of ideas.
 
-Channels: signed GitHub release archives with checksums and an SBOM first; then `cargo install`, WinGet, Homebrew and Scoop.
+| Phase | Status |
+|---|---|
+| [0 Research](docs/roadmap/phase-0.md), [1 Engine and command line](docs/roadmap/phase-1.md) | Done |
+| [2 Agents](docs/roadmap/phase-2.md) | Done, except agents that need an account to test (X4) |
+| [3 Package management](docs/roadmap/phase-3.md) | Mostly done; left: importers, notes about what is new (M11, A5) |
+| [4 Security and quality](docs/roadmap/phase-4.md) | Policies, SARIF, recommendations and the GitHub Action done; left: measuring, score, tests (T1, F1, A2) |
+| [5 Discovery](docs/roadmap/phase-5.md) | Discovery done; a registry of our own is dropped |
+| [6 Desktop app](docs/roadmap/phase-6.md) | Released; left: signing, checks by hand, screen readers (P1, P6, P7) |
+| [7 Organisations](docs/roadmap/phase-7.md) | The MCP server is done; the rest is *After 1.0* |
 
-## Documentation
+## Promises that stay
 
-README for the first five minutes, `--help` as the reference, and this set of files for contributors. A documentation site comes with Phase 5. Docs change in the same pull request as the behaviour.
+- An error or crash at any step leaves either the old or the new state after the next command.
+- No command removes a file that Prowess did not install, or that you edited, unless you say so. A backup is kept even then.
+- A failed check of something online never looks like success.
+- Nothing is installed without a person who saw the plan.
+- The command line, engine, agents and app stay open source. No feature moves from free to paid. Possible paid services later: hosted private registries, organisation policy and audit history, and support.
 
-## Community
+Requirements have their own pages: [security](SECURITY.md), [performance](PERFORMANCE.md), [compatibility](COMPATIBILITY.md) and [testing](TESTING.md). What is built is in [features](FEATURES.md).
 
-Public roadmap, decision log, issue templates, and adapter contributions as the easy entry point: an adapter is one table entry plus evidence.
-
-## Sustainability
-
-The CLI, engine, adapters and registry protocol stay open source. Possible paid services later: hosted private registries, organisation policy and audit history, and support. No feature moves from free to paid.
+Versions follow [Semantic Versioning](https://semver.org). Documentation changes together with the behaviour.

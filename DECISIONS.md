@@ -51,6 +51,7 @@ Newest last. Changing one means adding an entry that replaces it.
 | D-045 | How each agent writes MCP servers is a row in a table, not code | 29 agents differ only in names, formats and switches. A new one needs a row and a test | Agents with really unusual files need code after all |
 | D-046 | AGPL-3.0 replaces MIT (D-013) from 0.7.0 on | The author wants changed versions to stay open, also when they run as a service | Companies with a rule against the AGPL cannot use it. Copies up to 0.6.2 stay under MIT. Contributions are taken under the same licence |
 | D-047 | An agent is there if its program, app or extension is, not because of its settings | Leftover folders filled the pages with agents nobody has | A program in an unusual place has to be turned on by hand |
+| D-048 | After 0.7.0 the plan is versions with one subject each, not phases. No model providers, usage costs, chat history or registry of our own | The phases are mostly built. CC Switch does the first three very well, and a registry needs people who moderate it ([research](docs/research/FUTURE.md)) | People who want those need a second tool |
 
 ## Differences from the original brief
 

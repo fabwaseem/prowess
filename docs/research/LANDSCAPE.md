@@ -2,6 +2,8 @@
 
 Researched 2026-12-22 from repositories, `--help` output, issue trackers and vendor docs. Star and issue counts are GitHub API values on that date and will age. "Not stated" means the source we read did not say; it does not mean the feature is absent.
 
+> **Updated 2026-12-23:** this page compares four package managers. It missed the desktop apps, above all CC Switch and Skills Manager. [What to build next](FUTURE.md) has them.
+
 ## Summary
 
 | | Vercel `skills` | Microsoft APM | `gh skill` | SkillKit |
@@ -81,4 +83,4 @@ Design consequences: scan the prose, not only the scripts; report evidence, neve
 
 ## Where we are behind
 
-No community, no hosted index, far fewer agents, and no MCP or plugin management. APM already answers "manifest plus lockfile plus policy". If the six points above do not matter to users, this project has no reason to exist, so Phase 1 is built around proving them.
+No community, no hosted index and fewer agents. MCP servers and plugins were missing when this was written; they came with 0.2.0 and 0.5.0. APM already answers "manifest plus lockfile plus policy". If the six points above do not matter to users, this project has no reason to exist, so Phase 1 is built around proving them.
