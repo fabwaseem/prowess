@@ -1,79 +1,78 @@
-// Makes catalogue.json, the list of popular skills that the app shows.
+// Makes the lists of skills that the app shows:
 //
-//   node scripts/catalogue/build.mjs path/to/prowess catalogue.json
+//   node scripts/catalogue/build.mjs path/to/prowess folder
 //
-// How often a skill was installed is taken from the start page of skills.sh,
-// read once per run. Its robots.txt allows that page and its terms welcome
-// caching. Everything else comes from the repositories themselves: names,
-// descriptions, folders, and what `prowess audit` finds. No code from them runs.
+// `skills.json` has every skill that somebody installed and skills.sh counted.
+// `catalogue.json` has only the most installed, for Prowess 0.3 and older. If
+// the folder has a `skills.json`, only a part of it is read again.
+//
+// How often a skill was installed comes from skills.sh (see pages.mjs).
+// Everything else comes from the repositories themselves: names, descriptions,
+// folders, and what `prowess audit` finds. No code from them runs.
 import { execFile } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join as pathOf } from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
+import { Enough, installsOn, officials, page, ranking, repositoriesIn, sitemaps, slug } from "./pages.mjs";
 
-const PAGE = "https://www.skills.sh/";
-/** Fewer than this means the page has changed, not the world. */
+/** Fewer than this means the site has changed, not the world. */
 const LEAST = 300;
-const AT_ONCE = 6;
-const LONGEST_DESCRIPTION = 400;
+const LEAST_REPOSITORIES = 1000;
+const AT_ONCE = 12;
+/** Each repository is read again after about this many days. */
+const ROUND = 7;
+/** After so many failures in a row its skills are taken off the list. */
+const PATIENCE = 3;
+const MINUTES = Number(process.env.CATALOGUE_MINUTES ?? 300);
+const LONGEST = 240;
+const LONGEST_IN_OLD = 400;
 const LEVELS = ["info", "low", "medium", "high", "critical"];
 const run = promisify(execFile);
 
-/** The ranking that the page brings along for its own scripts. */
-export function ranking(html) {
-  const parts = [...html.matchAll(/self\.__next_f\.push\(\[1,("(?:[^"\\]|\\.)*")\]\)/g)];
-  const text = parts.map(([, part]) => JSON.parse(part)).join("");
-  const key = '"initialSkills":[';
-  const start = text.indexOf(key);
-  if (start < 0) throw new Error("the page has no ranking any more");
-  const from = start + key.length - 1;
-  const rows = JSON.parse(text.slice(from, end(text, from)));
-  const good = rows.filter(
-    ({ source, name, installs }) =>
-      /^\w[\w.-]*\/\w[\w.-]*$/.test(source) && typeof name === "string" && Number.isSafeInteger(installs) && installs >= 0,
-  );
-  return good.map(({ source, name, installs, isOfficial }) => ({ source, name, installs, official: isOfficial === true }));
+function short(text, longest) {
+  const letters = [...text.replace(/\s+/g, " ").trim()];
+  return letters.length > longest ? `${letters.slice(0, longest).join("")}…` : letters.join("");
 }
 
-/** Where the list that starts at `from` ends. */
-function end(text, from) {
-  let depth = 0;
-  let quoted = false;
-  for (let at = from; at < text.length; at++) {
-    const c = text[at];
-    if (quoted) {
-      if (c === "\\") at++;
-      else if (c === '"') quoted = false;
-    } else if (c === '"') quoted = true;
-    else if (c === "[" || c === "{") depth++;
-    else if ((c === "]" || c === "}") && --depth === 0) return at + 1;
+const worst = (findings) => LEVELS[Math.max(-1, ...findings.map(({ severity }) => LEVELS.indexOf(severity)))] ?? null;
+
+/** What one repository has of the skills that were counted. */
+export function counted(skills, installs) {
+  const seen = new Set();
+  const list = [];
+  for (const { name, description, place, findings } of skills) {
+    const count = installs.get(slug(name));
+    if (count === undefined || !description || seen.has(name)) continue;
+    seen.add(name);
+    list.push({ name, description: short(description, LONGEST_IN_OLD), path: place, installs: count, danger: worst(findings) });
   }
-  throw new Error("the ranking on the page is cut off");
+  return list.sort((a, b) => b.installs - a.installs || a.name.localeCompare(b.name));
 }
 
-/** Puts together what the page and the repositories say. */
-export function join(rows, repositories) {
-  const skills = [];
-  for (const { source, name, installs, official } of rows) {
-    const found = repositories.get(source)?.find((skill) => skill.name === name);
-    if (!found?.description) continue;
-    const worst = Math.max(-1, ...found.findings.map((finding) => LEVELS.indexOf(finding.severity)));
-    const description = [...found.description.replace(/\s+/g, " ").trim()];
-    skills.push({
-      name,
-      description: description.length > LONGEST_DESCRIPTION ? `${description.slice(0, LONGEST_DESCRIPTION).join("")}…` : description.join(""),
-      source: `github:${source}`,
-      path: found.place,
-      installs,
-      official,
-      danger: LEVELS[worst] ?? null,
-    });
-  }
+/** Which repositories to read today: the ranked, the new, then the oldest. */
+export function choose(all, known, ranked) {
+  const fresh = all.filter((source) => !known.has(source));
+  const old = all.filter((source) => known.has(source) && !ranked.has(source));
+  // The order of `all` is kept among those of the same day.
+  old.sort((a, b) => known.get(a).checked.localeCompare(known.get(b).checked));
+  return [...new Set([...ranked, ...fresh, ...old.slice(0, Math.ceil(old.length / ROUND))])];
+}
+
+/** The short list that older versions of Prowess understand. */
+export function mostInstalled(rows, repositories) {
+  const skills = rows.flatMap(({ source, name, installs, official }) => {
+    const found = repositories.get(source.toLowerCase())?.skills.find((skill) => skill.name === name);
+    return found ? [{ ...found, source: `github:${source}`, installs, official }] : [];
+  });
   return skills.sort((a, b) => b.installs - a.installs || a.name.localeCompare(b.name));
 }
 
 async function audit(program, source) {
-  const options = { maxBuffer: 64 * 1024 * 1024, timeout: 180_000 };
+  // Thrown away at once: thousands of repositories do not fit on the disk.
+  const home = mkdtempSync(pathOf(tmpdir(), "prowess-"));
+  const options = { maxBuffer: 64 * 1024 * 1024, timeout: 180_000, env: { ...process.env, PROWESS_HOME: home } };
   try {
     // Findings make it fail, which is not a problem here.
     const { stdout } = await run(program, ["audit", source, "--json"], options).catch((error) => {
@@ -83,41 +82,102 @@ async function audit(program, source) {
     const answer = JSON.parse(stdout);
     if (!answer.ok) throw new Error(answer.error?.message);
     return answer.data.skills;
-  } catch (error) {
-    console.error(`left out ${source}: ${String(error.message).split("\n")[0]}`);
-    return [];
+  } finally {
+    rmSync(home, { recursive: true, force: true, maxRetries: 3 });
   }
 }
 
-async function main(program, file) {
-  const response = await fetch(PAGE, {
-    headers: { "user-agent": "prowess-catalogue (+https://github.com/fabwaseem/prowess)" },
-    signal: AbortSignal.timeout(30_000),
-  });
-  if (!response.ok) throw new Error(`${PAGE} answered ${response.status}`);
-  const rows = ranking(await response.text());
-  if (rows.length < LEAST) throw new Error(`only ${rows.length} skills on the page`);
+async function read(program, source, before, today) {
+  try {
+    const html = await page(source);
+    const installs = html ? installsOn(html, source) : new Map();
+    // Without a count nobody has it, so there is nothing to download.
+    const skills = installs.size > 0 ? counted(await audit(program, source), installs) : [];
+    return { checked: today, failed: 0, skills };
+  } catch (error) {
+    if (error instanceof Enough) throw error;
+    console.error(`could not read ${source}: ${String(error.message).split("\n")[0]}`);
+    const failed = (before?.failed ?? 0) + 1;
+    return { checked: today, failed, skills: failed < PATIENCE ? (before?.skills ?? []) : [] };
+  }
+}
 
-  const waiting = [...new Set(rows.map((row) => row.source))];
-  const repositories = new Map();
+function load(file) {
+  if (!existsSync(file)) return new Map();
+  const list = JSON.parse(readFileSync(file, "utf8"));
+  if (list.version !== 2) throw new Error(`${file} is of another version`);
+  return new Map(list.repositories.map(({ source, ...rest }) => [source, rest]));
+}
+
+/** One item per line, so that a new version is a small change. */
+function save(file, head, key, items) {
+  const start = JSON.stringify(head).slice(0, -1);
+  writeFileSync(file, `${start},"${key}":[\n${items.map((item) => JSON.stringify(item)).join(",\n")}\n]}\n`);
+  JSON.parse(readFileSync(file, "utf8"));
+}
+
+async function main(program, folder) {
+  const until = Date.now() + MINUTES * 60_000;
+  const today = new Date().toISOString().slice(0, 10);
+  const file = pathOf(folder, "skills.json");
+  const known = load(file);
+
+  const rows = ranking(await page(""));
+  if (rows.length < LEAST) throw new Error(`only ${rows.length} skills on the start page`);
+  const makers = officials(await page("official"));
+  const places = sitemaps(await page("sitemap.xml"));
+  // The skills first: their order is by popularity.
+  places.sort((a, b) => Number(b.includes("skills")) - Number(a.includes("skills")) || a.localeCompare(b));
+  const all = repositoriesIn(...(await Promise.all(places.map(page))));
+  if (all.length < LEAST_REPOSITORIES) throw new Error(`only ${all.length} repositories in the sitemaps`);
+
+  const ranked = new Set(rows.map((row) => row.source.toLowerCase()));
+  const waiting = choose(all, known, ranked);
+  const planned = waiting.length;
+  let enough;
   const work = async () => {
-    for (let source = waiting.shift(); source; source = waiting.shift()) {
-      repositories.set(source, await audit(program, source));
+    while (!enough && waiting.length > 0 && Date.now() < until) {
+      const source = waiting.shift();
+      try {
+        known.set(source, await read(program, source, known.get(source), today));
+      } catch (error) {
+        enough = error;
+      }
+      if (waiting.length % 100 === 0) console.log(`${waiting.length} of ${planned} repositories left`);
     }
   };
   await Promise.all(Array.from({ length: AT_ONCE }, work));
-  const skills = join(rows, repositories);
-  if (skills.length < LEAST) throw new Error(`only ${skills.length} skills could be read`);
-  const made = new Date().toISOString().slice(0, 10);
-  // One skill per line, so that a new version is a small change.
-  const lines = skills.map((skill) => JSON.stringify(skill)).join(",\n");
-  writeFileSync(file, `{"version":1,"made":"${made}","installsFrom":"skills.sh","skills":[\n${lines}\n]}\n`);
-  JSON.parse(readFileSync(file, "utf8"));
-  console.log(`${skills.length} of ${rows.length} skills from ${repositories.size} repositories`);
+  if (enough && !(enough instanceof Enough)) throw enough;
+  if (enough) console.error(`stopped early: ${enough.message}`);
+
+  // What the site no longer lists goes, too.
+  const listed = new Set([...all, ...ranked]);
+  const repositories = new Map([...known].filter(([source]) => listed.has(source)));
+  const popular = mostInstalled(rows, repositories);
+  if (popular.length < LEAST) throw new Error(`only ${popular.length} skills could be read`);
+  const exact = new Map(rows.map((row) => [`${row.source.toLowerCase()} ${row.name}`, row.installs]));
+  const items = [...repositories]
+    .sort(([a], [b]) => (a < b ? -1 : 1))
+    .map(([source, { checked, failed, skills }]) => ({
+      source,
+      checked,
+      failed,
+      official: makers.has(source.split("/")[0]) || rows.some((row) => row.official && row.source.toLowerCase() === source),
+      skills: skills.map((skill) => ({
+        ...skill,
+        description: short(skill.description, LONGEST),
+        installs: exact.get(`${source} ${skill.name}`) ?? skill.installs,
+      })),
+    }));
+  const head = { made: today, installsFrom: "skills.sh" };
+  save(file, { version: 2, ...head }, "repositories", items);
+  save(pathOf(folder, "catalogue.json"), { version: 1, ...head }, "skills", popular);
+  const many = items.reduce((sum, item) => sum + item.skills.length, 0);
+  console.log(`${many} skills from ${items.length} repositories, ${planned - waiting.length} of them read today`);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
-  const [program, file] = process.argv.slice(2);
-  if (!file) throw new Error("usage: build.mjs <prowess> <catalogue.json>");
-  await main(program, file);
+  const [program, folder] = process.argv.slice(2);
+  if (!folder) throw new Error("usage: build.mjs <prowess> <folder>");
+  await main(program, folder);
 }

@@ -1,7 +1,9 @@
 name: Catalogue
 
-# Makes the list of popular skills once a day and keeps it on a branch of its
-# own, where the app gets it. See scripts/catalogue/build.mjs.
+# Makes the list of skills once a day and keeps it on a branch of its own, where
+# the app gets it. The first time, or after a change of its version, it reads
+# every repository, which takes hours. Later it reads a seventh of them each
+# day. See scripts/catalogue/build.mjs.
 on:
   schedule:
     - cron: "40 3 * * *"
@@ -16,10 +18,15 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: catalogue
+          path: lists
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -27,11 +34,13 @@ jobs:
       - run: rustup show active-toolchain || rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: cargo build --release --locked -p prowess-cli
-      - run: node scripts/catalogue/build.mjs target/release/prowess catalogue.json
+      - run: node scripts/catalogue/build.mjs target/release/prowess lists
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: catalogue
-          path: catalogue.json
+          path: |
+            lists/catalogue.json
+            lists/skills.json
           retention-days: 7
 
   # Apart from the job above, which reads what strangers wrote.
@@ -50,9 +59,10 @@ jobs:
           name: catalogue
       - run: |
           jq -e '.version == 1 and (.skills | length > 300)' catalogue.json > /dev/null
-          git add catalogue.json
+          jq -e '.version == 2 and ([.repositories[].skills | length] | add > 1000)' skills.json > /dev/null
+          git add catalogue.json skills.json
           if git diff --cached --quiet; then exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -qm "Popular skills of $(jq -r .made catalogue.json)"
+          git commit -qm "Skills of $(jq -r .made catalogue.json)"
           git push -q
