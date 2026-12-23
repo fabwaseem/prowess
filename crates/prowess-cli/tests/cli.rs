@@ -899,16 +899,25 @@ fn sarif_works_through_a_linked_folder() {
 
 /// Serves the files below `root` on a free port until the test ends.
 fn serve(root: PathBuf) -> String {
-    use std::io::{BufRead, BufReader, Write};
+    use std::io::{BufRead, BufReader, Read, Write};
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let host = listener.local_addr().unwrap().to_string();
     std::thread::spawn(move || {
         for stream in listener.incoming() {
             let mut stream = stream.unwrap();
-            let mut lines = BufReader::new(stream.try_clone().unwrap()).lines();
-            let first = lines.next().unwrap().unwrap();
+            let mut request = BufReader::new(stream.try_clone().unwrap());
+            let mut first = String::new();
+            request.read_line(&mut first).unwrap();
             // Read all of the request, or closing would reset the connection.
-            while lines.next().is_some_and(|line| !line.unwrap().is_empty()) {}
+            let (mut line, mut body) = (String::new(), 0);
+            while request.read_line(&mut line).unwrap() > 2 {
+                let lower = line.to_lowercase();
+                if let Some(length) = lower.strip_prefix("content-length:") {
+                    body = length.trim().parse().unwrap();
+                }
+                line.clear();
+            }
+            std::io::copy(&mut request.take(body), &mut std::io::sink()).unwrap();
             let path = first.split(' ').nth(1).unwrap().trim_start_matches('/');
             let (status, body) = match fs::read(root.join(path)) {
                 Ok(body) => ("200 OK", body),
@@ -2107,6 +2116,13 @@ fn servers_that_nobody_looks_after_are_found() {
         });
         world.write(&format!("site/npm/{name}/{version}"), &text.to_string());
     };
+    // Of these nobody but `evil` is meant, whatever was asked.
+    let report = serde_json::json!({ "vulns": [
+        { "id": "GHSA-1", "summary": "A weakness", "affected": [{ "package": { "name": "fine" } }] },
+        { "id": "MAL-2", "summary": "x", "withdrawn": "2026-01-01T00:00:00Z", "affected": [{ "package": { "name": "fine" } }] },
+        { "id": "MAL-1", "summary": "Malicious code in evil (npm)", "affected": [{ "package": { "name": "evil" } }] },
+    ] });
+    world.write("site/osv/v1/query", &report.to_string());
     npm("dropped", "latest", "Use other instead".into(), "o/r");
     npm("fine", "latest", Value::Null, "o/kept");
     npm("fine", "1.0.0", "Too old".into(), "o/kept");
@@ -2127,6 +2143,7 @@ fn servers_that_nobody_looks_after_are_found() {
             "shut": {"command": "uvx", "args": ["shut"]},
             "own": {"command": "npx", "args": ["-y", "@own/a"]},
             "gone": {"command": "npx", "args": ["-y", "gone"]},
+            "evil": {"command": "npx", "args": ["-y", "evil@1.0.0"]},
             "web": {"type": "http", "url": "https://x.example/mcp"}
         }}"#,
     );
@@ -2152,6 +2169,7 @@ fn servers_that_nobody_looks_after_are_found() {
         [
             ("closed", "source-archived"),
             ("dropped", "deprecated"),
+            ("evil", "malicious"),
             ("fine", "kept"),
             ("old", "old-version"),
             ("shut", "archived"),
@@ -2169,6 +2187,10 @@ fn servers_that_nobody_looks_after_are_found() {
     // From now on it is known without asking.
     let list = world.run(&["server", "list"]).out;
     assert!(list.contains("They say: Use other instead"), "{list}");
+    assert!(
+        list.contains("reported as malicious") && list.contains("osv.dev/MAL-1"),
+        "{list}"
+    );
     let checks = world.run(&["doctor"]).out;
     assert_eq!(checks.matches("no longer supports").count(), 2, "{checks}");
     assert_eq!(checks.matches("archived").count(), 2, "{checks}");

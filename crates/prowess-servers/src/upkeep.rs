@@ -2,14 +2,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 //! Whether anybody still looks after the package of a server, as npm, PyPI and
-//! GitHub say. Age alone says nothing: a small program can be finished.
+//! GitHub say, and whether it was reported as malicious, as OSV says. Age alone says nothing: a small program can be finished.
 
 use crate::Link;
-use prowess_source::Http;
+use prowess_source::{Http, PostError};
 use regex::Regex;
 use serde::{Deserialize, Serialize};
-use serde_json::Value as Json;
+use serde_json::{Value as Json, json};
 use std::fmt;
+use std::io::Read;
 use std::sync::LazyLock;
 use std::time::Duration;
 
@@ -99,6 +100,8 @@ pub enum State {
     SourceArchived,
     /// PyPI stopped it, as it may do harm.
     Quarantined,
+    /// It is in the public list of malicious packages.
+    Malicious,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -122,7 +125,13 @@ impl Upkeep {
             State::Archived => "Its project is archived, so it gets no more fixes",
             State::SourceArchived => "Its source code is archived, so it gets no more fixes",
             State::Quarantined => "PyPI has blocked it, because it may be harmful",
+            State::Malicious => "It was reported as malicious",
         })
+    }
+
+    /// Whether it may do harm, and not only gets no more fixes.
+    pub fn is_dangerous(&self) -> bool {
+        matches!(self.state, State::Quarantined | State::Malicious)
     }
 
     pub fn advice(&self) -> &'static str {
@@ -130,6 +139,9 @@ impl Upkeep {
             State::Kept => "",
             State::OldVersion => "Use a newer version",
             State::Quarantined => "Remove it until you know why",
+            State::Malicious => {
+                "Remove it now. If it has already run, change the keys it could read"
+            }
             _ => "Look for another server that does the same",
         }
     }
@@ -141,6 +153,7 @@ pub struct Indexes {
     npm: String,
     pypi: String,
     github: String,
+    osv: String,
     http: Http,
 }
 
@@ -150,9 +163,18 @@ impl Default for Indexes {
             npm: "https://registry.npmjs.org".into(),
             pypi: "https://pypi.org".into(),
             github: "https://api.github.com".into(),
+            osv: "https://api.osv.dev".into(),
             http: Http::new(false, WAIT),
         }
     }
+}
+
+/// What an index says about a package.
+struct Said {
+    state: State,
+    note: Option<String>,
+    repository: Option<String>,
+    newest: Option<String>,
 }
 
 static STATUS: LazyLock<Regex> = LazyLock::new(|| {
@@ -164,30 +186,45 @@ static GITHUB: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 impl Indexes {
-    /// All three below one address.
+    /// All of them below one address.
     pub fn at(address: &str) -> Self {
         let address = address.trim_end_matches('/');
         Self {
             npm: format!("{address}/npm"),
             pypi: format!("{address}/pypi"),
             github: format!("{address}/github"),
+            osv: format!("{address}/osv"),
             http: Http::new(address.starts_with("http://127.0.0.1:"), WAIT),
         }
     }
 
-    /// Asks the index about the package, and GitHub about its source.
+    /// Asks the index about the package, OSV whether it was reported, and
+    /// GitHub about its source.
     pub fn upkeep(&self, release: &Release) -> Result<Upkeep, String> {
-        let (state, note, repository) = match release.index {
-            Index::Npm => self.npm(release)?,
-            Index::Pypi => self.pypi(release)?,
+        let said = match release.index {
+            Index::Npm => self.npm(release),
+            Index::Pypi => self.pypi(release),
         };
+        // Without a version it is the newest that would run. Of a package that
+        // is gone any report counts, as that is why it is gone.
+        let newest = said.as_ref().ok().and_then(|said| said.newest.clone());
+        let version = release.version.clone().or(newest);
+        if let Some(note) = self.reported(release, version.as_deref())? {
+            return Ok(Upkeep {
+                state: State::Malicious,
+                note: Some(note),
+                repository: None,
+                source_checked: false,
+            });
+        }
+        let said = said?;
         let mut upkeep = Upkeep {
-            state,
-            note,
-            repository,
+            state: said.state,
+            note: said.note,
+            repository: said.repository,
             source_checked: false,
         };
-        if state == State::Kept
+        if upkeep.state == State::Kept
             && let Some(repository) = &upkeep.repository
             && let Ok(found) = self.json(&format!("{}/repos/{repository}", self.github))
             && let Some(archived) = found["archived"].as_bool()
@@ -200,33 +237,87 @@ impl Indexes {
         Ok(upkeep)
     }
 
+    /// What the report says, if there is one about this version.
+    fn reported(&self, release: &Release, version: Option<&str>) -> Result<Option<String>, String> {
+        let ecosystem = match release.index {
+            Index::Npm => "npm",
+            Index::Pypi => "PyPI",
+        };
+        let mut question = json!({
+            "package": { "name": release.name, "ecosystem": ecosystem },
+        });
+        if let Some(version) = version {
+            question["version"] = version.into();
+        }
+        let failed = |why: String| format!("could not ask OSV: {why}");
+        let address = format!("{}/v1/query", self.osv);
+        let headers = [("content-type".into(), "application/json".into())];
+        let body = question.to_string();
+        let reply = self.http.post(&address, &headers, body.as_bytes(), WAIT);
+        let reply = reply.map_err(|error| match error {
+            PostError::Slow => failed("it took too long".into()),
+            PostError::Failed(why) => failed(why),
+        })?;
+        if reply.status != 200 {
+            return Err(failed(format!("it answered with {}", reply.status)));
+        }
+        let mut text = Vec::new();
+        let read = reply.body.take(LARGEST).read_to_end(&mut text);
+        read.map_err(|error| failed(error.to_string()))?;
+        let found: Json =
+            serde_json::from_slice(&text).map_err(|error| failed(error.to_string()))?;
+        let about_it = |report: &&Json| {
+            let affected = report["affected"].as_array().into_iter().flatten();
+            let mut names = affected.filter_map(|one| one["package"]["name"].as_str());
+            // The list also has weaknesses, which are another matter.
+            report["id"]
+                .as_str()
+                .is_some_and(|id| id.starts_with("MAL-"))
+                && report["withdrawn"].is_null()
+                && names.any(|name| name.eq_ignore_ascii_case(&release.name))
+        };
+        let mut reports = found["vulns"].as_array().into_iter().flatten();
+        Ok(reports.find(about_it).map(|report| {
+            let id = report["id"].as_str().unwrap_or_default();
+            let summary = report["summary"].as_str().and_then(short);
+            let summary = summary.unwrap_or_default();
+            format!("{summary} https://osv.dev/{id}").trim().to_string()
+        }))
+    }
+
     fn json(&self, address: &str) -> Result<Json, String> {
         let text = self.http.get(address, LARGEST)?;
         serde_json::from_slice(&text).map_err(|error| format!("{address}: {error}"))
     }
 
-    fn npm(&self, release: &Release) -> Result<(State, Option<String>, Option<String>), String> {
+    fn npm(&self, release: &Release) -> Result<Said, String> {
         let name = release.name.replace('/', "%2f");
         let of = |version: &str| self.json(&format!("{}/{name}/{version}", self.npm));
         // Some publishers write `false` or nothing to take it back.
-        let note = |found: &Json| found["deprecated"].as_str().and_then(short);
         let newest = of("latest")?;
+        let said = |state, note, repository| Said {
+            state,
+            note,
+            repository,
+            newest: newest["version"].as_str().map(String::from),
+        };
+        let note = |found: &Json| found["deprecated"].as_str().and_then(short);
         let repository = &newest["repository"];
         let repository = repository.as_str().or_else(|| repository["url"].as_str());
         let repository = repository.and_then(on_github);
         if let Some(note) = note(&newest) {
-            return Ok((State::Deprecated, Some(note), repository));
+            return Ok(said(State::Deprecated, Some(note), repository));
         }
         if let Some(version) = &release.version
             && newest["version"].as_str() != Some(version)
             && let Some(note) = note(&of(version)?)
         {
-            return Ok((State::OldVersion, Some(note), repository));
+            return Ok(said(State::OldVersion, Some(note), repository));
         }
-        Ok((State::Kept, None, repository))
+        Ok(said(State::Kept, None, repository))
     }
 
-    fn pypi(&self, release: &Release) -> Result<(State, Option<String>, Option<String>), String> {
+    fn pypi(&self, release: &Release) -> Result<Said, String> {
         let page = format!("{}/simple/{}", self.pypi, release.name);
         let page = self.http.get(&page, LARGEST)?;
         // It is in the head, before anything that a publisher writes.
@@ -239,18 +330,29 @@ impl Indexes {
             _ => State::Kept,
         };
         if state != State::Kept {
-            return Ok((state, None, None));
+            return Ok(Said {
+                state,
+                note: None,
+                repository: None,
+                newest: None,
+            });
         }
         let about = self.json(&format!("{}/pypi/{}/json", self.pypi, release.name))?;
+        let said = |state, note, repository| Said {
+            state,
+            note,
+            repository,
+            newest: about["info"]["version"].as_str().map(String::from),
+        };
         if let Some(version) = &release.version
             && let Some(files) = about["releases"][version].as_array()
             && !files.is_empty()
             && files.iter().all(|file| file["yanked"] == true)
         {
             let why = files[0]["yanked_reason"].as_str().and_then(short);
-            return Ok((State::OldVersion, why, None));
+            return Ok(said(State::OldVersion, why, None));
         }
-        Ok((State::Kept, None, source_of(&about["info"])))
+        Ok(said(State::Kept, None, source_of(&about["info"])))
     }
 }
 

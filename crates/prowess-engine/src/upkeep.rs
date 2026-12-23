@@ -45,9 +45,16 @@ impl Engine {
         let mut others = BTreeSet::new();
         let mut private = BTreeSet::new();
         for context in contexts {
-            for copy in self.servers(context).servers {
-                let name = copy.entry.name;
-                let release = copy.entry.link.ok().and_then(|link| link.release());
+            let own = self.servers(context).servers.into_iter();
+            let own = own.map(|copy| (copy.entry.name.clone(), copy.entry));
+            let plugins = self.plugins(context).plugins.into_iter();
+            let of_plugins = plugins.filter(|plugin| plugin.enabled).flat_map(|plugin| {
+                let servers = plugin.parts.servers.into_iter();
+                let of = plugin.name;
+                servers.map(move |entry| (format!("{} of {of}", entry.name), entry))
+            });
+            for (name, entry) in own.chain(of_plugins) {
+                let release = entry.link.ok().and_then(|link| link.release());
                 let Some(release) = release else {
                     others.insert(name);
                     continue;

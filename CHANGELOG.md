@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com). Versioning: [SemVer](htt
 
 ### Added
 - **Tools that change.** Testing an MCP server again shows which of its tools, and of what it tells every agent, say something else than at the last test, line by line. Agents follow these texts, so a server that was fine can become another one that way.
+- **Known malicious packages.** "Check packages" and `prowess server check` now also ask [OSV](https://osv.dev), the public list, whether the package of a server was reported as malicious, in the version that you have. Servers that plugins bring are asked about too.
 - **Hooks.** The Safety page and `prowess hooks` show the commands that 15 agents run by themselves, outside of plugins, with the scripts they start. They are checked for the same danger signs as skills, and `prowess audit` counts them.
 - **`prowess bom`** lists everything installed as CycloneDX 1.6 or SPDX 2.3, for tools that keep track of what software is made of. Of a server only the host is in it, and never a folder, a command or a key.
 - **`pre-commit`**: this repository now offers `prowess-audit`, `prowess-policy` and `prowess-status`. They run the `prowess` that you have.

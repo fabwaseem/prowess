@@ -67,9 +67,10 @@ export function ServersPage({ overview, found, busy, run, relations, mark, start
 
   const checkUpkeep = () =>
     void run("Asking about the packages", async () => {
-      const { checked, neglected, failed, others } = await api.checkUpkeep();
+      const { checked, neglected, dangerous, failed, others } = await api.checkUpkeep();
       await changed();
       setUnchecked(failed);
+      if (dangerous.length > 0) throw `Reported as harmful: ${dangerous.join(", ")}. Remove it now.`;
       if (neglected > 0) return `${count(neglected, "server")} no longer maintained.`;
       if (checked > 0) return `Nothing found against ${count(checked, "server")}.`;
       return others > 0 ? "None of them is a package that can be asked about." : "No server could be checked.";
@@ -117,9 +118,9 @@ export function ServersPage({ overview, found, busy, run, relations, mark, start
               </button>
             )}
             {found.servers.length > 0 && (
-              <button disabled={busy} title="Asks npm, PyPI and GitHub about their packages" onClick={checkUpkeep}>
+              <button disabled={busy} title="Asks npm, PyPI, GitHub and the list of malicious packages at osv.dev" onClick={checkUpkeep}>
                 <Icon of={Refresh01Icon} size={15} />
-                Still maintained?
+                Check packages
               </button>
             )}
             <button onClick={() => setPasting(true)}>

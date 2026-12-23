@@ -54,7 +54,9 @@ pub struct ServerHolder {
 pub struct Neglected {
     pub problem: String,
     pub advice: String,
-    /// The words of its publisher.
+    /// It may do harm, and not only gets no more fixes.
+    pub dangerous: bool,
+    /// The words of its publisher, or of who has reported it.
     pub note: Option<String>,
 }
 
@@ -64,6 +66,8 @@ pub struct Neglected {
 pub struct UpkeepView {
     pub checked: usize,
     pub neglected: usize,
+    /// Those of them that may do harm.
+    pub dangerous: Vec<String>,
     /// Those that could not be checked, and why.
     pub failed: Vec<String>,
     /// Those that are no packages.
@@ -288,6 +292,7 @@ impl ServerHolder {
             neglected: upkeep.and_then(|upkeep| {
                 Some(Neglected {
                     problem: upkeep.problem()?.into(),
+                    dangerous: upkeep.is_dangerous(),
                     advice: upkeep.advice().into(),
                     note: upkeep.note.map(|note| visible(&note)),
                 })
@@ -368,6 +373,12 @@ impl Desk {
         Ok(UpkeepView {
             checked: report.checked.len(),
             neglected: report.checked.iter().filter(bad).count(),
+            dangerous: report
+                .checked
+                .iter()
+                .filter(|one| one.upkeep.is_dangerous())
+                .map(|one| visible(&one.name))
+                .collect(),
             failed: report.failed.iter().map(line).collect(),
             others: report.others.len(),
         })

@@ -88,7 +88,7 @@ export function ServerPanel({ server, agents, takers, busy, ask, trials, relatio
         <section key={group.map((copy) => copy.path).join()} className="server-group">
           <ServerWhat what={group[0]!.what} values={group[0]!.values} />
           {group[0]!.neglected && (
-            <div className="hint warn" role="note">
+            <div className={group[0]!.neglected.dangerous ? "hint bad" : "hint warn"} role="note">
               <b>{group[0]!.neglected.problem}.</b> {group[0]!.neglected.advice}.
               {group[0]!.neglected.note && <q>{group[0]!.neglected.note}</q>}
             </div>

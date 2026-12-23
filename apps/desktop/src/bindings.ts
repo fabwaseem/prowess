@@ -434,11 +434,19 @@ history: Array<Change>, };
 
 export type Neglected = { problem: string, advice: string, 
 /**
- * The words of its publisher.
+ * It may do harm, and not only gets no more fixes.
+ */
+dangerous: boolean, 
+/**
+ * The words of its publisher, or of who has reported it.
  */
 note: string | null, };
 
 export type UpkeepView = { checked: number, neglected: number, 
+/**
+ * Those of them that may do harm.
+ */
+dangerous: Array<string>, 
 /**
  * Those that could not be checked, and why.
  */

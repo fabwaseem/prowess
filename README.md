@@ -219,7 +219,7 @@ prowess server try notes                                      # does it work, an
 prowess server undo
 ```
 
-Prowess shows which files it will change, leaves everything else in them as it is, and warns about servers without a fixed version or with a key in plain text. `server check` asks npm, PyPI and GitHub whether your servers are still maintained. `server try` starts a server only after your yes, uses none of its tools, and also checks the skills that it brings. All this works with 34 agents, among them Claude Code, Codex, GitHub Copilot, OpenCode, Cline and Cursor; [COMPATIBILITY.md](COMPATIBILITY.md#mcp-servers) says which of them were tested.
+Prowess shows which files it will change, leaves everything else in them as it is, and warns about servers without a fixed version or with a key in plain text. `server check` asks npm, PyPI and GitHub whether your servers are still maintained, and [OSV](https://osv.dev) whether their packages were reported as malicious. `server try` starts a server only after your yes, uses none of its tools, and also checks the skills that it brings. All this works with 34 agents, among them Claude Code, Codex, GitHub Copilot, OpenCode, Cline and Cursor; [COMPATIBILITY.md](COMPATIBILITY.md#mcp-servers) says which of them were tested.
 
 ### See what fills the context
 

@@ -73,12 +73,12 @@ fn check_server_copies(engine: &Engine, context: &ScopeContext, checks: &mut Vec
             && let Some(problem) = known.problem()
         {
             let message = format!("the MCP server `{name}`: {}", lower(problem));
-            add(
-                CheckLevel::Warning,
-                "server-upkeep",
-                message,
-                Some(known.advice()),
-            );
+            let level = if known.is_dangerous() {
+                CheckLevel::Error
+            } else {
+                CheckLevel::Warning
+            };
+            add(level, "server-upkeep", message, Some(known.advice()));
         }
         if let Link::Local { command, .. } = link
             && !is_there(engine, command)

@@ -89,8 +89,11 @@ function Row({ server, here, agents, able, busy, ask, choice }: RowProps) {
             <Marks thing={{ kind: "server", name, agent: null }} />
             {server.differs && <span className="tag warn">Not the same everywhere</span>}
             {copies.some((copy) => copy.neglected) && (
-              <span className="tag warn" title={copies.find((copy) => copy.neglected)!.neglected!.problem}>
-                No longer maintained
+              <span
+                className={copies.some((copy) => copy.neglected?.dangerous) ? "tag bad" : "tag warn"}
+                title={(copies.find((copy) => copy.neglected?.dangerous) ?? copies.find((copy) => copy.neglected))!.neglected!.problem}
+              >
+                {copies.some((copy) => copy.neglected?.dangerous) ? "Reported as harmful" : "No longer maintained"}
               </span>
             )}
             {serious > 0 && (

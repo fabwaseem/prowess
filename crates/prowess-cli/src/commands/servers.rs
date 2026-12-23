@@ -142,7 +142,8 @@ impl App<'_> {
         let Some(problem) = upkeep.problem() else {
             return;
         };
-        let line = format!("{}. {}.", paint(YELLOW, problem), upkeep.advice());
+        let color = if upkeep.is_dangerous() { RED } else { YELLOW };
+        let line = format!("{}. {}.", paint(color, problem), upkeep.advice());
         self.ui.data(format!("    {line}"));
         if let Some(note) = &upkeep.note {
             let note = format!("They say: {}", clean(note));
@@ -152,7 +153,7 @@ impl App<'_> {
 
     fn check_servers(&self, global: bool) -> Result<Outcome, Failure> {
         self.ui
-            .progress("Asking npm, PyPI and GitHub about the packages…");
+            .progress("Asking npm, PyPI, GitHub and osv.dev about the packages…");
         let report = self.engine.check_upkeep(&self.scopes(global)?)?;
         for server in &report.checked {
             let source = match (&server.upkeep.repository, server.upkeep.source_checked) {
