@@ -12,6 +12,7 @@ on:
     paths:
       - .github/workflows/packages.yml
       - apps/desktop/packaging/**
+      - apps/desktop/src-tauri/Cargo.lock
       - apps/desktop/src-tauri/tauri*.json
       - apps/desktop/src-tauri/windows/**
       - apps/desktop/src-tauri/src/update.rs

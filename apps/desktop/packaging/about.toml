@@ -1,7 +1,7 @@
 # For `cargo about`, see licences.sh. MPL-2.0 is here and not in the about.toml of the command line
 # because only the window needs it: the libraries under it are used unchanged,
-# and the list says where their source is.
-accepted = ["MIT", "Apache-2.0", "Unicode-3.0", "Zlib", "BSD-3-Clause", "ISC", "CDLA-Permissive-2.0", "MPL-2.0"]
+# and the list says where their source is. CC0-1.0 gives up all rights.
+accepted = ["MIT", "Apache-2.0", "Unicode-3.0", "Zlib", "BSD-3-Clause", "ISC", "CDLA-Permissive-2.0", "MPL-2.0", "CC0-1.0"]
 ignore-dev-dependencies = true
 ignore-build-dependencies = true
 private = { ignore = true }
