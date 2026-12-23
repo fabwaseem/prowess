@@ -4,12 +4,13 @@
 use crate::Parts;
 use prowess_audit::Severity;
 use prowess_core::FileSet;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+use std::borrow::Cow;
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Sign {
     pub severity: Severity,
-    pub rule: &'static str,
+    pub rule: Cow<'static, str>,
     pub title: String,
     pub place: String,
     pub evidence: String,
@@ -22,17 +23,18 @@ const MOST: usize = 160;
 /// is looked at.
 pub fn signs(parts: &Parts, files: Option<&FileSet>) -> Vec<Sign> {
     let mut found = Vec::new();
-    let mut add = |severity, rule, title: &str, place: &str, evidence: &str, advice: &str| {
-        let evidence: String = evidence.chars().take(MOST).collect();
-        found.push(Sign {
-            severity,
-            rule,
-            title: title.into(),
-            place: place.into(),
-            evidence,
-            advice: advice.into(),
-        });
-    };
+    let mut add =
+        |severity, rule: &'static str, title: &str, place: &str, evidence: &str, advice: &str| {
+            let evidence: String = evidence.chars().take(MOST).collect();
+            found.push(Sign {
+                severity,
+                rule: rule.into(),
+                title: title.into(),
+                place: place.into(),
+                evidence,
+                advice: advice.into(),
+            });
+        };
     for hook in &parts.hooks {
         add(
             Severity::Medium,
@@ -76,7 +78,7 @@ pub fn signs(parts: &Parts, files: Option<&FileSet>) -> Vec<Sign> {
     for server in &parts.servers {
         found.extend(prowess_servers::check(server).into_iter().map(|one| Sign {
             severity: one.severity,
-            rule: one.rule,
+            rule: one.rule.into(),
             title: one.title.into(),
             place: format!("MCP server {}", server.name),
             evidence: String::new(),
@@ -86,7 +88,7 @@ pub fn signs(parts: &Parts, files: Option<&FileSet>) -> Vec<Sign> {
     if let Some(files) = files {
         found.extend(prowess_audit::audit(files).into_iter().map(|one| Sign {
             severity: one.severity,
-            rule: one.rule,
+            rule: one.rule.into(),
             title: one.title.into(),
             place: match one.line {
                 Some(line) => format!("{}:{line}", one.file),

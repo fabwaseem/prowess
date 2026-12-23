@@ -99,7 +99,7 @@ pub struct Wish {
 }
 
 /// Everything about one skill.
-#[derive(Debug, Clone, Serialize, TS)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct Details {
     pub description: Option<String>,
@@ -180,7 +180,7 @@ pub struct WantedRow {
     pub in_step: bool,
 }
 
-#[derive(Debug, Clone, Serialize, TS)]
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct FileRow {
     pub path: String,
@@ -410,7 +410,7 @@ pub struct ItemView {
     pub findings: Vec<FindingView>,
 }
 
-#[derive(Debug, Clone, Serialize, TS)]
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct FindingView {
     /// To mark it as safe. `None` where that is not possible.

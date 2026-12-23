@@ -1,5 +1,6 @@
 use crate::error::{EngineError, IoContext};
 use crate::fsx::write_atomic;
+use crate::known::Known;
 use crate::lockfile::Lockfile;
 use crate::manifest::MANIFEST;
 use prowess_agents::{Environment, Scope};
@@ -8,6 +9,7 @@ use prowess_servers::Registry;
 use prowess_source::Git;
 use std::fs::{self, File, TryLockError};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 pub(crate) const LOCKFILE: &str = "prowess.lock";
@@ -29,6 +31,8 @@ pub struct Engine {
     pub(crate) server_list: Option<String>,
     /// Another place for the public lists of plugins, one file per agent.
     pub(crate) plugin_lists: Option<String>,
+    /// What is known about folders, if that is to be kept.
+    pub(crate) known: Option<Arc<Known>>,
 }
 
 /// One place skills are installed into: a project, or the user's home.
@@ -62,6 +66,7 @@ impl Engine {
             catalogue: None,
             server_list: None,
             plugin_lists: None,
+            known: None,
         }
     }
 

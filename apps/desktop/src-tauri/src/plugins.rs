@@ -425,7 +425,7 @@ fn plugin_findings(
             "plugin",
             plugin.agent,
             &plugin.id,
-            sign.rule,
+            &sign.rule,
             &sign.place,
             &sign.evidence,
             checksum,
@@ -485,6 +485,7 @@ impl Desk {
         let found = self.engine.plugins(&self.context()?);
         let accepted = self.accepted()?;
         let checked = self.engine.all_plugin_signs(found.plugins);
+        self.keep_facts();
         Ok(checked
             .iter()
             .map(|(plugin, signs, checksum)| PluginSigns {

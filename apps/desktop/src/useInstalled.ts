@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, isSerious } from "./api";
-import type { FindingView, PluginSigns, Scanned, ServerRow, Servers, Plugins } from "./bindings";
+import type { FindingView, PluginSigns, Scanned, ServerRow, Servers } from "./bindings";
+import type { Shown } from "./remembered";
 
 /** What is wrong with a server, for all the agents that have it. */
 export function serverFindings(server: ServerRow): FindingView[] {
@@ -9,10 +10,10 @@ export function serverFindings(server: ServerRow): FindingView[] {
 }
 
 /** The MCP servers and plugins of all agents. Everything about skills is in the overview. */
-export function useInstalled(reads: number, say: (text: string, bad: boolean) => void) {
-  const [servers, setServers] = useState<Servers>();
-  const [plugins, setPlugins] = useState<Plugins>();
-  const [signs, setSigns] = useState<PluginSigns[]>();
+export function useInstalled(reads: number, say: (text: string, bad: boolean) => void, last: Shown) {
+  const [servers, setServers] = useState(last.servers);
+  const [plugins, setPlugins] = useState(last.plugins);
+  const [signs, setSigns] = useState(last.signs);
   /** Why something is not there. */
   const [failed, setFailed] = useState<{ servers?: string; signs?: string }>({});
 

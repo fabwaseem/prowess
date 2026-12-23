@@ -234,7 +234,7 @@ impl Policy {
         &self,
         policy: &'static str,
         subject: &Subject,
-        broken: Vec<(&'static str, String)>,
+        broken: Vec<(&str, String)>,
         today: &str,
     ) -> Vec<Violation> {
         let mut violations = Vec::new();
@@ -342,7 +342,7 @@ impl Policies {
         let subject = Subject::Plugin(name.into());
         let mut violations = Vec::new();
         for (policy, rules) in &self.0 {
-            let mut broken = rules.broken_source(source);
+            let mut broken: Vec<(&str, String)> = rules.broken_source(source);
             broken.extend(rules.broken_agents(std::iter::once(agent), "plugins"));
             if rules.pin && !fixed {
                 broken.push(("pin", "its marketplace names no commit for it".into()));
@@ -350,7 +350,7 @@ impl Policies {
             for sign in signs.iter().filter(|s| reaches(rules.fail_on, s.severity)) {
                 let severity = sign.severity.label();
                 broken.push((
-                    sign.rule,
+                    &sign.rule,
                     format!("{severity}: {} ({})", sign.title, sign.place),
                 ));
             }

@@ -1,6 +1,6 @@
 //! What is installed, and whether it is still what was installed.
 
-use crate::context::ScopeContext;
+use crate::context::{Engine, ScopeContext};
 use crate::error::EngineError;
 use crate::fsx::is_link;
 use crate::lockfile::LockEntry;
@@ -10,7 +10,7 @@ use prowess_agents::{AGENTS, Scope};
 use prowess_core::{FileSet, SKILL_FILE};
 use serde::Serialize;
 use std::collections::BTreeSet;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, Serialize)]
 pub struct Installed {
@@ -63,6 +63,31 @@ pub(crate) fn all_dirs(scope: Scope) -> BTreeSet<&'static str> {
         .flat_map(|agent| agent.dirs(scope))
         .copied()
         .collect()
+}
+
+fn checksum_of(path: &Path) -> Result<String, TargetState> {
+    match read_folder(path) {
+        Folder::Absent => Err(TargetState::Missing),
+        Folder::Link => Err(TargetState::Link),
+        Folder::Unreadable(_) => Err(TargetState::Unreadable),
+        Folder::Files(files) => Ok(files.checksum()),
+    }
+}
+
+impl Engine {
+    /// Of everything in a folder. Not read again if that was asked for with
+    /// [`Engine::remember_folders`] and nothing changed.
+    pub(crate) fn checksum(&self, path: &Path) -> Result<String, TargetState> {
+        if is_link(path) {
+            return Err(TargetState::Link);
+        }
+        self.fact(path, "checksum", || checksum_of(path))
+    }
+
+    /// Like [`ScopeContext::status`], but may go by what is known.
+    pub fn status(&self, context: &ScopeContext) -> Result<Vec<TargetStatus>, EngineError> {
+        context.status_by(|path| self.checksum(path))
+    }
 }
 
 impl ScopeContext {
@@ -131,6 +156,13 @@ impl ScopeContext {
 
     /// Compares every installed file with the lockfile.
     pub fn status(&self) -> Result<Vec<TargetStatus>, EngineError> {
+        self.status_by(checksum_of)
+    }
+
+    fn status_by(
+        &self,
+        look: impl Fn(&Path) -> Result<String, TargetState> + Sync,
+    ) -> Result<Vec<TargetStatus>, EngineError> {
         let mut targets = Vec::new();
         for entry in self.lockfile()?.skills.into_values() {
             for dir in &entry.targets {
@@ -143,12 +175,10 @@ impl ScopeContext {
                 ));
             }
         }
-        let checked = parallel(targets, |(_, _, path, checksum)| match read_folder(path) {
-            Folder::Absent => TargetState::Missing,
-            Folder::Link => TargetState::Link,
-            Folder::Unreadable(_) => TargetState::Unreadable,
-            Folder::Files(files) if files.checksum() == *checksum => TargetState::Ok,
-            Folder::Files(_) => TargetState::Edited,
+        let checked = parallel(targets, |(_, _, path, checksum)| match look(path) {
+            Ok(found) if found == *checksum => TargetState::Ok,
+            Ok(_) => TargetState::Edited,
+            Err(state) => state,
         });
         Ok(checked
             .into_iter()

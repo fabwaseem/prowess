@@ -11,6 +11,7 @@ mod download;
 mod error;
 mod fsx;
 mod inventory;
+mod known;
 mod links;
 mod lockfile;
 mod look;

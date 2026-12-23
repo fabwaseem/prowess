@@ -935,3 +935,26 @@ test("the most installed skills show first, and the rest when it is there", asyn
   expect(screen.queryByText(/on its way/)).toBeNull();
   expect(asked("whole_list").length).toBe(1);
 });
+
+test("the window opens with what it showed last, and then looks again", async () => {
+  const one = render(<App />);
+  const size = () => within(screen.getByRole("region", { name: "Your Skills" })).getByText(/^\d+$/).textContent;
+  await screen.findByRole("region", { name: "Your Skills" });
+  await vi.waitFor(() => expect(localStorage.getItem("shown")).toContain("mine"), { timeout: 3000 });
+  one.unmount();
+
+  let answer: (now: Overview) => void = () => {};
+  answers.overview = new Promise<Overview>((done) => { answer = done; });
+  render(<App />);
+  // Before anything was answered, and nothing is locked.
+  expect(size()).toBe("2");
+  expect(screen.getByText("Ready")).toBeTruthy();
+  answer({ ...overview, skills: overview.skills.slice(0, 1) });
+  await vi.waitFor(() => expect(size()).toBe("1"));
+});
+
+test("what another version has kept is not used", async () => {
+  localStorage.setItem("shown", JSON.stringify({ version: "0.0.1", shown: { overview: { skills: 5 } } }));
+  render(<App />);
+  expect(await screen.findByRole("region", { name: "Your Skills" })).toBeTruthy();
+});

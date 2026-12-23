@@ -73,7 +73,8 @@ pub(crate) fn say(error: impl Into<EngineError>) -> String {
 }
 
 impl Desk {
-    pub fn new(engine: Engine) -> Self {
+    pub fn new(mut engine: Engine) -> Self {
+        engine.remember_folders();
         Self {
             engine,
             state: Mutex::default(),
@@ -121,7 +122,7 @@ impl Desk {
         let inventory = context.inventory().map_err(say)?;
         let lock = context.lockfile().map_err(say)?;
         let mut conditions: BTreeMap<String, Condition> = BTreeMap::new();
-        for target in context.status().map_err(say)? {
+        for target in self.engine.status(&context).map_err(say)? {
             let condition = match target.state {
                 TargetState::Ok => continue,
                 TargetState::Missing => Condition::Missing,

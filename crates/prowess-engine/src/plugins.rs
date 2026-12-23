@@ -11,7 +11,7 @@ use crate::ops::parallel;
 use crate::policy::Violation;
 use prowess_agents::{Scope, find as find_agent};
 use prowess_audit::Severity;
-use prowess_core::{FileSet, Limits};
+use prowess_core::{FileSet, Limits, sha256_hex};
 use prowess_plugins::{
     Found, Offer, Order, Orders, Parts, Place, Plugin, PluginError, Reach, SHELVES, Shelf, Sign,
     counts, find, gallery, markets, parts, program, signs, understand,
@@ -20,6 +20,7 @@ use prowess_source::{Requested, Snapshot, SourceSpec};
 use serde::Serialize;
 use std::cmp::Reverse;
 use std::collections::HashMap;
+use std::convert::Infallible;
 use std::path::Path;
 
 /// Gemini's gallery is the largest, with some 7 MB.
@@ -150,7 +151,17 @@ impl Engine {
 
     /// The same for many at once, with a checksum of what was looked at.
     pub fn all_plugin_signs(&self, plugins: Vec<Plugin>) -> Vec<(Plugin, Vec<Sign>, String)> {
-        let checked = parallel(plugins, check).into_iter();
+        let known = |plugin: &Plugin| {
+            let Some(folder) = &plugin.path else {
+                return check(plugin);
+            };
+            // Some of what is in one is said elsewhere.
+            let parts = format!("{:?}", plugin.parts);
+            let what = format!("signs {}", sha256_hex(parts.as_bytes()));
+            let found = self.fact(folder, &what, || Ok::<_, Infallible>(check(plugin)));
+            found.unwrap_or_else(|never| match never {})
+        };
+        let checked = parallel(plugins, known).into_iter();
         checked
             .map(|(plugin, (signs, checksum))| (plugin, signs, checksum))
             .collect()
@@ -306,7 +317,7 @@ impl Engine {
         if is_git && !fixed {
             signs.push(Sign {
                 severity: Severity::Info,
-                rule: "plugin-moving",
+                rule: "plugin-moving".into(),
                 title: "Its author can change it at any time".into(),
                 place: String::new(),
                 evidence: String::new(),

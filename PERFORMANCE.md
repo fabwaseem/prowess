@@ -44,6 +44,20 @@ Median of 21 runs from Git Bash, where starting any program at all takes 50 ms. 
 | `status`, 1,000 skills | 165 ms | none | |
 | `install`, 1,000 skills at once | 7.2 s | none | One run |
 
+### The app
+
+2026-12-23, version 0.6.1, on the same computer: 7 skills with 2,100 files, one of them with 1,631, and 38 plugins with 8,500 files. All files were in the system's memory already; right after a start of the computer the old way took many seconds.
+
+| What | Before | Now |
+|---|---|---|
+| The list of skills | 339 ms | 24 ms |
+| Safety check of all skills | 755 ms | 9 ms |
+| Safety check of all plugins | 744 ms | 57 ms |
+| Health | 332 ms | 40 ms |
+| Opening the skill with 1,631 files | 682 ms | 9 ms |
+
+*Now* is with nothing changed since the last look. From the start of the program until everything is shown takes 0.5 to 1.6 s (three runs with a smaller home), most of it for the web view.
+
 ### Network
 
 First look at `anthropics/skills`, a 4 MB repository, over a slow connection. One run each.

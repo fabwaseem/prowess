@@ -73,12 +73,14 @@ impl Desk {
         let entry = lock.skills.get(name);
         match self.folders(&context)?.remove(name) {
             Some(folder) => {
-                let files = read(&folder)?;
-                let findings = skill_findings(name, &files, &self.accepted()?);
-                Ok(describe(&files, findings, entry, Some(display(&folder))))
+                let found = self.look_into(name, &folder, &self.accepted()?)?;
+                Ok(Details {
+                    folder: Some(display(&folder)),
+                    ..found.of(entry)
+                })
             }
             // Its files are put away, but the rest is still known.
-            None if entry.is_some() => Ok(describe(&FileSet::new(), Vec::new(), entry, None)),
+            None if entry.is_some() => Ok(describe(&FileSet::new(), Vec::new()).of(entry)),
             None => Err(format!("{name} is not installed")),
         }
     }
@@ -86,7 +88,29 @@ impl Desk {
     /// One file of a skill. `path` is looked up among the skill's own files,
     /// so it cannot lead anywhere else.
     pub fn read_file(&self, name: &str, path: &str) -> Answer<String> {
-        text(&read(&self.folder(name)?)?, path)
+        let folder = self.folder(name)?;
+        let found = self.look_into(name, &folder, &Accepted::new())?;
+        // What is not in this list may lead anywhere.
+        let row = found.files.iter().find(|row| row.path == path);
+        let row = row.ok_or("this file is not part of the skill")?;
+        if row.bytes > LONGEST_FILE as u64 {
+            return Err("this file is too long to show here".into());
+        }
+        shown(&std::fs::read(folder.join(path)).map_err(|error| error.to_string())?)
+    }
+
+    /// What is in the folder of a skill. Only read if something changed.
+    fn look_into(&self, name: &str, folder: &Path, accepted: &Accepted) -> Answer<Details> {
+        let look = || {
+            let files = read(folder)?;
+            let findings = skill_findings(name, &files, accepted);
+            Ok::<_, String>(describe(&files, findings))
+        };
+        let mut found = self.engine.fact(folder, "details", look)?;
+        for finding in &mut found.findings {
+            finding.accepted = finding.id.as_ref().is_some_and(|id| accepted.contains(id));
+        }
+        Ok(found)
     }
 
     /// A skill at its source, before anything is installed.
@@ -123,7 +147,7 @@ impl Desk {
                 found.files
             }
         };
-        let details = describe(&files, signs(&files), None, None);
+        let details = describe(&files, signs(&files));
         self.state().inspected = Some(files);
         Ok(details)
     }
@@ -144,14 +168,33 @@ impl Desk {
         text(files.ok_or("open the skill again")?, path)
     }
 
-    /// Reads and checks every skill.
+    /// For the next start. Without it everything is only read again.
+    pub(crate) fn keep_facts(&self) {
+        if let Err(error) = self.engine.save_facts() {
+            eprintln!("could not keep what was found out: {error}");
+        }
+    }
+
+    /// Reads and checks every skill that is not as it was.
     pub fn scan(&self) -> Answer<Vec<Scanned>> {
         let folders: Vec<_> = self.folders(&self.context()?)?.into_iter().collect();
         let accepted = self.accepted()?;
-        let check = |skill: &(String, PathBuf)| check(skill, &accepted);
+        let check = |(name, folder): &(String, PathBuf)| {
+            let found = self.look_into(name, folder, &accepted);
+            let problem = found.as_ref().err().cloned();
+            let found = found.unwrap_or_default();
+            Scanned {
+                name: name.clone(),
+                description: found.description,
+                files: found.files.len() as u32,
+                bytes: found.files.iter().map(|file| file.bytes).sum(),
+                findings: found.findings,
+                problem,
+            }
+        };
         let workers = std::thread::available_parallelism().map_or(1, |n| n.get().min(8));
         let share = folders.len().div_ceil(workers).max(1);
-        Ok(std::thread::scope(|scope| {
+        let found = std::thread::scope(|scope| {
             let parts: Vec<_> = folders
                 .chunks(share)
                 .map(|part| scope.spawn(|| part.iter().map(&check).collect::<Vec<_>>()))
@@ -160,7 +203,9 @@ impl Desk {
                 .into_iter()
                 .flat_map(|part| part.join().unwrap_or_else(|e| std::panic::resume_unwind(e)))
                 .collect()
-        }))
+        });
+        self.keep_facts();
+        Ok(found)
     }
 
     /// What the waiting plan would change in one file of an installed skill.
@@ -240,7 +285,11 @@ fn text(files: &FileSet, path: &str) -> Answer<String> {
     let file = files
         .get(path)
         .ok_or("this file is not part of the skill")?;
-    let text = std::str::from_utf8(&file.bytes).map_err(|_| "this is not a text file")?;
+    shown(&file.bytes)
+}
+
+fn shown(bytes: &[u8]) -> Answer<String> {
+    let text = std::str::from_utf8(bytes).map_err(|_| "this is not a text file")?;
     if text.len() > LONGEST_FILE {
         return Err("this file is too long to show here".into());
     }
@@ -251,12 +300,18 @@ fn signs(files: &FileSet) -> Vec<FindingView> {
     audit(files).iter().map(FindingView::from).collect()
 }
 
-fn describe(
-    files: &FileSet,
-    findings: Vec<FindingView>,
-    entry: Option<&LockEntry>,
-    folder: Option<String>,
-) -> Details {
+impl Details {
+    /// With what is known about how it was installed.
+    fn of(self, entry: Option<&LockEntry>) -> Self {
+        Self {
+            follows: entry.and_then(|entry| entry.requested.clone()),
+            commit: entry.and_then(|entry| entry.revision.clone()),
+            ..self
+        }
+    }
+}
+
+fn describe(files: &FileSet, findings: Vec<FindingView>) -> Details {
     let file = files.get(SKILL_FILE);
     let skill = file.and_then(|file| Skill::parse(&file.bytes).ok());
     let field = |key: &str| {
@@ -268,9 +323,9 @@ fn describe(
         license: field("license"),
         requires: field("compatibility"),
         allowed_tools: field("allowed-tools"),
-        follows: entry.and_then(|entry| entry.requested.clone()),
-        commit: entry.and_then(|entry| entry.revision.clone()),
-        folder,
+        follows: None,
+        commit: None,
+        folder: None,
         files: files
             .iter()
             .map(|(path, file)| FileRow {
@@ -279,22 +334,6 @@ fn describe(
             })
             .collect(),
         findings,
-    }
-}
-
-fn check((name, folder): &(String, PathBuf), accepted: &Accepted) -> Scanned {
-    let read = read(folder);
-    let problem = read.as_ref().err().cloned();
-    let files = read.unwrap_or_default();
-    let skill = files.get(SKILL_FILE);
-    let skill = skill.and_then(|file| Skill::parse(&file.bytes).ok());
-    Scanned {
-        name: name.clone(),
-        description: skill.map(|skill| visible(&skill.description)),
-        files: files.len() as u32,
-        bytes: files.total_bytes(),
-        findings: skill_findings(name, &files, accepted),
-        problem,
     }
 }
 

@@ -317,7 +317,7 @@ impl App<'_> {
         let mut shown: Vec<(&Sign, usize)> = Vec::new();
         for sign in signs {
             let same = |(other, _): &&mut (&Sign, usize)| {
-                (other.rule, &other.title) == (sign.rule, &sign.title)
+                (&other.rule, &other.title) == (&sign.rule, &sign.title)
             };
             match shown.iter_mut().find(same) {
                 Some((_, many)) => *many += 1,

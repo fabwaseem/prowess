@@ -4,6 +4,14 @@ Format: [Keep a Changelog](https://keepachangelog.com). Versioning: [SemVer](htt
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-23
+
+### Changed
+- The app opens with what it showed last, and looks for changes behind that. Nothing is locked meanwhile.
+- The files of skills and plugins are read again only if one of them changed. Looking at everything takes milliseconds instead of seconds, above all after a start of the computer.
+- A skill with thousands of files opens at once, and so does each of its files.
+- Agents are found several times faster, in the app and on the command line.
+
 ## [0.6.0] - 2026-12-23
 
 ### Added

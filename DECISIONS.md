@@ -47,6 +47,7 @@ Newest last. Changing one means adding an entry that replaces it.
 | D-041 | The app gets the most installed skills first and all of them later | The full list has 12 MB compressed, which takes minutes on a slow line | Two files to keep in step |
 | D-042 | Skills, MCP servers and plugins are equal: the same places in the sidebar, the same page to find them, and one Home for all | Prowess began with skills, and the rest looked like an addition to it | The names of some commands still come from that time: `install` is for skills |
 | D-043 | MCP servers come from a list that a workflow makes each day, like skills. Stars count only if the publisher owns the repository | The registry cannot sort or filter and knows no popularity, and a file tells nobody what is searched. Anyone can point to a famous repository | A new server appears a day later; one without a repository of its publisher has no number |
+| D-044 | The app goes by names, sizes and times of files, and reads a folder again only if one of these changed. The command line and every change read the files themselves | Thousands of files take long to read after a start of the computer | Whoever changes a file and puts back its size and time is not noticed by the app. `prowess status` and `prowess audit` do notice |
 
 ## Differences from the original brief
 

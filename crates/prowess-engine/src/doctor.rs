@@ -5,7 +5,7 @@ use crate::context::{Engine, ScopeContext};
 use crate::inventory::{TargetState, all_dirs};
 use crate::links::is_dead;
 use crate::ops::parallel;
-use crate::plan::{Folder, display_path, read_folder};
+use crate::plan::display_path;
 use prowess_agents::{Agent, Precedence, Scope, detect, find_program};
 use prowess_core::{SKILL_FILE, Skill};
 use prowess_servers::Link;
@@ -178,10 +178,7 @@ impl Engine {
             .flat_map(|(_, copies)| copies.values().flatten());
         let places: BTreeSet<_> = places.map(|(_, path)| path.clone()).collect();
         let checksums = parallel(places.into_iter().collect(), |path| {
-            match read_folder(path) {
-                Folder::Files(files) => Some(files.checksum()),
-                _ => None,
-            }
+            self.checksum(path).ok()
         });
         let checksums: BTreeMap<_, _> = checksums.into_iter().collect();
         for (agent, all) in seen {
@@ -217,7 +214,7 @@ impl Engine {
                 return;
             }
         }
-        let status = match context.status() {
+        let status = match self.status(context) {
             Ok(status) => status,
             Err(error) => {
                 checks.push(check(

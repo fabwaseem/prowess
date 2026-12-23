@@ -9,12 +9,12 @@ import {
 } from "@hugeicons/core-free-icons";
 import { type MouseEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { api, count, type Run } from "./api";
-import type { Offer, Overview, PlanView, Relation, Request, Scanned, SkillRow, Update } from "./bindings";
+import type { Offer, PlanView, Request, SkillRow, Update } from "./bindings";
 import { Agents } from "./pages/Agents";
 import { DiscoverPlugins } from "./pages/DiscoverPlugins";
 import { DiscoverServers } from "./pages/DiscoverServers";
 import { DiscoverSkills } from "./pages/DiscoverSkills";
-import { checkHealth, type Checked, HealthPage } from "./pages/Health";
+import { checkHealth, HealthPage } from "./pages/Health";
 import { History } from "./pages/History";
 import { Home } from "./pages/Home";
 import { PluginsPage } from "./pages/Plugins";
@@ -37,6 +37,7 @@ import { TitleBar } from "./parts/TitleBar";
 import { type Page, tester, useTrail } from "./place";
 import { skillMenu } from "./skillMenu";
 import { applyTheme } from "./theme";
+import { recall, useRemember } from "./remembered";
 import { useAdoption } from "./useAdoption";
 import { useInstalled, useRisky } from "./useInstalled";
 import { type Chosen, keyOf } from "./usePluginPlan";
@@ -60,14 +61,16 @@ export function App({ start = "Home" }: { start?: Page }) {
   const [words, setWords] = useState("");
   const [sidebar, setSidebar] = useState(() => localStorage.getItem(SIDEBAR) !== "hidden");
   const [menu, setMenu] = useState<{ label: string; x: number; y: number; items: MenuItem[] }>();
-  const [overview, setOverview] = useState<Overview>();
+  const [last] = useState(recall);
+  const [overview, setOverview] = useState(last.overview);
   /** Counts how often everything was read, for pages that read more. */
   const [reads, setReads] = useState(0);
-  const [scan, setScan] = useState<ReadonlyMap<string, Scanned>>();
+  const [scanned, setScanned] = useState(last.scan);
+  const scan = useMemo(() => scanned && new Map(scanned.map((skill) => [skill.name, skill])), [scanned]);
   const [updates, setUpdates] = useState<ReadonlyMap<string, Update>>();
   /** Checked early, so that the page has something to show. */
-  const [health, setHealth] = useState<Checked>();
-  const [relations, setRelations] = useState<Relation[]>([]);
+  const [health, setHealth] = useState(last.health);
+  const [relations, setRelations] = useState(last.relations ?? []);
   const [selected, setSelected] = useState<string>();
   const [plan, setPlan] = useState<PlanView>();
   const [undoing, setUndoing] = useState(false);
@@ -80,8 +83,9 @@ export function App({ start = "Home" }: { start?: Page }) {
   const [message, setMessage] = useState<{ text: string; bad: boolean }>();
 
   const say = useCallback((text: string, bad = false) => setMessage({ text, bad }), []);
-  const installed = useInstalled(reads, say);
+  const installed = useInstalled(reads, say, last);
   const { servers, plugins, signs } = installed;
+  useRemember({ overview, servers, plugins, signs, scan: scanned, relations, health });
   const risky = useRisky(scan, servers, signs);
   const run: Run = useCallback(async (doing, work) => {
     setBusy(doing);
@@ -102,7 +106,7 @@ export function App({ start = "Home" }: { start?: Page }) {
     api.relations().then(setRelations, (error) => setMessage({ text: `Could not see what belongs together: ${error}`, bad: true }));
     // Takes longer, and nothing has to wait for it.
     api.scan().then(
-      (found) => setScan(new Map(found.map((skill) => [skill.name, skill]))),
+      setScanned,
       (error) => setMessage({ text: `Could not check the skills: ${error}`, bad: true }),
     );
     // The page itself says what is wrong with this one.
@@ -110,8 +114,10 @@ export function App({ start = "Home" }: { start?: Page }) {
   }, []);
 
   useEffect(() => {
-    void run("Reading what your agents have", reload);
-  }, [run, reload]);
+    if (!last.overview) void run("Reading what your agents have", reload);
+    // What was there last time is shown meanwhile, and can be used.
+    else reload().catch((error) => say(String(error), true));
+  }, [run, reload, say, last]);
 
   // An agent or the command line may have changed something meanwhile.
   useEffect(() => {
@@ -200,7 +206,7 @@ export function App({ start = "Home" }: { start?: Page }) {
   const move = (doing: string, work: () => Promise<boolean | void>) =>
     void run(doing, async () => {
       if ((await work()) === false) return;
-      setScan(undefined);
+      setScanned(undefined);
       setHealth(undefined);
       if (page === "Project") open("Skills");
       setUpdates(undefined);
@@ -319,6 +325,7 @@ export function App({ start = "Home" }: { start?: Page }) {
       )}
       <div className="stage">
         <main>
+          {!overview && busy && <p className="nothing">Looking at what your agents have. Only the first time takes a moment.</p>}
           {overview && page === "Home" && (
             <Home
               overview={overview}

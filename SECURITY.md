@@ -19,6 +19,7 @@ A skill is text that an agent treats as instructions, plus files it may run. Ins
 | Option injection through a ref or URL | Refs and URLs starting with `-` rejected | — |
 | Upstream rewrites a tag or branch | Commit and checksum in the lockfile; moved tags reported | The first install trusts what it sees |
 | Tampering with installed files | `status` compares checksums | Someone who can edit the lockfile too |
+| A changed file is given its old size and time | `status`, `audit` and every install or update read the content | The app's list, Safety and Health go by size and times, and would not show it |
 | Oversized content | Caps on file count, file size and total | The download itself has no size limit, only a time limit |
 | Hidden instructions (bidi, tag characters) | Critical finding, blocks install | — |
 | Malicious visible instructions | Findings with evidence | **Novel wording will be missed** |
