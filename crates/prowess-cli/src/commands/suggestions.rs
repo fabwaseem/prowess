@@ -4,10 +4,12 @@
 //! Answering what agents suggested through `prowess mcp`.
 
 use super::App;
-use crate::args::{ChangeArgs, ScopeArg, SuggestionCommand};
+use crate::args::{AddServer, ApprovalArgs, ChangeArgs, ScopeArg, SuggestionCommand};
 use crate::failure::{Failure, Outcome};
 use crate::ui::{BOLD, DIM, clean, paint, path};
-use prowess_engine::Selection;
+use prowess_agents::find;
+use prowess_engine::{Selection, Suggestion, WishKind};
+use prowess_plugins::Reach;
 use prowess_source::{Origin, Requested, SourceSpec};
 use serde_json::json;
 
@@ -38,11 +40,22 @@ impl App<'_> {
             let source = &suggestion.source;
             let source = source.strip_prefix("github:").unwrap_or(source);
             let place = suggestion.project.as_deref();
+            let source = match suggestion.kind {
+                WishKind::Skill => source.into(),
+                WishKind::Server => "MCP server from the official registry".into(),
+                WishKind::Plugin => {
+                    let agent = suggestion.agent.as_deref().unwrap_or_default();
+                    format!(
+                        "plugin for {}",
+                        find(agent).map_or(agent, |agent| agent.name)
+                    )
+                }
+            };
             self.ui.data(format!(
                 "{} {} {}",
                 paint(DIM, &suggestion.id),
                 paint(BOLD, clean(&suggestion.name)),
-                paint(DIM, clean(source))
+                paint(DIM, clean(&source))
             ));
             self.ui
                 .data(format!("  {}", clean(&suggestion.description)));
@@ -61,6 +74,42 @@ impl App<'_> {
         Outcome::ok(json!({ "suggestions": waiting }))
     }
 
+    /// A server or a plugin, exactly as if the person had asked for it.
+    fn accept_other(
+        &self,
+        wish: &Suggestion,
+        agents: &[String],
+        yes: bool,
+        dry_run: bool,
+    ) -> Result<Outcome, Failure> {
+        if wish.kind == WishKind::Plugin {
+            let approval = ApprovalArgs { yes, dry_run };
+            return self.install_plugin(
+                &wish.name,
+                wish.agent.as_deref(),
+                Reach::User,
+                &approval,
+                false,
+            );
+        }
+        let context = self.engine.place_of(wish)?;
+        let args = AddServer {
+            what: wish.name.clone(),
+            agent: agents.to_vec(),
+            change: ChangeArgs {
+                scope: ScopeArg {
+                    global: wish.project.is_none(),
+                },
+                yes,
+                dry_run,
+                force: false,
+            },
+            option: 1,
+            ..AddServer::default()
+        };
+        self.add_server_to(&context, &args)
+    }
+
     fn accept(
         &self,
         id: &str,
@@ -69,6 +118,14 @@ impl App<'_> {
         dry_run: bool,
     ) -> Result<Outcome, Failure> {
         let suggestion = self.engine.suggestion(id)?;
+        if suggestion.kind != WishKind::Skill {
+            let done = self.accept_other(&suggestion, agents, yes, dry_run)?;
+            // It may be there under another name.
+            if done.exit == 0 && !dry_run {
+                drop(self.engine.dismiss(&suggestion.id));
+            }
+            return Ok(done);
+        }
         let context = self.repaired(self.engine.place_of(&suggestion)?)?;
         let agents = self.choose_agents(agents, &context)?;
         let spec = SourceSpec {

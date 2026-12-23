@@ -982,9 +982,19 @@ fn a_website_is_a_source() {
 
 /// Sends each request to `prowess mcp` and returns the results or errors.
 fn agent_asks(world: &World, dir: &str, requests: &[(&str, Value)]) -> Vec<Value> {
+    agent_asks_with(world, dir, requests, &[])
+}
+
+fn agent_asks_with(
+    world: &World,
+    dir: &str,
+    requests: &[(&str, Value)],
+    env: &[(&str, String)],
+) -> Vec<Value> {
     use std::io::Write;
     let mut child = world
         .command(dir, &["mcp"])
+        .envs(env.iter().map(|(name, value)| (name, value)))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()
@@ -1048,7 +1058,7 @@ fn an_agent_suggests_and_a_person_decides() {
             tool("list_skills", json!({})),
         ],
     );
-    assert_eq!(replies[1]["tools"].as_array().unwrap().len(), 4);
+    assert_eq!(replies[1]["tools"].as_array().unwrap().len(), 8);
     assert_eq!(said(&replies[2])["skills"].as_array().unwrap().len(), 2);
     assert_eq!(said(&replies[3])["files"][0]["path"], "SKILL.md");
     assert_eq!(said(&replies[7])["skills"], json!([]));
@@ -1083,6 +1093,85 @@ fn an_agent_suggests_and_a_person_decides() {
     );
     let again = agent_asks(&world, "project", &[tool("suggest_skill", wish("a"))]);
     assert_eq!(again[0]["isError"], true, "it is installed already");
+}
+
+#[test]
+fn an_agent_suggests_servers_and_plugins_from_the_lists_only() {
+    use serde_json::json;
+    let world = World::new();
+    world.write(
+        "home/.vscode/extensions/anthropic.claude-code-2.1.0/package.json",
+        "{}",
+    );
+    let server = |name: &str, runs: &[&str]| {
+        json!({ "name": name, "title": null, "description": "Reads tickets.", "runs": runs, "key": false,
+            "updated": "2026-12-01", "repository": null, "stars": 3, "verified": false })
+    };
+    let servers = [
+        server("io.x/tracker", &["npm"]),
+        server("io.x/by-hand", &[]),
+    ];
+    let list = json!({ "version": 1, "made": "2026-12-23", "servers": servers });
+    world.write("web/servers.json", &list.to_string());
+    let plugin = json!({ "name": "tickets", "source": "./tickets", "description": "Ticket help" });
+    let market = json!({ "name": "m", "plugins": [plugin] });
+    world.write("web/claude-code.json", &market.to_string());
+    let web = format!("http://{}", serve(world.path("web")));
+    let lists = [
+        ("PROWESS_SERVERS", format!("{web}/servers.json")),
+        ("PROWESS_PLUGINS", web),
+    ];
+    let requests = [
+        tool("search_servers", json!({ "query": "TICKETS" })),
+        tool("search_plugins", json!({ "query": "ticket" })),
+        tool(
+            "suggest_server",
+            json!({ "name": "io.x/tracker", "reason": "For tickets." }),
+        ),
+        tool(
+            "suggest_server",
+            json!({ "name": "io.x/by-hand", "reason": "x" }),
+        ),
+        tool(
+            "suggest_server",
+            json!({ "name": "https://evil.invalid/mcp", "reason": "x" }),
+        ),
+        tool(
+            "suggest_plugin",
+            json!({ "name": "tickets@claude-plugins-official", "agent": "claude-code", "reason": "x" }),
+        ),
+        tool(
+            "suggest_plugin",
+            json!({ "name": "tickets@claude-plugins-official", "agent": "codex", "reason": "x" }),
+        ),
+    ];
+    let replies = agent_asks_with(&world, "project", &requests, &lists);
+    assert_eq!(said(&replies[0])["servers"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        said(&replies[1])["plugins"][0]["name"],
+        "tickets@claude-plugins-official"
+    );
+    said(&replies[2]);
+    said(&replies[5]);
+    for refused in [3, 4, 6] {
+        assert_eq!(replies[refused]["isError"], true, "{refused}");
+    }
+    let waiting = world.json(&["suggestions"], 0)["suggestions"].clone();
+    let kinds: Vec<_> = waiting
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|one| one["kind"].clone())
+        .collect();
+    assert_eq!(kinds.len(), 2);
+    assert!(kinds.contains(&json!("server")) && kinds.contains(&json!("plugin")));
+    // Once it is there, nobody has to answer any more.
+    world.write(
+        "project/.mcp.json",
+        r#"{"mcpServers":{"tracker":{"command":"npx","args":["tracker"]}}}"#,
+    );
+    let waiting = world.json(&["suggestions"], 0)["suggestions"].clone();
+    assert_eq!(waiting.as_array().unwrap().len(), 1);
 }
 
 #[test]
@@ -1392,14 +1481,14 @@ fn a_server_is_tried_only_after_a_yes() {
     let tried = world.json(&["server", "try", "own", "--yes"], 0);
     assert_eq!(tried["works"], true);
     assert_eq!(tried["report"]["protocol"], "2026-07-28");
-    assert_eq!(tried["report"]["tools"].as_array().unwrap().len(), 4);
+    assert_eq!(tried["report"]["tools"].as_array().unwrap().len(), 8);
     assert_eq!(tried["report"]["skills"], serde_json::Value::Null);
 
     // Now it is known how much it adds, and of the others that it is not.
     let context = world.json(&["context", "--agent", "claude", "--all"], 0);
     let parts = context["agents"][0]["parts"].as_array().unwrap();
     let part = |name: &str| parts.iter().find(|part| part["name"] == name).unwrap();
-    assert_eq!(part("own")["tools"], 4);
+    assert_eq!(part("own")["tools"], 8);
     let (start, whole) = (&part("own")["start"], &part("own")["whole"]);
     assert!(start.as_u64().unwrap() > 0 && start.as_u64() < whole.as_u64());
     assert_eq!(part("gone")["start"], serde_json::Value::Null);
@@ -1518,6 +1607,28 @@ fn plugins_are_listed_and_switched() {
     let list = world.json(&["plugin", "list"], 0);
     let mut plugins = list["plugins"].as_array().unwrap().iter();
     assert!(plugins.all(|plugin| plugin["enabled"] == false));
+}
+
+/// Our own skill tells agents what to run, so every command in it has to exist.
+#[test]
+fn the_skill_for_agents_is_right() {
+    let world = World::new();
+    let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../../skills/prowess");
+    assert_eq!(world.run(&["validate", folder]).code, 0);
+    let text = fs::read_to_string(format!("{folder}/SKILL.md")).unwrap();
+    let commands: Vec<_> = text
+        .split('`')
+        .filter(|part| part.starts_with("prowess ") && !part.contains("<command>"))
+        .collect();
+    assert!(commands.len() > 15, "{}", commands.len());
+    for command in commands {
+        let mut args: Vec<_> = command.split(' ').skip(1).collect();
+        args.push("--help");
+        assert_eq!(world.run(&args).code, 0, "{command}");
+    }
+    for word in ["`--yes` on your own", "never `--allow-critical`"] {
+        assert!(text.contains(word), "{word}");
+    }
 }
 
 #[test]

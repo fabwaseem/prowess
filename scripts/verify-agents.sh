@@ -38,6 +38,8 @@ result() { # agent, version, file to search
 if command -v claude > /dev/null; then
   # Git Bash would turn /context into a path.
   MSYS_NO_PATHCONV=1 claude -p "/context" < /dev/null > "$work/claude.txt" 2>&1 || true
+  # In CI there is no other way to see why.
+  grep -q "$name" "$work/claude.txt" || head -c 1500 "$work/claude.txt"
   result "Claude Code" "$(claude --version)" "$work/claude.txt"
 else
   echo "skipped Claude Code: not installed"

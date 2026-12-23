@@ -67,7 +67,7 @@ pub use servers::{
     ServerAction, ServerCopy, ServerList, ServerPlan, ServerRecord, ServerStep, Skipped, StepKind,
 };
 pub use stack::{Technology, technologies};
-pub use suggest::Suggestion;
+pub use suggest::{Suggestion, Wanted, WishKind};
 pub use transaction::{HistoryItem, HistoryRecord};
 pub use trial::{CheckedSkill, SkillChange, TrialPlan, TrialReport};
 pub use upkeep::{CheckedServer, UpkeepReport};

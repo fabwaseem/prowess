@@ -33,16 +33,12 @@ impl App<'_> {
                 allow_critical,
                 approval,
             } => {
-                let context = self.here()?;
-                let offer = self.find_offer(&id, agent.as_deref())?;
                 let reach = match scope {
                     ReachArg::User => Reach::User,
                     ReachArg::Project => Reach::Project,
                     ReachArg::Local => Reach::Local,
                 };
-                self.ui.progress("Looking into the plugin…");
-                let plan = self.engine.plan_plugin_install(&context, &offer, reach)?;
-                self.carry_out_plugins(&context, &[plan], &approval, allow_critical)
+                self.install_plugin(&id, agent.as_deref(), reach, &approval, allow_critical)
             }
             PluginCommand::Enable(args) => self.change_plugins(&args, PluginChange::Enable),
             PluginCommand::Disable(args) => self.change_plugins(&args, PluginChange::Disable),
@@ -51,13 +47,28 @@ impl App<'_> {
         }
     }
 
+    pub fn install_plugin(
+        &self,
+        id: &str,
+        agent: Option<&str>,
+        reach: Reach,
+        approval: &ApprovalArgs,
+        allow_critical: bool,
+    ) -> Result<Outcome, Failure> {
+        let context = self.here()?;
+        let offer = self.find_offer(id, agent)?;
+        self.ui.progress("Looking into the plugin…");
+        let plan = self.engine.plan_plugin_install(&context, &offer, reach)?;
+        self.carry_out_plugins(&context, &[plan], approval, allow_critical)
+    }
+
     /// The project if this is one, or else the user. Plugins of the user count
     /// in both.
     fn here(&self) -> Result<ScopeContext, Failure> {
         Ok(self.scopes(false)?.swap_remove(0))
     }
 
-    fn agent_ids(&self, wanted: &[String]) -> Result<Vec<&'static str>, Failure> {
+    pub fn agent_ids(&self, wanted: &[String]) -> Result<Vec<&'static str>, Failure> {
         let context = self.here()?;
         if wanted.is_empty() {
             let found = detect(self.engine.environment()).into_iter();
@@ -135,7 +146,7 @@ impl App<'_> {
     }
 
     /// Those with all the words, the ones that have them in their name first.
-    fn fitting_plugins(&self, words: &[String], ids: &[&str]) -> Vec<PluginOffer> {
+    pub fn fitting_plugins(&self, words: &[String], ids: &[&str]) -> Vec<PluginOffer> {
         let mut found = self.offers(ids);
         found.retain(|PluginOffer { offer, .. }| {
             let title = offer.title.as_deref().unwrap_or_default();
@@ -497,7 +508,7 @@ fn name_of(agent: &str) -> &str {
     find(agent).map_or(agent, |agent| agent.name)
 }
 
-fn id_of(one: &PluginOffer) -> String {
+pub fn id_of(one: &PluginOffer) -> String {
     if one.market.is_empty() {
         one.offer.name.clone()
     } else {

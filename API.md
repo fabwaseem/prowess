@@ -45,8 +45,12 @@ Within schema 1, fields may be added but not removed or changed. `ok` is true wh
 | `inspect_skill` | `source`, `name` | Files and findings of one skill; downloads it from that source |
 | `list_skills` | | What is installed for the project and the user |
 | `suggest_skill` | `source`, `name`, `reason`, `for` | Leaves a suggestion. At most 20 wait at a time |
+| `search_servers` | `query` | Searches the list of the official MCP registry |
+| `suggest_server` | `name`, `reason`, `for` | Leaves a suggestion for a server on that list |
+| `search_plugins` | `query` | Searches the plugins for the agents on this computer |
+| `suggest_plugin` | `name`, `agent`, `reason` | Leaves a suggestion for a plugin on that list |
 
-`source` has to be one the user has added. No tool takes a path or an address, and none installs, changes or removes a skill. Tools answer with JSON in a text block.
+`source` has to be one the user has added. No tool takes a path or an address, and none installs, changes or removes anything. The words of a search stay on this computer: the lists are downloaded whole. Tools answer with JSON in a text block.
 
 ## Environment
 

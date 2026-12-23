@@ -65,7 +65,7 @@ Every agent keeps these in different places, and nothing tells you what is there
 **Work together**
 
 - **Reproducible projects.** `prowess.toml` lists the skills and MCP servers a project needs. `prowess.lock` records the commit and checksum, so everyone on a team gets the same ones.
-- **Works with your agent.** Over MCP, agents can search for skills and suggest them. Only you can install them.
+- **Works with your agent.** Over MCP, agents can search for skills, MCP servers and plugins, and suggest them. Only you can install them.
 
 ## Install
 
@@ -266,13 +266,19 @@ prowess policy                        # exit 4 if a rule is broken
 
 GitHub code scanning can read `prowess.sarif`. For exit codes and JSON output, see [API.md](API.md).
 
-### Let your agent suggest skills (MCP)
+### Let your agent suggest things (MCP)
 
 ```sh
 claude mcp add prowess -- prowess mcp
 ```
 
-A connected agent can search your sources, read a skill's safety check, and suggest it. The suggestion waits until you accept it in the app or with `prowess suggestions`. This was tested with Claude Code. Other agents that speak MCP need `prowess mcp` as the command.
+A connected agent can search your sources, the MCP registry and the plugins for your agents, read a skill's safety check, and suggest what would help. The suggestion waits until you accept it in the app or with `prowess suggestions`. This was tested with Claude Code. Other agents that speak MCP need `prowess mcp` as the command.
+
+To teach an agent the command line as well, give it the skill from this repository. It tells the agent to show you every plan first:
+
+```sh
+prowess install fabwaseem/prowess/prowess --global
+```
 
 ## FAQ
 

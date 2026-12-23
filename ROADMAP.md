@@ -37,8 +37,8 @@ Each version has one subject and is useful alone. IDs point to the [list](docs/r
 - Built, not released: **trending** (F2)
 - Built, not released: **`.zip` and `.skill` files** (M10), **stopping a download** (P8)
 - Built, not released: **a report for bugs** (P11)
-- Agents can suggest servers and plugins, with a skill that teaches them how (G1, G2)
-- Weekly checks with the real agents (X3)
+- Built, not released: **agents can suggest servers and plugins**, with a skill that teaches them how (G1, G2)
+- Built: weekly checks with the real agents (X3)
 
 *Done when:* someone with 5 servers and 20 skills sees within a minute what each agent loads, how large it is, and which server is broken.
 

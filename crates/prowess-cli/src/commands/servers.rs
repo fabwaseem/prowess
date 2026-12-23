@@ -287,8 +287,15 @@ impl App<'_> {
     }
 
     fn add_server(&self, args: &AddServer) -> Result<Outcome, Failure> {
-        let context = self.scope(args.change.scope.global)?;
-        let agents = self.choose_agents(&args.agent, &context)?;
+        self.add_server_to(&self.scope(args.change.scope.global)?, args)
+    }
+
+    pub fn add_server_to(
+        &self,
+        context: &ScopeContext,
+        args: &AddServer,
+    ) -> Result<Outcome, Failure> {
+        let agents = self.choose_agents(&args.agent, context)?;
         let what = args.address.as_deref().unwrap_or(&args.what);
         let given = args
             .name
@@ -343,8 +350,8 @@ impl App<'_> {
             link,
             replace: args.change.force,
         };
-        let plan = self.engine.plan_server(&context, &name, action, &agents)?;
-        self.carry_out_servers(&context, &[plan], &args.change, args.allow_critical)
+        let plan = self.engine.plan_server(context, &name, action, &agents)?;
+        self.carry_out_servers(context, &[plan], &args.change, args.allow_critical)
     }
 
     /// What was given with `--set`. Secrets that were not are read from the

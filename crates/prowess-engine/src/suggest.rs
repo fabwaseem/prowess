@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
 // SPDX-License-Identifier: AGPL-3.0-only
 
-//! Skills that an agent would like to have. A suggestion is a note and nothing
+//! Skills, servers and plugins that an agent would like to have. A suggestion is a note and nothing
 //! more: it is only ever installed through the usual plan, by a person.
 
 use crate::catalog::Hit;
@@ -10,6 +10,7 @@ use crate::error::{EngineError, IoContext};
 use crate::fsx::write_atomic;
 use prowess_agents::Scope;
 use prowess_core::sha256_hex;
+use prowess_servers::short_name;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::io::ErrorKind;
@@ -20,9 +21,48 @@ use std::time::{SystemTime, UNIX_EPOCH};
 const MOST: usize = 20;
 const LONGEST_REASON: usize = 300;
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum WishKind {
+    #[default]
+    Skill,
+    Server,
+    Plugin,
+}
+
+/// What an agent may ask for. It comes from a list, never from the agent.
+#[derive(Debug, Clone, Default)]
+pub struct Wanted {
+    pub kind: WishKind,
+    pub name: String,
+    pub description: String,
+    pub source: String,
+    pub path: String,
+    /// Whose plugin it is.
+    pub agent: Option<String>,
+}
+
+impl From<Hit> for Wanted {
+    fn from(skill: Hit) -> Self {
+        Self {
+            kind: WishKind::Skill,
+            name: skill.name,
+            description: skill.description,
+            source: skill.source,
+            path: skill.path,
+            agent: None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Suggestion {
     pub id: String,
+    #[serde(default)]
+    pub kind: WishKind,
+    /// For a plugin, the agent it is for.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent: Option<String>,
     pub name: String,
     pub description: String,
     pub source: String,
@@ -51,28 +91,32 @@ impl Engine {
         self.home.join("suggestions")
     }
 
-    /// Notes that an agent asks for a skill from the catalogue. Asking twice
+    /// Notes that an agent asks for something from a list. Asking twice
     /// changes the reason.
     pub fn suggest(
         &self,
         context: &ScopeContext,
-        skill: Hit,
+        wanted: impl Into<Wanted>,
         reason: &str,
     ) -> Result<Suggestion, EngineError> {
+        let wanted = wanted.into();
         let project = (context.scope == Scope::Project).then(|| context.base.clone());
         let place = project.as_deref().map(|path| path.to_string_lossy());
         let key = [
             &place.unwrap_or_default(),
-            skill.source.as_str(),
-            &skill.path,
-            &skill.name,
+            wanted.source.as_str(),
+            &wanted.path,
+            &wanted.name,
+            wanted.agent.as_deref().unwrap_or_default(),
         ];
         let suggestion = Suggestion {
             id: sha256_hex(key.join("\n").as_bytes())[..12].into(),
-            name: skill.name,
-            description: skill.description,
-            source: skill.source,
-            path: skill.path,
+            kind: wanted.kind,
+            agent: wanted.agent,
+            name: wanted.name,
+            description: wanted.description,
+            source: wanted.source,
+            path: wanted.path,
             reason: reason.trim().chars().take(LONGEST_REASON).collect(),
             project,
             made_at: SystemTime::now()
@@ -164,10 +208,25 @@ impl Engine {
         {
             return true;
         }
-        // One project with a broken lockfile should not hide the others.
-        let lock = self
-            .place_of(suggestion)
-            .and_then(|context| context.lockfile());
+        // One project that cannot be read should not hide the others.
+        let place = self.place_of(suggestion);
+        match (suggestion.kind, &place) {
+            (WishKind::Skill, _) => {}
+            (WishKind::Server, Ok(place)) => {
+                let name = short_name(&suggestion.name);
+                let list = self.servers(place).servers;
+                return list.iter().any(|copy| copy.entry.name == name);
+            }
+            (WishKind::Plugin, Ok(place)) => {
+                let list = self.plugins(place).plugins;
+                return list.iter().any(|plugin| {
+                    suggestion.agent.as_deref() == Some(plugin.agent)
+                        && plugin.id == suggestion.name
+                });
+            }
+            (_, Err(_)) => return false,
+        }
+        let lock = place.and_then(|context| context.lockfile());
         lock.is_ok_and(|lock| {
             let entry = lock.skills.get(&suggestion.name);
             entry.is_some_and(|entry| entry.source == suggestion.source)

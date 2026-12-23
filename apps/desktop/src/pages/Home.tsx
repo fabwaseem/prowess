@@ -5,7 +5,7 @@ import { Alert02Icon, BulbIcon, FileEditIcon, Refresh01Icon, ShieldCheckIcon } f
 import type { IconSvgElement } from "@hugeicons/react";
 import type { ReactNode } from "react";
 import { type Ask, count, folderName, plainSource, takesSkills } from "../api";
-import type { Overview, Plugins, Servers, Update } from "../bindings";
+import type { Overview, Plugins, Servers, Update, Wish } from "../bindings";
 import { NO_SKILLS, Unknown, pluginsOf } from "../parts/PluginCount";
 import { AgentIcon, Icon } from "../parts/Icon";
 import { PAGE_ICONS } from "../parts/Sidebar";
@@ -33,7 +33,7 @@ interface Props {
   busy: boolean;
   ask: Ask;
   go: (place: Place) => void;
-  review: (id: string) => void;
+  review: (wish: Wish) => void;
   dismiss: (id: string) => void;
   checkUpdates: () => void;
 }
@@ -84,26 +84,29 @@ export function Home({ overview, servers, plugins, risky, test, updates, busy, a
         <div>
           <h2>To do</h2>
           <ul className="tasks">
-            {suggestions.map(({ id, name, source, reason, project }) => (
+            {suggestions.map((wish) => {
+              const { id, kind, name, source, reason, project } = wish;
+              return (
               <li key={id} data-tone="warn">
                 <Icon of={BulbIcon} size={18} />
                 <div>
-                  <h3>An agent asks for {name}</h3>
+                  <h3>An agent asks for {kind === "skill" ? "" : `the ${kind === "server" ? "MCP server" : "plugin"} `}{name}</h3>
                   <p>“{reason}”</p>
                   <p className="soft">
-                    {plainSource(source)}, for {project ? folderName(project) : "all your projects"}
+                    {kind === "skill" ? plainSource(source) : kind === "server" ? "From the MCP registry" : `For ${overview.agents.find((one) => one.id === wish.agent)?.name ?? wish.agent}`}, for {project ? folderName(project) : "all your projects"}
                   </p>
                 </div>
                 <div className="task-tools">
                   <button className="ghost" disabled={busy} aria-label={`Dismiss ${name}`} onClick={() => dismiss(id)}>
                     Dismiss
                   </button>
-                  <button disabled={busy} aria-label={`Review ${name}`} onClick={() => review(id)}>
+                  <button disabled={busy} aria-label={`Review ${name}`} onClick={() => review(wish)}>
                     Review
                   </button>
                 </div>
               </li>
-            ))}
+              );
+            })}
             {dangers.length > 0 && (
               <Task icon={Alert02Icon} tone="bad" title={`${dangers.join(", ")} with serious danger signs`} text="Read what was found before your agents use them." action="Review" act={() => open("Safety")} />
             )}

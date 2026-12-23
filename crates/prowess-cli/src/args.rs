@@ -40,14 +40,14 @@ pub struct GlobalArgs {
     pub verbose: bool,
 }
 
-#[derive(Debug, Args)]
+#[derive(Debug, Default, Args)]
 pub struct ScopeArg {
     /// Use your user account instead of the current project
     #[arg(short, long)]
     pub global: bool,
 }
 
-#[derive(Debug, Args)]
+#[derive(Debug, Default, Args)]
 pub struct ChangeArgs {
     #[command(flatten)]
     pub scope: ScopeArg,
@@ -436,7 +436,7 @@ pub enum SourceCommand {
 
 #[derive(Debug, Subcommand)]
 pub enum SuggestionCommand {
-    /// Install a suggested skill, after showing the plan
+    /// Install what was suggested, after showing the plan
     Accept {
         id: String,
         /// Agents to install for
@@ -650,7 +650,7 @@ pub enum ReachArg {
     Local,
 }
 
-#[derive(Debug, Args)]
+#[derive(Debug, Default, Args)]
 pub struct AddServer {
     /// A name from the registry, an https address, or your name for what follows
     pub what: String,

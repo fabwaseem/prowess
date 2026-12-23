@@ -1,0 +1,98 @@
+# Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
+# SPDX-License-Identifier: AGPL-3.0-only
+
+name: Agents
+
+# Agents change every week. Once a week their newest versions have to see what
+# Prowess gave them; if one does not, an issue says so. CI uses fixed versions,
+# so that a change of theirs does not stop a change of ours.
+on:
+  schedule:
+    - cron: "40 4 * * 3"
+  workflow_dispatch:
+    inputs:
+      report:
+        description: Open or close the issue as well
+        type: boolean
+        default: false
+
+# The jobs run programs of many publishers, so none of them may write.
+permissions:
+  contents: read
+
+concurrency:
+  group: agents
+
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: plugins
+            packages: "@anthropic-ai/claude-code @openai/codex @github/copilot @google/gemini-cli"
+            run: cargo test --locked -p prowess-engine --test plugins -- --nocapture
+          - name: skills
+            packages: "@anthropic-ai/claude-code opencode-ai"
+            run: bash scripts/verify-agents.sh
+          - name: servers
+            container: verify-servers.sh
+          - name: more agents
+            container: verify-more-agents.sh
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - if: matrix.packages
+        run: npm install --global ${{ matrix.packages }}
+      - if: matrix.run
+        run: ${{ matrix.run }}
+        env:
+          PROWESS_NEEDS_AGENTS: "1"
+      # These write into the home folder, so they get one of their own.
+      - if: matrix.container
+        run: |
+          cargo build --locked -p prowess-cli
+          docker run --rm -e PROBE=1 -v "$PWD/target/debug:/bin/prowess-build:ro" \
+            -v "$PWD/scripts:/scripts:ro" node:24-trixie-slim bash "/scripts/$SCRIPT"
+        env:
+          SCRIPT: ${{ matrix.container }}
+
+  # Apart from the job above, and without any code of others.
+  report:
+    needs: check
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || inputs.report) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TITLE: The newest agents and Prowess do not fit together
+      RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - run: |
+          open=$(gh issue list --state open --author "app/github-actions" --json number,title \
+            --jq "[.[] | select(.title == env.TITLE) | .number][0] // empty")
+          failed=$(gh run view "$GITHUB_RUN_ID" --json jobs \
+            --jq '.jobs[] | select(.conclusion == "failure") | "- " + .name')
+          if [ -z "$failed" ]; then
+            if [ -n "$open" ]; then gh issue close "$open" --comment "All checks passed again: $RUN"; fi
+            exit 0
+          fi
+          body=$(printf 'The weekly check failed for:\n\n%s\n\nThe lines with FAIL in the [log](%s) say which agent and what was missing. It can also be the network.' "$failed" "$RUN")
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --body "$body"
+          else
+            gh issue create --title "$TITLE" --body "$body"
+          fi

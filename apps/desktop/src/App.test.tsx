@@ -406,6 +406,20 @@ test("a report is shown before it is copied, and nothing is sent", async () => {
   expect(await navigator.clipboard.readText()).toBe("Prowess 0.1.0, desktop app");
 });
 
+test("a server that an agent asks for is looked at where servers are found", async () => {
+  const user = userEvent.setup();
+  const wish = { id: "abd", kind: "server", agent: null, name: "io.x/tracker", source: "registry", reason: "To read tickets.", project: null };
+  answers.overview = { ...overview, suggestions: [wish] };
+  answers.review = { name: "io.x/tracker", description: "", source: "registry", path: "io.x/tracker" };
+  answers.discover_servers = serverShelf([serverCard("tracker")]);
+  render(<App />);
+  expect(await screen.findByText("An agent asks for the MCP server io.x/tracker")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Review io.x/tracker" }));
+  expect(await screen.findByRole("heading", { name: "Discover MCP servers" })).toBeTruthy();
+  await vi.waitFor(() => expect(asked("discover_servers").at(-1)).toMatchObject({ query: { words: "io.x/tracker" } }));
+  expect(asked("plan_server").length).toBe(0);
+});
+
 test("trending is offered only when growth is known, and says how much", async () => {
   const user = userEvent.setup();
   answers.discover = shelf([shelfSkill("old", 900)]);
@@ -897,7 +911,7 @@ test("shows every skill as an icon with its name", async () => {
 
 test("what an agent asks for is read first and installed only through a plan", async () => {
   const user = userEvent.setup();
-  const wish = { id: "abc", name: "lint", source: "github:o/r", reason: "It finds mistakes.", project: "C:/work/shop" };
+  const wish = { id: "abc", kind: "skill", agent: null, name: "lint", source: "github:o/r", reason: "It finds mistakes.", project: "C:/work/shop" };
   answers.overview = { ...overview, suggestions: [wish] };
   answers.review = { name: "lint", description: "Finds mistakes.", source: "github:o/r", path: "skills/lint" };
   answers.inspect = details;

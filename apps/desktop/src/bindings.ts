@@ -117,7 +117,15 @@ export type NewVersion = { version: string,
  */
 notes: string, };
 
-export type Wish = { id: string, name: string, source: string, 
+export type Wish = { id: string, 
+/**
+ * `skill`, `server` or `plugin`.
+ */
+kind: string, 
+/**
+ * For a plugin, the agent it is for.
+ */
+agent: string | null, name: string, source: string, 
 /**
  * In the agent's own words.
  */

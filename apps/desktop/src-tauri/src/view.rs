@@ -10,6 +10,7 @@ use crate::servers::ServerPlanView;
 use prowess_audit::Finding;
 use prowess_engine::{
     Check, HistoryRecord, Hit, Plan, PlanItem, SourceRow, Suggestion, UpdateCheck, UpdateState,
+    WishKind,
 };
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -88,11 +89,15 @@ pub struct NewVersion {
     pub notes: String,
 }
 
-/// A skill that an agent asks for.
+/// A skill, server or plugin that an agent asks for.
 #[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct Wish {
     pub id: String,
+    /// `skill`, `server` or `plugin`.
+    pub kind: String,
+    /// For a plugin, the agent it is for.
+    pub agent: Option<String>,
     pub name: String,
     pub source: String,
     /// In the agent's own words.
@@ -597,8 +602,15 @@ impl From<Suggestion> for Offer {
 
 impl From<Suggestion> for Wish {
     fn from(suggestion: Suggestion) -> Self {
+        let kind = match suggestion.kind {
+            WishKind::Skill => "skill",
+            WishKind::Server => "server",
+            WishKind::Plugin => "plugin",
+        };
         Self {
             id: suggestion.id,
+            kind: kind.into(),
+            agent: suggestion.agent,
             name: visible(&suggestion.name),
             source: suggestion.source,
             reason: visible(&suggestion.reason),

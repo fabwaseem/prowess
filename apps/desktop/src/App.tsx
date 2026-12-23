@@ -13,7 +13,7 @@ import {
 } from "@hugeicons/core-free-icons";
 import { type MouseEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { api, count, type Run } from "./api";
-import type { Offer, PlanView, Request, SkillRow, Update } from "./bindings";
+import type { Offer, PlanView, Request, SkillRow, Update, Wish } from "./bindings";
 import { Agents } from "./pages/Agents";
 import { DiscoverPlugins } from "./pages/DiscoverPlugins";
 import { Context } from "./pages/Context";
@@ -230,7 +230,14 @@ export function App({ start = "Home" }: { start?: Page }) {
       await reload();
     });
 
-  const review = (id: string) => move("Opening the suggestion", async () => setWished(await api.review(id)));
+  const review = ({ id, kind, name }: Wish) =>
+    move("Opening the suggestion", async () => {
+      const offer = await api.review(id);
+      if (kind === "skill") return setWished(offer);
+      // What it is and needs is on its card, and adding it answers the request.
+      setWords(kind === "plugin" ? name.replace(/@[^@]*$/, "") : name);
+      open(kind === "plugin" ? "Discover plugins" : "Discover MCP servers");
+    });
   const dismiss = (id: string) =>
     void run("Dismissing it", async () => {
       await api.dismiss(id);

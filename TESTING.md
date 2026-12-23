@@ -10,7 +10,7 @@
 | Failure injection | Old or new state after an error or crash at every step, and during recovery | `prowess-engine/src/tests.rs` |
 | Command line | Exit codes, JSON and prompts of the real binary | `prowess-cli/tests` |
 | Desktop | The window against made-up answers, and its commands against real folders | `apps/desktop/src/App.test.tsx`, `src-tauri/src/tests.rs` |
-| Agents | The real agent lists the installed skill, or connects to the server | `scripts/verify-agents.sh`, `scripts/verify-servers.sh`, `scripts/verify-more-agents.sh`, run by hand |
+| Agents | The real agent lists the installed skill, or connects to the server | `scripts/verify-agents.sh`, `scripts/verify-servers.sh`, `scripts/verify-more-agents.sh`, every week with the newest versions (`agents.yml`), and by hand |
 | Plugins | The real agents install, switch and remove one in a made-up home | `prowess-engine/tests/plugins.rs`; in CI for four agents |
 | Lists | What the daily lists of skills and servers say about each entry | `scripts/catalogue/*.test.mjs` |
 | Benchmarks | Targets in PERFORMANCE.md | `prowess-engine/benches`, `scripts/bench-cli.sh` |

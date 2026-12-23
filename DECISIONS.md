@@ -61,6 +61,9 @@ Newest last. Changing one means adding an entry that replaces it.
 | D-055 | Trending is growth in a week divided by size, from published numbers or our own older counts, and is not offered without them | The largest gain alone shows the same top list again, and growth alone shows things with nine users | It starts empty for servers and for skills outside the top 600, until the lists are about a week old. Rounded counts have to grow by more than rounding could |
 | D-056 | An archive is a source like a folder, named by its path. If the file is gone, its skills count as fixed to that version | Downloads get deleted, and that is no error | Nobody is told that such a skill can no longer be updated |
 | D-057 | A download is stopped by ending git and all it started | Ending only git leaves its helpers downloading | Git cannot tidy up, so Prowess removes the lock files it leaves, while it has the only access |
+| D-058 | A bug report has counts and the codes of failed checks, and nothing that has a name. The person sees it and pastes it | `doctor` names folders, servers and variables, and people paste what they are asked for without reading it | A maintainer may have to ask for more |
+| D-059 | Agents may suggest servers and plugins, but only from the public lists, by exact name | An address or a command from an agent would put a hostile text one click away from running | Servers outside the registry have to be added by a person |
+| D-060 | The newest agents are checked weekly and apart from CI, which keeps fixed versions | A change of theirs should not stop a change of ours, but has to be noticed | Up to a week passes before we notice |
 
 ## Differences from the original brief
 

@@ -22,7 +22,7 @@ const waysFor = (command: string) => [
   },
 ];
 
-/** How an agent can be allowed to suggest skills. */
+/** How an agent can be allowed to suggest something. */
 export function Connect({ run }: { run: Run }) {
   /** Nothing if the command line is not on this computer. */
   const [command, setCommand] = useState<string | null>("prowess");
@@ -41,9 +41,9 @@ export function Connect({ run }: { run: Run }) {
   return (
     <section className="connect" aria-labelledby="connect">
       <div>
-        <h2 id="connect">Let agents suggest skills</h2>
+        <h2 id="connect">Let agents make suggestions</h2>
         <p className="soft">
-          A connected agent can search your sources and ask for a skill. It cannot install anything: each request comes
+          A connected agent can look for skills, MCP servers and plugins, and ask for one. It cannot install anything: each request comes
           to Home, where you decide.
         </p>
         {command === null && (
