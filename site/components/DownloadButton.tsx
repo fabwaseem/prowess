@@ -12,7 +12,7 @@ export function DownloadButton({ short }: { short?: boolean }) {
   const { system, intelMac } = useDevice();
   const direct = system && !intelMac;
   return (
-    <a className="button gold" href={direct ? `/download/${system}` : "#download"}>
+    <a className="button gold" href={direct ? `/download/${system}` : "/#download"}>
       <Icon icon={Download04Icon} />
       {direct && !short ? `Download for ${SYSTEM_NAMES[system]}` : "Download"}
     </a>

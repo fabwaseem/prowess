@@ -97,8 +97,9 @@ This has not happened. The author chose to go on, so 0.9 was built on such guess
 
 - **Signed** for Windows and macOS (P1), and in WinGet, Homebrew and Scoop where they accept us (P2)
 - **Checked by hand** on macOS and Linux (P7), with screen readers (P6)
-- **Stable:** `prowess.toml` gets the promise that the lockfile and `--json` have had since 0.1: a version of its own, and no silent breaks
-- Intel Macs, Windows on ARM and `.rpm` (P3), other languages (P5), a documentation website (P10)
+- Built, not released: **a stable `prowess.toml`**, with the promise that the lockfile and `--json` have had since 0.1: a version of its own, and no silent breaks
+- Built, not released: Windows on ARM and `.rpm` (P3), a documentation website (P10)
+- Intel Macs (P3), other languages (P5)
 
 *Done when:* someone who has never heard of Prowess installs it without a warning from the system.
 

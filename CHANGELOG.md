@@ -24,6 +24,9 @@ Format: [Keep a Changelog](https://keepachangelog.com). Versioning: [SemVer](htt
 - **What is left behind.** After you removed something suspicious, the Safety page and `prowess traces` look for its name or website in memories, tasks, hooks, instructions, and what starts with the computer or a terminal. They change nothing.
 - **`prowess bom`** lists everything installed as CycloneDX 1.6 or SPDX 2.3, for tools that keep track of what software is made of. Of a server only the host is in it, and never a folder, a command or a key.
 - **`pre-commit`**: this repository now offers `prowess-audit`, `prowess-policy` and `prowess-status`. They run the `prowess` that you have.
+- **More computers.** The app and the command line for Windows on ARM, and the app as `.rpm` for Fedora.
+- **Documentation on the website**, at [prowess.fabwaseem.com/docs](https://prowess.fabwaseem.com/docs): first steps, how to write, test and publish a skill, and every command with its options.
+- **`prowess.toml` is stable.** A file of today keeps its meaning in every later version. If that ever has to change, it says `format = 2`, and a version that does not know it stops instead of guessing.
 
 ## [0.9.0] - 2026-12-24
 

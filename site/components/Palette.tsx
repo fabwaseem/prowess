@@ -6,6 +6,7 @@
 import { ArrowRight01Icon, Copy01Icon, Download04Icon, Search01Icon } from "@hugeicons/core-free-icons";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { SYSTEM_NAMES, useDevice } from "../lib/device";
+import { DOCS } from "../lib/docs";
 import { REPOSITORY, SYSTEMS } from "../lib/release";
 import { Icon } from "./Icon";
 import css from "./Palette.module.css";
@@ -14,8 +15,9 @@ type Action = { name: string; hint: string; icon: typeof Copy01Icon; go: string 
 const page = (name: string, go: string): Action => ({ name, hint: "Go", icon: ArrowRight01Icon, go });
 const copy = (text: string): Action => ({ name: text, hint: "Copy", icon: Copy01Icon, copy: text });
 const REST: Action[] = [
-  page("Try the app", "#main"), page("One install, every agent", "#reach"), page("Inside the app", "#inside"), page("Safety check", "#safety"),
-  page("Terminal", "#terminal"), page("Supported agents", "#agents"), page("What is new", "#news"), page("Questions", "#questions"),
+  page("Try the app", "/#main"), page("One install, every agent", "/#reach"), page("Inside the app", "/#inside"), page("Safety check", "/#safety"),
+  page("Terminal", "/#terminal"), page("Supported agents", "/#agents"), page("What is new", "/#news"), page("Questions", "/#questions"),
+  ...DOCS.map(({ slug, title }) => page(title, `/docs/${slug}`)),
   page("Source code on GitHub", REPOSITORY), page("Report a problem", `${REPOSITORY}/issues`),
   copy("prowess discover postgres"), copy("prowess install"), copy("prowess audit"), copy("prowess rollback"),
 ];
@@ -26,7 +28,7 @@ export function Palette() {
   const [at, setAt] = useState(0);
   const [copied, setCopied] = useState<string>();
   const { system } = useDevice();
-  const systems = [...SYSTEMS].sort((a, b) => Number(b === system) - Number(a === system));
+  const systems = SYSTEMS.slice(0, 4).sort((a, b) => Number(b === system) - Number(a === system));
   const actions: Action[] = [
     ...systems.map((one) => ({ name: `Download for ${SYSTEM_NAMES[one]}`, hint: one === system ? "Your computer" : "Download", icon: Download04Icon, go: `/download/${one}` })),
     ...REST,

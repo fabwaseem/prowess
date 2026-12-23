@@ -17,10 +17,14 @@ const CARDS: { system: System; name: string; icon: typeof AppleIcon; needs: stri
   { system: "macos", name: "macOS", icon: AppleIcon, needs: "macOS 14.5 or newer, Apple silicon", button: "Download the disk image", steps: ["Drag Prowess to Applications and open it once.", "macOS stops it, as it has no Apple certificate yet. Allow it in System Settings, under Privacy & Security."] },
   { system: "linux", name: "Linux", icon: ComputerTerminal01Icon, needs: "Ubuntu 22.04, Debian 13 or newer", button: "Download the .deb package", steps: ["Install the package, for example with sudo apt install ./Prowess_*.deb"] },
   { system: "linux-arm", name: "Linux on ARM", icon: ComputerTerminal01Icon, needs: "Ubuntu 22.04, Debian 13 or newer", button: "Download the .deb package", steps: ["Install the package, for example with sudo apt install ./Prowess_*.deb"] },
+  { system: "windows-arm", name: "Windows on ARM", icon: WindowsNewIcon, needs: "Snapdragon and other ARM processors", button: "Download the installer", steps: ["Open the downloaded file.", "Windows warns you, as the app has no Microsoft certificate yet. Choose More info, then Run anyway."] },
+  { system: "fedora", name: "Fedora", icon: ComputerTerminal01Icon, needs: "The .rpm package", button: "Download the .rpm package", steps: ["Install the package with sudo dnf install ./Prowess-*.rpm"] },
+  { system: "fedora-arm", name: "Fedora on ARM", icon: ComputerTerminal01Icon, needs: "The .rpm package", button: "Download the .rpm package", steps: ["Install the package with sudo dnf install ./Prowess-*.rpm"] },
 ];
 const BUILD = "cargo install --locked --git https://github.com/fabwaseem/prowess prowess-cli";
 
-export function Downloads({ sizes }: { sizes: Partial<Record<System, number>> }) {
+/** `systems` are those that the newest release has a file for. */
+export function Downloads({ sizes, systems }: { sizes: Partial<Record<System, number>>; systems: System[] }) {
   const device = useDevice();
   const [started, setStarted] = useState<System>();
   const mine = device.system ?? "windows";
@@ -46,7 +50,7 @@ export function Downloads({ sizes }: { sizes: Partial<Record<System, number>> })
           </div>
         </m.div>
         <ul className={css.others}>
-          {CARDS.filter(({ system }) => system !== mine).map(({ system, name, icon, needs }) => (
+          {CARDS.filter(({ system }) => system !== mine && systems.includes(system)).map(({ system, name, icon, needs }) => (
             <m.li key={system} layoutId={`card-${system}`}>
               <a href={`/download/${system}`} aria-label={`Download for ${name}`}>
                 <Icon icon={icon} size={30} />

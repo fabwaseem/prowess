@@ -19,7 +19,7 @@ import { Terminal } from "../components/Terminal";
 import { AGENTS } from "../lib/agents";
 import { ADDRESS } from "../lib/address";
 import { FOUNDER } from "../lib/founder";
-import { REPOSITORY, changesOf, fileSizes, latestRelease } from "../lib/release";
+import { REPOSITORY, SYSTEMS, changesOf, fileSizes, latestRelease } from "../lib/release";
 import css from "./page.module.css";
 
 /** Made again at most once a minute, so a new release shows up by itself. */
@@ -128,7 +128,7 @@ export default async function Page() {
               <h2 id="download-title">Download Prowess{release ? ` ${release.version}` : ""}</h2>
               <p className="lead">No account and no usage tracking. The app tells you about new versions and asks before it installs one.</p>
             </div>
-            <Downloads sizes={sizes} />
+            <Downloads sizes={sizes} systems={release ? SYSTEMS.filter((system) => release.files[system]) : SYSTEMS.slice(0, 4)} />
           </div>
         </section>
         <Questions />

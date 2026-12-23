@@ -19,6 +19,8 @@ docs = "https://mcp.example.com/mcp"
 browser = { command = "npx", args = ["-y", "@playwright/mcp@1.2.3"] }
 ```
 
+The format is stable. What stands in a file today will mean the same in every later version of Prowess, and new keys may be added. If that ever has to change, the file says `format = 2` at its top, and a version that does not know it stops instead of guessing. Without the line it is format 1.
+
 `prowess init` writes one from what is installed. It is optional: without it, the lockfile is enough.
 
 | Command | With a `prowess.toml` |

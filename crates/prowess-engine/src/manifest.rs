@@ -38,6 +38,8 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use toml_edit::{Array, DocumentMut, Item, Table, value};
 
+/// Raised only if older versions of Prowess would misunderstand the file.
+const FORMAT: i64 = 1;
 pub(crate) const MANIFEST: &str = "prowess.toml";
 const HEADER: &str = "# What the agents in this project need. `prowess install` installs it.\n";
 
@@ -129,8 +131,19 @@ impl ScopeContext {
 
 fn parse(document: &DocumentMut) -> Result<Manifest, String> {
     let mut manifest = Manifest::default();
+    // First, as a newer file may have keys that are not known here.
+    match document.get("format").map(|item| item.as_integer()) {
+        None | Some(Some(FORMAT)) => {}
+        Some(Some(newer)) if newer > FORMAT => {
+            return Err(format!(
+                "it has format {newer}, which needs a newer version of Prowess"
+            ));
+        }
+        Some(_) => return Err(format!("`format` can only be {FORMAT}")),
+    }
     for (key, item) in document.iter() {
         match key {
+            "format" => {}
             "agents" => {
                 let list = item.as_array().ok_or("`agents` is not a list")?;
                 let ids = list.iter().map(|id| {
@@ -447,6 +460,17 @@ mod tests {
                 .iter()
                 .map(|e| (e.0.to_string(), entry(e)))
                 .collect(),
+        }
+    }
+
+    #[test]
+    fn a_newer_format_is_not_guessed_at() {
+        let read = |text: &str| parse(&text.parse().unwrap());
+        assert!(read("format = 1\nagents = [\"claude\"]\n").is_ok());
+        let newer = read("format = 2\nthings = 1\n").unwrap_err();
+        assert!(newer.contains("newer version"), "{newer}");
+        for bad in ["format = 0", "format = \"1\""] {
+            assert!(read(bad).is_err());
         }
     }
 

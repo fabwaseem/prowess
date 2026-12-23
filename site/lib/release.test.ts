@@ -9,8 +9,8 @@ test("every system gets the file of the version in latest.json", () => {
   const { files, version } = releaseFrom({ version: "1.2.3", pub_date: "2026-12-23T12:00:00Z" });
   assert.equal(version, "1.2.3");
   assert.equal(files.windows, "https://github.com/fabwaseem/prowess/releases/download/v1.2.3/Prowess_1.2.3_x64-setup.exe");
-  assert.match(files.macos, /_1\.2\.3_aarch64\.dmg$/);
-  assert.match(files["linux-arm"], /_1\.2\.3_arm64\.deb$/);
+  assert.match(files.macos!, /_1\.2\.3_aarch64\.dmg$/);
+  assert.match(files["linux-arm"]!, /_1\.2\.3_arm64\.deb$/);
 });
 
 test("a version that is not one never gets into an address", () => {
@@ -18,6 +18,13 @@ test("a version that is not one never gets into an address", () => {
     assert.throws(() => releaseFrom({ version }));
   }
   assert.throws(() => releaseFrom(null));
+});
+
+test("a file is offered only if the release has it", () => {
+  assert.equal(releaseFrom({ version: "1.2.3" }).files.fedora, undefined);
+  const { files } = releaseFrom({ version: "1.2.3", platforms: { "linux-x86_64-rpm": {} } });
+  assert.match(files.fedora!, /\/v1\.2\.3\/Prowess-1\.2\.3-1\.x86_64\.rpm$/);
+  assert.equal(files["windows-arm"], undefined);
 });
 
 test("a wrong date is left out", () => {

@@ -8,23 +8,33 @@ export const LATEST_PAGE = `${REPOSITORY}/releases/latest`;
 const UPDATES = `${LATEST_PAGE}/download/latest.json`;
 const CHANGES = "https://raw.githubusercontent.com/fabwaseem/prowess/main/CHANGELOG.md";
 
-export const SYSTEMS = ["windows", "macos", "linux", "linux-arm"] as const;
+export const SYSTEMS = ["windows", "macos", "linux", "linux-arm", "windows-arm", "fedora", "fedora-arm"] as const;
 export type System = (typeof SYSTEMS)[number];
 export const isSystem = (text: string): text is System => (SYSTEMS as readonly string[]).includes(text);
 
 export type Release = {
   version: string;
   date?: string;
-  files: Record<System, string>;
+  /** Older releases have fewer. */
+  files: Partial<Record<System, string>>;
 };
+
+/** What a release may lack, and what `latest.json` calls it. */
+const ADDED: [System, platform: string, (version: string) => string][] = [
+  ["windows-arm", "windows-aarch64", (version) => `Prowess_${version}_arm64-setup.exe`],
+  ["fedora", "linux-x86_64-rpm", (version) => `Prowess-${version}-1.x86_64.rpm`],
+  ["fedora-arm", "linux-aarch64-rpm", (version) => `Prowess-${version}-1.aarch64.rpm`],
+];
 
 /** Nothing but a plain version gets into an address. */
 export function releaseFrom(answer: unknown): Release {
-  const { version, pub_date } = (answer ?? {}) as { version?: unknown; pub_date?: unknown };
+  const { version, pub_date, platforms } = (answer ?? {}) as { version?: unknown; pub_date?: unknown; platforms?: object };
   if (typeof version !== "string" || !/^\d+\.\d+\.\d+$/.test(version)) {
     throw new Error("latest.json has no usable version");
   }
-  const file = (end: string) => `${REPOSITORY}/releases/download/v${version}/Prowess_${version}_${end}`;
+  const folder = `${REPOSITORY}/releases/download/v${version}`;
+  const file = (end: string) => `${folder}/Prowess_${version}_${end}`;
+  const added = ADDED.filter(([, platform]) => Object.hasOwn(platforms ?? {}, platform));
   return {
     version,
     date: typeof pub_date === "string" && !Number.isNaN(Date.parse(pub_date)) ? pub_date : undefined,
@@ -33,6 +43,7 @@ export function releaseFrom(answer: unknown): Release {
       macos: file("aarch64.dmg"),
       linux: file("amd64.deb"),
       "linux-arm": file("arm64.deb"),
+      ...Object.fromEntries(added.map(([system, , name]) => [system, `${folder}/${name(version)}`])),
     },
   };
 }
@@ -52,8 +63,10 @@ export async function latestRelease(): Promise<Release | undefined> {
 export async function fileSizes(release: Release): Promise<Partial<Record<System, number>>> {
   const sizes = await Promise.all(
     SYSTEMS.map(async (system) => {
+      const file = release.files[system];
+      if (!file) return undefined;
       try {
-        const answer = await fetch(release.files[system], { method: "HEAD", signal: AbortSignal.timeout(8000) });
+        const answer = await fetch(file, { method: "HEAD", signal: AbortSignal.timeout(8000) });
         const size = Number(answer.headers.get("content-length"));
         return answer.ok && size > 0 ? ([system, size] as const) : undefined;
       } catch (error) {

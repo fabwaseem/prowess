@@ -191,7 +191,10 @@ Given the agents you want and the directories each one reads, Prowess picks the 
 | Windows 11 x64 | Developed and tested here |
 | Linux x64 | All tests pass in a Debian 12 container with git 2.39; four agents checked, see above |
 | macOS arm64 | All tests pass in CI; no agent was run there |
-| Windows ARM64, Linux ARM64, macOS x64 | Never built. The release workflow covers Linux ARM64 only |
+| Linux ARM64 | All tests pass, and the app is installed and started, each time a version is released; no agent was run there |
+| Windows ARM64 | The same, from the version after 0.9.0 on |
+| Fedora x64 and ARM64 | The app is installed and started from its `.rpm` in a Fedora 43 container, from the version after 0.9.0 on |
+| macOS x64 | Never built |
 
 ## Sources
 

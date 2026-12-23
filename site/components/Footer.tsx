@@ -9,9 +9,9 @@ import css from "./Footer.module.css";
 
 const file = (path: string) => `${REPOSITORY}/blob/main/${path}`;
 const PLACES: [string, [string, string][]][] = [
-  ["Product", [["Overview", "#reach"], ["Safety", "#safety"], ["Agents", "#agents"], ["Download", "#download"]]],
-  ["Documentation", [["Quick start", `${REPOSITORY}#quick-start`], ["Project file", file("docs/PROJECT-FILE.md")], ["Security", file("SECURITY.md")], ["Changelog", file("CHANGELOG.md")]]],
-  ["Project", [["Source code", REPOSITORY], ["Issues", `${REPOSITORY}/issues`], ["Contributing", file("CONTRIBUTING.md")], ["Founder", "#founder"]]],
+  ["Product", [["Overview", "/#reach"], ["Safety", "/#safety"], ["Agents", "/#agents"], ["Download", "/#download"]]],
+  ["Documentation", [["First steps", "/docs/first-steps"], ["Write a skill", "/docs/write-a-skill"], ["Commands", "/docs/commands"], ["Security", "/docs/security"], ["Changelog", file("CHANGELOG.md")]]],
+  ["Project", [["Source code", REPOSITORY], ["Issues", `${REPOSITORY}/issues`], ["Contributing", file("CONTRIBUTING.md")], ["Founder", "/#founder"]]],
 ];
 
 export function Footer() {

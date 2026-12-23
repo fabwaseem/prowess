@@ -83,6 +83,8 @@ Newest last. Changing one means adding an entry that replaces it.
 | D-077 | Files of other tools, such as `apm.yml`, are only translated into `prowess.toml`, once and when asked | Two files that both say what is wanted would drift apart | Changes to the other file later have to be taken over again |
 | D-078 | A skill is tested with stand-ins: files with its name and description, and one line of text | Claude Code runs commands that stand in a skill as soon as it starts, and a test must run nothing. An agent chooses by the description anyway | It says whether a skill starts, not whether it does its work well |
 | D-079 | Only skills of one's own are edited in the app | The next update would undo a change to somebody else's | For those, a copy has to be made first |
+| D-080 | `prowess.toml` needs no version line. Only an incompatible change would add `format = 2`, which older versions refuse | A line that always says the same is noise for people who write the file by hand. Unknown keys were refused from the start, so old versions never ignore a new one | We are bound to today's meaning of every key |
+| D-081 | The website shows the documents of the repository, and the page of commands is made from `--help` and checked by a test | A second text would soon be wrong | The website can only be built inside the repository |
 
 ## Differences from the original brief
 

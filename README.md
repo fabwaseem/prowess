@@ -78,6 +78,7 @@ It comes with the desktop app below. For the command line alone, download the fi
 | System | File |
 |---|---|
 | Windows (x64) | `prowess-…-x86_64-pc-windows-msvc.zip` |
+| Windows (ARM64) | `prowess-…-aarch64-pc-windows-msvc.zip` |
 | macOS (Apple silicon) | `prowess-…-aarch64-apple-darwin.tar.gz` |
 | Linux (x64) | `prowess-…-x86_64-unknown-linux-gnu.tar.gz` |
 | Linux (ARM64) | `prowess-…-aarch64-unknown-linux-gnu.tar.gz` |
@@ -109,9 +110,10 @@ The [latest release](https://github.com/fabwaseem/prowess/releases/latest) also 
 
 | System | File | First start |
 |---|---|---|
-| Windows (x64) | `…-setup.exe` | Choose **More info**, then **Run anyway** |
+| Windows (x64, ARM64) | `…-setup.exe` | Choose **More info**, then **Run anyway** |
 | macOS 14.5 or newer (Apple silicon) | `….dmg` | Open it once, then allow it in **System Settings → Privacy & Security** |
 | Ubuntu 22.04, Debian 13 or newer | `….deb` | |
+| Fedora | `….rpm` | |
 
 On other systems you can [run it from source](apps/desktop/README.md).
 
@@ -204,7 +206,7 @@ For skills:
 | `prowess suggestions` | Accept or dismiss what your agents asked for |
 | `prowess create`, `pack` | Write a skill, or prepare skills for a website |
 
-`prowess help <command>` explains each one.
+`prowess help <command>` explains each one, and so does [the full list](docs/COMMANDS.md).
 
 ### Manage MCP servers
 
@@ -321,6 +323,10 @@ No usage data. The lists of skills and MCP servers are files on GitHub, the same
 
 ## Documentation
 
+On the website: [prowess.fabwaseem.com/docs](https://prowess.fabwaseem.com/docs). Or here:
+
+- [First steps](docs/GUIDE.md) and [all commands](docs/COMMANDS.md)
+- [Write, test and publish a skill](docs/WRITING.md)
 - [Features](FEATURES.md) and [roadmap](ROADMAP.md)
 - [Project file and policies](docs/PROJECT-FILE.md)
 - [Links that open Prowess](docs/LINKS.md)

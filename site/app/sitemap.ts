@@ -3,7 +3,9 @@
 
 import type { MetadataRoute } from "next";
 import { ADDRESS } from "../lib/address";
+import { DOCS } from "../lib/docs";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  return [{ url: ADDRESS, changeFrequency: "weekly" }];
+  const pages = ["/docs", ...DOCS.map(({ slug }) => `/docs/${slug}`)];
+  return [{ url: ADDRESS, changeFrequency: "weekly" }, ...pages.map((page) => ({ url: ADDRESS + page, changeFrequency: "weekly" as const }))];
 }

@@ -43,4 +43,7 @@ export const SYSTEM_NAMES: Record<System, string> = {
   macos: "macOS",
   linux: "Linux",
   "linux-arm": "Linux on ARM",
+  "windows-arm": "Windows on ARM",
+  fedora: "Fedora",
+  "fedora-arm": "Fedora on ARM",
 };

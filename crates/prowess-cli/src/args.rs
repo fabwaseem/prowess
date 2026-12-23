@@ -1208,3 +1208,61 @@ impl Command {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::Cli;
+    use clap::{Command, CommandFactory};
+    use std::fmt::Write;
+
+    fn describe(command: &mut Command, before: &str, text: &mut String) {
+        let name = format!("{before} {}", command.get_name());
+        let is_shown = |one: &Command| !one.is_hide_set() && one.get_name() != "help";
+        // `agents` is a command, and has some below it.
+        if !command.is_subcommand_required_set() {
+            // Every command has these, so they are named once at the top.
+            let common = ["json", "quiet", "verbose", "help"];
+            let mut command = command.clone().mut_args(|arg| {
+                let is_common = common.contains(&arg.get_id().as_str());
+                if is_common { arg.hide(true) } else { arg }
+            });
+            let help = command.render_long_help().to_string();
+            let help = help.replace("prowess.exe", "prowess");
+            let lines: Vec<_> = help.trim().lines().map(str::trim_end).collect();
+            // The first line says what it does, without a full stop.
+            let (first, rest) = lines.split_first().unwrap();
+            write!(text, "\n## `{}`\n\n{first}.\n", name.trim()).unwrap();
+            write!(text, "\n```text\n{}\n```\n", rest.join("\n").trim()).unwrap();
+        }
+        for one in command.get_subcommands_mut().filter(|one| is_shown(one)) {
+            describe(one, &name, text);
+        }
+    }
+
+    /// The page is made from what `--help` says, so it is never wrong.
+    #[test]
+    fn the_page_with_all_commands_is_current() {
+        let mut command = Cli::command().term_width(90);
+        command.build();
+        let mut text = String::from(
+            "# Commands\n\nWhat `prowess help <command>` says about each one. This page is made from the program itself.\n\nEvery command also takes `--json` (print one JSON document instead of text), `--quiet` (only results and errors) and `--verbose` (more detail).\n",
+        );
+        describe(&mut command, "", &mut text);
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/COMMANDS.md");
+        if std::env::var_os("UPDATE_DOCS").is_some() {
+            std::fs::write(path, &text).unwrap();
+        }
+        let there = std::fs::read_to_string(path).unwrap().replace("\r\n", "\n");
+        // `path` is there only on Windows.
+        let plain = |text: &str| -> Vec<String> {
+            let parts = text.split("\n## ").map(String::from);
+            parts
+                .filter(|part| !part.starts_with("`prowess path`"))
+                .collect()
+        };
+        assert!(
+            plain(&there) == plain(&text),
+            "run `UPDATE_DOCS=1 cargo test -p prowess-cli the_page`"
+        );
+    }
+}
