@@ -3,147 +3,164 @@
 
 "use client";
 
-import { CheckmarkBadge01Icon, CheckmarkCircle02Icon, Download04Icon, LibraryIcon, PauseIcon, PlayIcon, Plug01Icon, PuzzleIcon, Search01Icon, StarIcon } from "@hugeicons/core-free-icons";
-import { AnimatePresence } from "motion/react";
+import {
+  Alert02Icon, ArrowLeft01Icon, ArrowRight01Icon, Cancel01Icon, CheckmarkCircle02Icon, Clock04Icon, Globe02Icon, Home01Icon, LibraryIcon,
+  MinusSignIcon, PauseIcon, PlayIcon, Plug01Icon, Pulse01Icon, PuzzleIcon, Robot01Icon, Search01Icon, Settings02Icon, Shield01Icon,
+  SidebarLeftIcon, SquareIcon, UnfoldMoreIcon,
+} from "@hugeicons/core-free-icons";
 import * as m from "motion/react-m";
-import { useCallback, useRef, useState } from "react";
-import { CATALOGUE, type Item, type Kind, TOTALS } from "../lib/catalogue";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { type Item, type Kind, factsOf, isSerious } from "../lib/catalogue";
 import { type Step, useTour } from "../lib/useTour";
 import { sendWave } from "../lib/wave";
 import css from "./AppDemo.module.css";
+import { DemoPage, HERE } from "./DemoPage";
+import { DemoPlan } from "./DemoPlan";
 import { Icon } from "./Icon";
-import { InstallPlan } from "./InstallPlan";
 
-const PAGES: { kind: Kind; name: string; icon: typeof LibraryIcon; before: number }[] = [
-  { kind: "skills", name: "Skills", icon: LibraryIcon, before: 6 },
-  { kind: "servers", name: "MCP servers", icon: Plug01Icon, before: 3 },
-  { kind: "plugins", name: "Plugins", icon: PuzzleIcon, before: 10 },
+type Entry = { name: string; icon: typeof LibraryIcon; kind?: Kind; count?: Kind | "risky" };
+/** As in the app's sidebar. Those without a kind are only in the app. */
+const GROUPS: { heading?: string; entries: Entry[] }[] = [
+  { entries: [{ name: "Home", icon: Home01Icon }] },
+  {
+    heading: "Installed",
+    entries: [
+      { name: "Skills", icon: LibraryIcon, count: "skills" },
+      { name: "MCP servers", icon: Plug01Icon, count: "servers" },
+      { name: "Plugins", icon: PuzzleIcon, count: "plugins" },
+    ],
+  },
+  {
+    heading: "Discover",
+    entries: [
+      { name: "Skills", icon: LibraryIcon, kind: "skills" },
+      { name: "MCP servers", icon: Plug01Icon, kind: "servers" },
+      { name: "Plugins", icon: PuzzleIcon, kind: "plugins" },
+    ],
+  },
+  {
+    heading: "Manage",
+    entries: [
+      { name: "Agents", icon: Robot01Icon },
+      { name: "Safety", icon: Shield01Icon, count: "risky" },
+      { name: "Health", icon: Pulse01Icon },
+      { name: "History", icon: Clock04Icon },
+    ],
+  },
+  { entries: [{ name: "Settings", icon: Settings02Icon }] },
 ];
+/** What the computer of the pictures had. */
+const BEFORE = { skills: 6, servers: 3, plugins: 10, risky: 2 };
+const DONE: Record<Kind, string> = {
+  skills: "Done. You can undo this under History.",
+  servers: "Done. Agents notice it when they start again.",
+  plugins: "Done. Claude Code notices it when it starts again.",
+};
 const STEPS: Step[] = [
-  { press: "find-skills" }, { wait: 700 }, { press: "confirm" }, { wait: 1900 },
-  { press: "page-servers" }, { press: "Fetch" }, { wait: 700 }, { press: "confirm" }, { wait: 1900 },
-  { press: "page-plugins" }, { press: "code-review" }, { wait: 700 }, { press: "confirm" }, { wait: 2600 },
+  { press: "find-skills" }, { wait: 1300 }, { press: "confirm" }, { wait: 2600 },
+  { press: "page-servers" }, { press: "Fetch" }, { wait: 900 }, { press: "continue" }, { wait: 1300 }, { press: "confirm" }, { wait: 2600 },
+  { press: "page-plugins" }, { press: "code-review" }, { wait: 1300 }, { press: "confirm" }, { wait: 3000 },
 ];
+const START = { pages: ["skills"] as Kind[], at: 0 };
 
-type Got = { kind: Kind; name: string; agents: number };
-
-/** A small working copy of the Discover pages. Nothing here installs anything. */
+/** The app's own window with its three Discover pages. Nothing here installs anything. */
 export function AppDemo() {
   const root = useRef<HTMLDivElement>(null);
-  const [kind, setKind] = useState<Kind>("skills");
-  const [query, setQuery] = useState("");
+  const [trail, setTrail] = useState(START);
+  const [sidebar, setSidebar] = useState(true);
+  const [agents, setAgents] = useState(HERE);
   const [asked, setAsked] = useState<Item>();
-  const [got, setGot] = useState<Got[]>([]);
+  const [got, setGot] = useState<{ kind: Kind; item: Item }[]>([]);
+  const [busy, setBusy] = useState<{ kind: Kind; item: Item }>();
+  const [message, setMessage] = useState<string>();
   const begin = useCallback(() => {
-    setKind("skills");
-    setQuery("");
+    setTrail(START);
+    setAgents(HERE);
     setAsked(undefined);
     setGot([]);
+    setBusy(undefined);
+    setMessage(undefined);
   }, []);
   const tour = useTour(root, STEPS, begin);
+  const close = useCallback(() => setAsked(undefined), []);
 
-  const page = PAGES.find((one) => one.kind === kind) ?? PAGES[0]!;
-  const wanted = query.trim().toLowerCase();
-  const items = CATALOGUE[kind].filter(({ name, by, about }) => `${name} ${by} ${about}`.toLowerCase().includes(wanted));
-  const has = (item: Item) => got.some((one) => one.kind === kind && one.name === item.name);
-  const last = got.at(-1);
+  useEffect(() => {
+    if (!busy) return;
+    const timer = setTimeout(() => {
+      setGot((before) => [...before, busy]);
+      setMessage(DONE[busy.kind]);
+      setBusy(undefined);
+      if (root.current) sendWave(root.current);
+    }, 900);
+    return () => clearTimeout(timer);
+  }, [busy]);
 
+  const kind = trail.pages[trail.at]!;
   const open = (next: Kind) => {
-    setKind(next);
-    setQuery("");
-    setAsked(undefined);
+    setMessage(undefined);
+    if (next !== kind) setTrail(({ pages, at }) => ({ pages: [...pages.slice(0, at + 1), next], at: at + 1 }));
   };
-  const install = (item: Item, agents: number) => {
-    setGot((before) => [...before, { kind, name: item.name, agents }]);
-    setAsked(undefined);
-    if (root.current) sendWave(root.current);
-  };
+  const move = (by: number) => setTrail(({ pages, at }) => ({ pages, at: at + by }));
+  const elsewhere = (what: string) => setMessage(`“${what}” is in the app. Here you can try the three Discover pages.`);
+  const count = (of: Kind) => BEFORE[of] + got.filter((one) => one.kind === of).length;
+  const risky = BEFORE.risky + got.filter((one) => factsOf(one.kind, one.item.name).signs.some(isSerious)).length;
 
   return (
     <div className={css.frame}>
-      <div ref={root} className={css.window} {...tour.hands} role="group" aria-label="A demo of the Prowess app that you can use">
-        <div className={css.bar}>
-          <img src="/mark.svg" alt="" width={22} height={22} />
-          <b>Prowess</b>
-          <span className={css.controls} aria-hidden="true"><i /><i /><i /></span>
-        </div>
-        <nav className={css.side} aria-label="Pages of the demo">
-          <p>Discover</p>
-          {PAGES.map((one) => (
-            <button key={one.kind} type="button" data-tour={`page-${one.kind}`} aria-current={one.kind === kind ? "page" : undefined} onClick={() => open(one.kind)}>
-              {one.kind === kind && <m.i layoutId="demo-page" className={css.here} />}
-              <Icon icon={one.icon} />
-              <span>{one.name}</span>
+      <div ref={root} className={css.window} data-sidebar={sidebar || undefined} {...tour.hands} role="group" aria-label="A demo of the Prowess app that you can use">
+        <div className={css.shell} inert={!!asked}>
+          <div className={css.titlebar}>
+            <div className={css.start}>
+              <span className={css.brand}><Mark />Prowess</span>
+              <button type="button" aria-label="Sidebar" aria-pressed={sidebar} onClick={() => setSidebar(!sidebar)}><Icon icon={SidebarLeftIcon} size={17} /></button>
+              <button type="button" aria-label="Back" disabled={trail.at === 0} onClick={() => move(-1)}><Icon icon={ArrowLeft01Icon} size={17} /></button>
+              <button type="button" aria-label="Forward" disabled={trail.at === trail.pages.length - 1} onClick={() => move(1)}><Icon icon={ArrowRight01Icon} size={17} /></button>
+            </div>
+            <button type="button" className={css.jump} onClick={() => elsewhere("Find anything")}>
+              <Icon icon={Search01Icon} size={14} /><span>Find anything, or run a command</span><kbd>Ctrl K</kbd>
             </button>
-          ))}
-          <p>Installed</p>
-          <dl>
-            {PAGES.map((one) => {
-              const count = one.before + got.filter((item) => item.kind === one.kind).length;
-              return (
-                <div key={one.kind}>
-                  <dt>{one.name}</dt>
-                  <m.dd key={count} initial={{ scale: count > one.before ? 1.7 : 1, color: count > one.before ? "#c98a08" : "#4e6072" }} animate={{ scale: 1, color: "#4e6072" }} transition={{ duration: 0.7 }}>
-                    {count}
-                  </m.dd>
-                </div>
-              );
-            })}
-          </dl>
-        </nav>
-        <div className={css.pane}>
-          <div className={css.top}>
-            <p className={css.title}>
-              Discover {page.kind === "servers" ? page.name : page.name.toLowerCase()}
-              <small>{TOTALS[kind].toLocaleString("en-US")} in the app, {CATALOGUE[kind].length} here</small>
-            </p>
-            <label>
-              <Icon icon={Search01Icon} size={16} />
-              <span className="hidden">Search the demo</span>
-              <input type="search" value={query} placeholder="Search" onChange={(event) => setQuery(event.target.value)} />
-            </label>
+            <div className={css.windowButtons} aria-hidden="true">
+              <Icon icon={MinusSignIcon} size={14} /><Icon icon={SquareIcon} size={11} /><Icon icon={Cancel01Icon} size={15} />
+            </div>
           </div>
-          <ul className={css.cards}>
-            {items.map((item, at) => (
-              <m.li key={`${kind}-${item.name}`} layout="position" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: at * 0.03 }}>
-                <div className={css.who}>
-                  <span className={css.mark} style={{ backgroundColor: item.colour }} aria-hidden="true">{item.mark}</span>
-                  <p>
-                    <b>{item.name}{item.official && <Icon icon={CheckmarkBadge01Icon} size={15} className={css.official} />}</b>
-                    <small>{item.by}</small>
-                  </p>
-                </div>
-                <p className={css.about}>{item.about}</p>
-                <div className={css.foot}>
-                  <span><Icon icon={kind === "servers" ? StarIcon : Download04Icon} size={14} />{item.count}</span>
-                  {has(item) ? (
-                    <m.span className={css.done} initial={{ scale: 0.6 }} animate={{ scale: 1 }}>
-                      <Icon icon={CheckmarkCircle02Icon} size={16} />Installed
-                    </m.span>
-                  ) : (
-                    <button type="button" data-tour={item.name} onClick={() => setAsked(item)} aria-label={`Install ${item.name}`}>
-                      {kind === "servers" ? "Add" : "Install"}
-                    </button>
-                  )}
-                </div>
-              </m.li>
+          <nav className={css.sidebar} aria-label="Pages of the demo">
+            <button type="button" className={css.place} onClick={() => elsewhere("Open a project folder")}>
+              <Icon icon={Globe02Icon} size={17} /><span>All my projects</span><Icon icon={UnfoldMoreIcon} size={13} />
+            </button>
+            {GROUPS.map(({ heading, entries }) => (
+              <div key={entries[0]!.name + heading} data-only={!entries[0]!.kind || undefined}>
+                {heading && <p>{heading}</p>}
+                {entries.map(({ name, icon, kind: page, count: of }) => (
+                  <button key={name} type="button" data-tour={page && `page-${page}`} aria-label={page && `Discover ${name}`} aria-current={page === kind ? "page" : undefined} onClick={() => (page ? open(page) : elsewhere(name))}>
+                    <Icon icon={icon} size={17} />
+                    <span>{name}</span>
+                    {of && <Tally of={of === "risky" ? risky : count(of)} warn={of === "risky"} />}
+                  </button>
+                ))}
+              </div>
             ))}
-          </ul>
-          {items.length === 0 && <p className={css.none}>Nothing in this demo is called “{query}”. The app searches all {TOTALS[kind].toLocaleString("en-US")}.</p>}
+          </nav>
+          <div className={css.stage}>
+            <DemoPage key={kind} {...{ kind, agents, setAgents, elsewhere }} busy={!!busy} has={(item) => got.some((one) => one.kind === kind && one.item === item)} look={setAsked} />
+            <div className={css.toasts} role="status">
+              {message && !busy && (
+                <m.div key={message} className={css.toast} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.16 }}>
+                  <Icon icon={CheckmarkCircle02Icon} /><span>{message}</span>
+                  <button type="button" aria-label="Dismiss" onClick={() => setMessage(undefined)}><Icon icon={Cancel01Icon} size={15} /></button>
+                </m.div>
+              )}
+            </div>
+          </div>
+          <div className={css.statusbar}>
+            <span>All my projects</span>
+            <span>{count("skills")} skills</span>
+            <span>{count("servers")} MCP servers</span>
+            <span>{count("plugins")} plugins</span>
+            <span className={css.warn}><Icon icon={Alert02Icon} size={13} />{risky} with serious danger signs</span>
+            <span className={css.doing}>{busy ? <i /> : <Icon icon={CheckmarkCircle02Icon} size={13} />}{busy ? "Making the changes…" : "Ready"}</span>
+          </div>
         </div>
-        <AnimatePresence>
-          {asked && <InstallPlan key={asked.name} item={asked} kind={kind} close={() => setAsked(undefined)} install={(agents) => install(asked, agents)} />}
-        </AnimatePresence>
-        <div className={css.status} aria-live="polite">
-          {last ? (
-            <>
-              <span>{last.name} is installed for {last.agents} {last.agents === 1 ? "agent" : "agents"}.</span>
-              {last.kind !== "plugins" && <button type="button" onClick={() => setGot((before) => before.slice(0, -1))}>Undo</button>}
-            </>
-          ) : (
-            <span>Ready</span>
-          )}
-        </div>
+        {asked && <DemoPlan key={asked.name} item={asked} kind={kind} start={agents} close={close} apply={() => { setBusy({ kind, item: asked }); close(); }} />}
         {tour.cursor && (
           <m.svg className={css.cursor} width="26" height="28" viewBox="0 0 26 28" aria-hidden="true" initial={{ opacity: 0, x: tour.cursor.x + 80, y: tour.cursor.y + 120 }} animate={{ opacity: 1, x: tour.cursor.x, y: tour.cursor.y, scale: tour.cursor.down ? 0.8 : 1 }} transition={{ type: "spring", stiffness: 90, damping: 18 }}>
             <path d="M3 2l19 11.2-8.6 1.9L9.2 23z" fill="#122131" stroke="#fff" strokeWidth="2" strokeLinejoin="round" />
@@ -156,4 +173,18 @@ export function AppDemo() {
       </button>
     </div>
   );
+}
+
+const SPOTS = [6, 16, 26];
+
+function Mark() {
+  return (
+    <svg width={18} height={18} viewBox="0 0 32 32" aria-hidden="true">
+      {SPOTS.flatMap((y) => SPOTS.map((x) => <circle key={`${x} ${y}`} cx={x} cy={y} r={x === 16 && y === 16 ? 5 : 3} fill={x === 16 && y === 16 ? "#ffb42e" : "#8b8b96"} />))}
+    </svg>
+  );
+}
+
+function Tally({ of, warn }: { of: number; warn: boolean }) {
+  return <small data-warn={warn || undefined}>{of}</small>;
 }

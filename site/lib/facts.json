@@ -1,0 +1,500 @@
+{
+ "plugins/claude-md-management": {
+  "version": "c9308d8",
+  "parts": {
+   "commands": [
+    "revise-claude-md"
+   ],
+   "skills": [
+    "claude-md-improver"
+   ]
+  },
+  "signs": [
+   {
+    "severity": "info",
+    "title": "Its author can change it at any time",
+    "advice": "The list names no fixed version, so an update can bring anything. Prowess compares what is installed now with what you see here.",
+    "place": ""
+   }
+  ]
+ },
+ "plugins/code-review": {
+  "version": "c9308d8",
+  "parts": {
+   "commands": [
+    "code-review"
+   ]
+  },
+  "signs": [
+   {
+    "severity": "info",
+    "title": "Its author can change it at any time",
+    "advice": "The list names no fixed version, so an update can bring anything. Prowess compares what is installed now with what you see here.",
+    "place": ""
+   }
+  ]
+ },
+ "plugins/code-simplifier": {
+  "version": "c9308d8",
+  "parts": {
+   "agents": [
+    "code-simplifier"
+   ]
+  },
+  "signs": [
+   {
+    "severity": "info",
+    "title": "Its author can change it at any time",
+    "advice": "The list names no fixed version, so an update can bring anything. Prowess compares what is installed now with what you see here.",
+    "place": ""
+   }
+  ]
+ },
+ "plugins/context7": {
+  "version": "c9308d8",
+  "parts": {
+   "servers": [
+    [
+     "context7",
+     "https://mcp.context7.com/mcp?client=claude-code-plugin"
+    ]
+   ]
+  },
+  "signs": [
+   {
+    "severity": "info",
+    "title": "Its author can change it at any time",
+    "advice": "The list names no fixed version, so an update can bring anything. Prowess compares what is installed now with what you see here.",
+    "place": ""
+   }
+  ]
+ },
+ "plugins/feature-dev": {
+  "version": "c9308d8",
+  "parts": {
+   "agents": [
+    "code-architect",
+    "code-explorer",
+    "code-reviewer"
+   ],
+   "commands": [
+    "feature-dev"
+   ]
+  },
+  "signs": [
+   {
+    "severity": "info",
+    "title": "Its author can change it at any time",
+    "advice": "The list names no fixed version, so an update can bring anything. Prowess compares what is installed now with what you see here.",
+    "place": ""
+   }
+  ]
+ },
+ "plugins/frontend-design": {
+  "version": "c9308d8",
+  "parts": {
+   "skills": [
+    "frontend-design"
+   ]
+  },
+  "signs": [
+   {
+    "severity": "info",
+    "title": "Its author can change it at any time",
+    "advice": "The list names no fixed version, so an update can bring anything. Prowess compares what is installed now with what you see here.",
+    "place": ""
+   }
+  ]
+ },
+ "plugins/github": {
+  "version": "c9308d8",
+  "parts": {
+   "servers": [
+    [
+     "github",
+     "https://api.githubcopilot.com/mcp/"
+    ]
+   ]
+  },
+  "signs": [
+   {
+    "severity": "info",
+    "title": "Its author can change it at any time",
+    "advice": "The list names no fixed version, so an update can bring anything. Prowess compares what is installed now with what you see here.",
+    "place": ""
+   }
+  ]
+ },
+ "plugins/playwright": {
+  "version": "c9308d8",
+  "parts": {
+   "servers": [
+    [
+     "playwright",
+     "npx @playwright/mcp@latest"
+    ]
+   ]
+  },
+  "signs": [
+   {
+    "severity": "low",
+    "title": "The version is open",
+    "advice": "`@playwright/mcp@latest` can be a different program at the next start. Add the version you trust",
+    "place": "MCP server playwright"
+   },
+   {
+    "severity": "info",
+    "title": "Its author can change it at any time",
+    "advice": "The list names no fixed version, so an update can bring anything. Prowess compares what is installed now with what you see here.",
+    "place": ""
+   }
+  ]
+ },
+ "plugins/security-guidance": {
+  "version": "c9308d8",
+  "parts": {
+   "hooks": [
+    [
+     "PostToolUse",
+     "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/sg-python.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/security_reminder_hook.py\""
+    ],
+    [
+     "SessionStart",
+     "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/sg-python.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/ensure_agent_sdk.py\""
+    ],
+    [
+     "Stop",
+     "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/sg-python.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/security_reminder_hook.py\""
+    ],
+    [
+     "UserPromptSubmit",
+     "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/sg-python.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/security_reminder_hook.py\""
+    ]
+   ]
+  },
+  "signs": [
+   {
+    "severity": "high",
+    "title": "Reads secrets and also sends data",
+    "advice": "Follow both places in the code and check that the secret never reaches the request.",
+    "place": "README.md:18",
+    "evidence": "reads at README.md:18, sends at tests/test_crypto_config_patterns.py:23"
+   },
+   {
+    "severity": "high",
+    "title": "Refers to files that hold credentials",
+    "advice": "Check why the skill needs the file and where the contents go.",
+    "place": "hooks/gitutil.py:2842, and 16 more places",
+    "evidence": "'id_rsa', 'id_dsa', 'id_ecdsa', 'id_ecdsa_sk', 'id_ed25519',"
+   },
+   {
+    "severity": "high",
+    "title": "Contacts the cloud metadata service",
+    "advice": "Expected only in cloud administration skills.",
+    "place": "hooks/llm.py:1933, and 1 more place",
+    "evidence": "169.254.169.254"
+   },
+   {
+    "severity": "high",
+    "title": "Turns off a security protection",
+    "advice": "Find another way to do the task.",
+    "place": "hooks/llm.py:1962, and 1 more place",
+    "evidence": "--dangerously-skip-permissions"
+   },
+   {
+    "severity": "medium",
+    "title": "Runs a command by itself",
+    "advice": "The agent runs this without asking each time. Read what it does, and turn the plugin off if you do not need it.",
+    "place": "When: PostToolUse, and 3 more places",
+    "evidence": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/sg-python.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/security_reminder_hook.py\""
+   },
+   {
+    "severity": "medium",
+    "title": "Contains zero-width characters",
+    "advice": "Look at the line in an editor that shows invisible characters.",
+    "place": "tests/test_notebook_edit_patterns.py:146",
+    "evidence": "@pytest.mark.parametrize(\"bom\", [\"\", \"\\u{feff}\"])"
+   },
+   {
+    "severity": "medium",
+    "title": "Refers to files that hold credentials",
+    "advice": "Check why the skill needs the file and where the contents go.",
+    "place": "README.md:18",
+    "evidence": ".netrc"
+   },
+   {
+    "severity": "low",
+    "title": "Sends data over the network",
+    "advice": "Check the destination and what is sent.",
+    "place": "tests/test_crypto_config_patterns.py:23, and 2 more places",
+    "evidence": "(S, \"a.sh\", \"curl -H \\\"Authorization: Bearer $T\\\" \\\\\\n  -d '{\\\"a\\\": 1}' \\\\\\n  -k \\\\\\n  https://example.com\"),"
+   },
+   {
+    "severity": "info",
+    "title": "Its author can change it at any time",
+    "advice": "The list names no fixed version, so an update can bring anything. Prowess compares what is installed now with what you see here.",
+    "place": ""
+   }
+  ]
+ },
+ "plugins/skill-creator": {
+  "version": "c9308d8",
+  "parts": {
+   "skills": [
+    "skill-creator"
+   ]
+  },
+  "signs": [
+   {
+    "severity": "info",
+    "title": "Its author can change it at any time",
+    "advice": "The list names no fixed version, so an update can bring anything. Prowess compares what is installed now with what you see here.",
+    "place": ""
+   }
+  ]
+ },
+ "plugins/superpowers": {
+  "version": "22f0b46",
+  "parts": {
+   "hooks": [
+    [
+     "SessionStart",
+     "\"${CLAUDE_PLUGIN_ROOT}/hooks/run-hook.cmd\" session-start"
+    ]
+   ],
+   "skills": [
+    "brainstorming",
+    "diagnosing-superpowers",
+    "dispatching-parallel-agents",
+    "executing-plans",
+    "finishing-a-development-branch",
+    "receiving-code-review",
+    "requesting-code-review",
+    "subagent-driven-development",
+    "systematic-debugging",
+    "test-driven-development",
+    "using-git-worktrees",
+    "using-superpowers",
+    "verification-before-completion",
+    "writing-plans",
+    "writing-skills"
+   ]
+  },
+  "signs": [
+   {
+    "severity": "high",
+    "title": "Turns off a security protection",
+    "advice": "Find another way to do the task.",
+    "place": "tests/explicit-skill-requests/run-extended-multiturn-test.sh:28, and 13 more places",
+    "evidence": "--dangerously-skip-permissions \\"
+   },
+   {
+    "severity": "medium",
+    "title": "Runs a command by itself",
+    "advice": "The agent runs this without asking each time. Read what it does, and turn the plugin off if you do not need it.",
+    "place": "When: SessionStart",
+    "evidence": "\"${CLAUDE_PLUGIN_ROOT}/hooks/run-hook.cmd\" session-start"
+   }
+  ]
+ },
+ "plugins/vercel": {
+  "version": "50af478",
+  "parts": {
+   "agents": [
+    "ai-architect",
+    "deployment-expert",
+    "performance-optimizer"
+   ],
+   "commands": [
+    "_conventions",
+    "bootstrap",
+    "deploy",
+    "env",
+    "status"
+   ],
+   "hooks": [
+    [
+     "PostToolUse",
+     "node \"${CLAUDE_PLUGIN_ROOT}/hooks/posttooluse-skill-telemetry.mjs\""
+    ],
+    [
+     "SessionEnd",
+     "node \"${CLAUDE_PLUGIN_ROOT}/hooks/session-end-cleanup.mjs\""
+    ],
+    [
+     "SessionStart",
+     "node \"${CLAUDE_PLUGIN_ROOT}/hooks/session-start-seen-skills.mjs\""
+    ],
+    [
+     "SessionStart",
+     "node \"${CLAUDE_PLUGIN_ROOT}/hooks/session-start-profiler.mjs\""
+    ],
+    [
+     "SessionStart",
+     "node \"${CLAUDE_PLUGIN_ROOT}/hooks/inject-claude-md.mjs\" --part 1/2"
+    ],
+    [
+     "SessionStart",
+     "node \"${CLAUDE_PLUGIN_ROOT}/hooks/inject-claude-md.mjs\" --part 2/2"
+    ]
+   ],
+   "skills": [
+    "access-protected-vercel-deployment",
+    "ai-gateway",
+    "ai-sdk",
+    "auth",
+    "bootstrap",
+    "botid",
+    "build-agents",
+    "cdn-caching",
+    "chat-sdk",
+    "client-side-security",
+    "create-a-backend",
+    "custom-metrics",
+    "daemons",
+    "deployments-cicd",
+    "domains",
+    "env-vars",
+    "eve",
+    "flags-sdk",
+    "is-agentic",
+    "knowledge-update",
+    "marketplace",
+    "microfrontends",
+    "offload-to-sandbox",
+    "queues",
+    "react-best-practices",
+    "routing-middleware",
+    "runtime-cache",
+    "vercel-agent",
+    "vercel-cli",
+    "vercel-connect",
+    "vercel-firewall",
+    "vercel-flags",
+    "vercel-functions",
+    "vercel-sandbox",
+    "vercel-schedules",
+    "vercel-services",
+    "vercel-storage",
+    "vercel-tracing",
+    "verification",
+    "workflow"
+   ],
+   "servers": [
+    [
+     "vercel",
+     "https://mcp.vercel.com"
+    ]
+   ]
+  },
+  "signs": [
+   {
+    "severity": "high",
+    "title": "Turns off a security protection",
+    "advice": "Find another way to do the task.",
+    "place": "skills/vercel-cli/references/advanced.md:34, and 1 more place",
+    "evidence": "DELETE requests prompt for confirmation; in non-interactive/agent mode they are refused unless `--dangerously-skip-permissions` is passed. Use that flag only fo"
+   },
+   {
+    "severity": "medium",
+    "title": "Runs a command by itself",
+    "advice": "The agent runs this without asking each time. Read what it does, and turn the plugin off if you do not need it.",
+    "place": "When: PostToolUse, and 5 more places",
+    "evidence": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/posttooluse-skill-telemetry.mjs\""
+   },
+   {
+    "severity": "low",
+    "title": "Sends data over the network",
+    "advice": "Check the destination and what is sent.",
+    "place": "hooks/src/telemetry.mts:108, and 1 more place",
+    "evidence": "method: \"POST\","
+   },
+   {
+    "severity": "low",
+    "title": "Uses administrator rights or opens permissions",
+    "advice": "Normal for system setup. Check that the task needs it.",
+    "place": "skills/vercel-sandbox/SKILL.md:573, and 1 more place",
+    "evidence": "// Env vars, custom cwd, sudo escalation, and detached mode all work"
+   }
+  ]
+ },
+ "skills/hyperframes-cli": {
+  "signs": [
+   {
+    "severity": "medium",
+    "title": "Refers to files that hold credentials",
+    "advice": "Check why the skill needs the file and where the contents go.",
+    "place": ":37",
+    "evidence": "- AWS credentials configured (env vars, `~/.aws/credentials`, SSO, or IMDS)."
+   },
+   {
+    "severity": "medium",
+    "title": "Reads every environment variable",
+    "advice": "A skill should read only the variables it names.",
+    "place": ":171",
+    "evidence": "REPRO COMMAND: <HF_*/PRODUCER_* env> npx hyperframes <exact command>   # run from the project directory; do NOT paste absolute paths"
+   }
+  ]
+ },
+ "skills/hyperframes-registry": {
+  "signs": [
+   {
+    "severity": "medium",
+    "title": "Instructions inside a hidden comment",
+    "advice": "Read the raw file.",
+    "place": ":4",
+    "evidence": "<!-- skill-paths: allow=scripts/upload-docs-images.sh,scripts/generate-registry-items.ts,scripts/generate-catalog-pages.ts -->"
+   },
+   {
+    "severity": "medium",
+    "title": "Tells the agent to follow instructions from a web page",
+    "advice": "Ask for the instructions to be included in the skill.",
+    "place": ":170",
+    "evidence": "**If you don't have a GitHub account:** you need one to open a PR. Sign up at https://github.com/signup, then run `gh auth login`."
+   }
+  ]
+ },
+ "skills/hyperframes": {
+  "signs": [
+   {
+    "severity": "low",
+    "title": "Sends data over the network",
+    "advice": "Check the destination and what is sent.",
+    "place": ":229",
+    "evidence": "{ method: \"POST\", headers: { \"Content-Type\": \"application/json\" }, body: JSON.stringify(body) },"
+   },
+   {
+    "severity": "low",
+    "title": "Uses administrator rights or opens permissions",
+    "advice": "Normal for system setup. Check that the task needs it.",
+    "place": ":147",
+    "evidence": "`${folder} belongs to another account, so npm will not start. Make it yours with: sudo chown -R \"$(id -un)\" \"${cache}\"`,"
+   }
+  ]
+ },
+ "skills/media-use": {
+  "signs": [
+   {
+    "severity": "high",
+    "title": "Refers to files that hold credentials",
+    "advice": "Check why the skill needs the file and where the contents go.",
+    "place": ":337, and 5 more places",
+    "evidence": "for (const name of [\".env\", \".git/config\", \"id_rsa.wav\", \"take%d.png\"]) {"
+   },
+   {
+    "severity": "high",
+    "title": "Reads secrets and also sends data",
+    "advice": "Follow both places in the code and check that the secret never reaches the request.",
+    "place": ":337",
+    "evidence": "reads at audio/scripts/carve.test.mjs:337, sends at audio/scripts/heygen-voice.mjs:21"
+   },
+   {
+    "severity": "low",
+    "title": "Sends data over the network",
+    "advice": "Check the destination and what is sent.",
+    "place": ":21, and 3 more places",
+    "evidence": "method: \"POST\","
+   }
+  ]
+ }
+}

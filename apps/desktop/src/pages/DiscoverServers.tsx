@@ -180,7 +180,7 @@ function Card({ card, busy, here, add, openPage }: CardProps) {
             {remote ? "Online" : "Local"}
           </span>
         )}
-        {key && (
+        {key && !here && (
           <span title="It needs an account or a key">
             <Icon of={Key01Icon} size={13} />
             Key
