@@ -1418,7 +1418,13 @@ test("the buttons that a release is tried with exist", async () => {
     expect(names.delete(name)).toBe(true);
     return screen.findByRole("button", { name });
   };
+  // A clean computer sees the first start, and a link over it.
+  localStorage.removeItem("first-start");
+  answers.take_link = { kind: "skill", source: "github:anthropics/skills", name: "pdf" };
   render(<App />);
+  await need("Look at it");
+  await user.click(await need("Not now"));
+  await user.click(await need("Go to Home"));
   await need("Show your Skills");
   await user.click(await need("Settings"));
   await user.click(await need("Check now"));
