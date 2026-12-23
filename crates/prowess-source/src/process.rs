@@ -4,8 +4,9 @@
 //! Running another program: without a window, without input from the user, and
 //! never for longer than it was given.
 
+use crate::Stop;
 use std::io::{ErrorKind, Read, Write};
-use std::process::{Command, ExitStatus, Stdio};
+use std::process::{Child, Command, ExitStatus, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 use thiserror::Error;
@@ -19,6 +20,8 @@ pub enum RunError {
     NotFound,
     #[error("it took longer than {} seconds", .0.as_secs())]
     Timeout(Duration),
+    #[error("stopped")]
+    Stopped,
     #[error("{0}")]
     Failed(String),
 }
@@ -45,7 +48,41 @@ pub fn run(
     input: Option<Vec<u8>>,
     timeout: Duration,
 ) -> Result<Ran, RunError> {
+    run_until(command, input, timeout, None)
+}
+
+/// Ends a program and what it has started. On Unix it has to lead a group of
+/// its own.
+pub fn end_all(child: &mut Child) {
+    let id = child.id();
+    let mut end = if cfg!(windows) {
+        let mut end = Command::new("taskkill");
+        end.args(["/T", "/F", "/PID", &id.to_string()]);
+        end
+    } else {
+        let mut end = Command::new("kill");
+        end.args(["-KILL", "--", &format!("-{id}")]);
+        end
+    };
+    // If this fails, the program itself is still ended below.
+    drop(run(&mut end, None, Duration::from_secs(5)));
+    drop(child.kill());
+    drop(child.wait());
+}
+
+/// Like `run`, for something that a person may stop.
+pub(crate) fn run_until(
+    command: &mut Command,
+    input: Option<Vec<u8>>,
+    timeout: Duration,
+    stop: Option<&Stop>,
+) -> Result<Ran, RunError> {
     hide(command);
+    // Only then, because Ctrl+C in a terminal does not reach another group.
+    #[cfg(unix)]
+    if stop.is_some() {
+        std::os::unix::process::CommandExt::process_group(command, 0);
+    }
     let failed = |error: std::io::Error| RunError::Failed(error.to_string());
     let mut child = command
         .stdin(if input.is_some() {
@@ -81,6 +118,10 @@ pub fn run(
     let status = loop {
         match child.try_wait().map_err(failed)? {
             Some(status) => break status,
+            None if stop.is_some_and(Stop::is_stopped) => {
+                end_all(&mut child);
+                return Err(RunError::Stopped);
+            }
             None if Instant::now() > deadline => {
                 // Already exiting is fine; the timeout is what we report.
                 drop(child.kill());
@@ -109,4 +150,35 @@ pub fn run(
         stdout: collect(stdout)?,
         stderr: collect(stderr)?,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_program_is_stopped_with_all_it_has_started() {
+        let stop = Stop::default();
+        let other = stop.clone();
+        let start = Instant::now();
+        let mut command = Command::new("git");
+        command.args(["-c", "alias.wait=!sleep 60", "wait"]);
+        let stopping = thread::spawn(move || {
+            thread::sleep(Duration::from_millis(500));
+            other.stop()
+        });
+        let mut ran = None;
+        let done = stop.watch(|| {
+            ran = Some(run_until(
+                &mut command,
+                None,
+                Duration::from_secs(50),
+                Some(&stop),
+            ));
+        });
+        assert!(stopping.join().is_ok_and(|stopped| stopped));
+        assert_eq!(done, None);
+        assert!(matches!(ran, Some(Err(RunError::Stopped))), "{ran:?}");
+        assert!(start.elapsed() < Duration::from_secs(20));
+    }
 }

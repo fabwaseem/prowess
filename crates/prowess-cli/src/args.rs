@@ -79,6 +79,7 @@ pub enum Command {
   prowess install anthropics/skills/pdf
   prowess install owner/repo@^1.2 --all --agent claude,codex
   prowess install ./my-skill --global
+  prowess install ./downloaded.skill
   prowess install                 what prowess.toml or prowess.lock lists
   prowess install --frozen        the same in CI, without questions"
     )]
@@ -392,7 +393,7 @@ pub enum PathAction {
 
 #[derive(Debug, Args)]
 pub struct InstallArgs {
-    /// owner/repo, owner/repo/skill, a git URL, web:example.com, or a folder such as ./skill
+    /// owner/repo, owner/repo/skill, a git URL, web:example.com, a folder such as ./skill, or an archive such as ./skill.zip
     pub source: Option<String>,
     /// Skills to take from the source
     #[arg(requires = "source")]

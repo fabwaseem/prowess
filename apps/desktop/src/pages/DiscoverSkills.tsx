@@ -4,6 +4,7 @@
 import {
   Add01Icon,
   ArrowLeft01Icon,
+  FileZipIcon,
   FolderOpenIcon,
   GithubIcon,
 } from "@hugeicons/core-free-icons";
@@ -12,6 +13,7 @@ import { api, type Ask, count, plainSource, type Run, takesSkills } from "../api
 import type { Offer, Order, Overview, Source } from "../bindings";
 import { CreateDialog } from "../parts/CreateDialog";
 import { DiscoverPage, Limits, SortBy } from "../parts/DiscoverPage";
+import { DropDown } from "../parts/DropDown";
 import { Icon } from "../parts/Icon";
 import { InstallFor } from "../parts/InstallFor";
 import { OfferGrid } from "../parts/OfferGrid";
@@ -89,7 +91,7 @@ export function DiscoverSkills({ overview, busy, run, ask, words, setWords }: Pr
     void run(`Looking at ${plainSource(source)}`, async () => {
       setPlace({ title: plainSource(source), offers: await api.lookAt(source) });
       await loadSources();
-    });
+    }, true);
   const forget = (source: string) =>
     void run("Removing the source", async () => {
       await api.forgetSource(source);
@@ -99,6 +101,11 @@ export function DiscoverSkills({ overview, busy, run, ask, words, setWords }: Pr
     void run("Looking in the folder", async () => {
       const offers = await api.lookInFolder();
       if (offers) setPlace({ title: "Your folder", offers });
+    });
+  const fromFile = () =>
+    void run("Looking in the file", async () => {
+      const offers = await api.lookInFile();
+      if (offers) setPlace({ title: "Your file", offers });
     });
   const create = (name: string, description: string) =>
     void run("Creating the skill", async () => {
@@ -164,10 +171,15 @@ export function DiscoverSkills({ overview, busy, run, ask, words, setWords }: Pr
               <Icon of={GithubIcon} size={15} />
               Sources
             </button>
-            <button disabled={busy} onClick={fromFolder}>
-              <Icon of={FolderOpenIcon} size={15} />
-              From a folder
-            </button>
+            <DropDown
+              label="Install from"
+              chosen="This computer"
+              icon={<Icon of={FolderOpenIcon} size={15} />}
+              items={[
+                { icon: FolderOpenIcon, label: "A folder", off: busy, act: fromFolder },
+                { icon: FileZipIcon, label: "A .skill or .zip file", off: busy, act: fromFile },
+              ]}
+            />
             <button disabled={busy} onClick={() => setCreating(true)}>
               <Icon of={Add01Icon} size={15} />
               New skill

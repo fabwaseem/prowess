@@ -4,20 +4,23 @@
 //! Where skills come from: parsing what the user typed, fetching it, and
 //! finding the skills inside. Decides nothing about installation.
 
+mod archive;
 mod git;
 mod http;
 mod process;
 mod publish;
 mod snapshot;
 mod spec;
+mod stop;
 mod web;
 
 pub use git::{Git, RemoteRefs, Resolved};
 pub use http::{Http, PostError, Reply, is_loopback};
-pub use process::{Ran, RunError, hide, run};
+pub use process::{Ran, RunError, end_all, hide, run};
 pub use publish::{Archive, PUBLISH_FOLDER, index, is_index};
 pub use snapshot::{Candidate, Snapshot};
 pub use spec::{Origin, Requested, SourceSpec, SpecError};
+pub use stop::Stop;
 
 use prowess_core::FileSetError;
 use std::path::PathBuf;
@@ -31,6 +34,8 @@ pub enum SourceError {
     Git { action: String, detail: String },
     #[error("git took longer than {0} seconds to {1}")]
     Timeout(u64, String),
+    #[error("stopped")]
+    Stopped,
     #[error("unexpected output from git while trying to {0}")]
     GitOutput(String),
     #[error("`{reference}` does not exist in {url}")]
@@ -39,8 +44,10 @@ pub enum SourceError {
     NoMatchingVersion { url: String, range: String },
     #[error("{0} has no commits")]
     Empty(String),
-    #[error("{} is not a folder", .0.display())]
-    NotAFolder(PathBuf),
+    #[error("there is no folder or archive at {}", .0.display())]
+    NothingHere(PathBuf),
+    #[error("cannot unpack {}: {detail}", path.display())]
+    Archive { path: PathBuf, detail: String },
     #[error("{site}: {detail}")]
     Web { site: String, detail: String },
     #[error("there is no skill at `{0}`")]

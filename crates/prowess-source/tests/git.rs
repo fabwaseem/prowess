@@ -237,6 +237,40 @@ fn local_folders() {
 }
 
 #[test]
+fn archives_on_this_computer() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("two.skill");
+    let mut writer = zip::ZipWriter::new(fs::File::create(&file).unwrap());
+    for (path, content) in [
+        ("two/a/SKILL.md", skill("a")),
+        ("two/a/run.py", "print(1)".into()),
+        ("two/b/SKILL.md", skill("b")),
+        ("two/README.md", "not a skill".into()),
+    ] {
+        let options = zip::write::SimpleFileOptions::default();
+        writer.start_file(path, options).unwrap();
+        std::io::Write::write_all(&mut writer, content.as_bytes()).unwrap();
+    }
+    writer.finish().unwrap();
+    let git = Git::new(dir.path().join("cache"));
+    let origin = Origin::Local(file.clone());
+    assert!(origin.is_archive());
+    let snapshot = Snapshot::open(&git, &origin, None).unwrap();
+    let paths: Vec<_> = snapshot
+        .candidates
+        .iter()
+        .map(|c| c.path.as_str())
+        .collect();
+    assert_eq!(paths, ["two/a", "two/b"]);
+    assert_eq!(snapshot.load("two/a").unwrap().len(), 2);
+    assert!(snapshot.load("two/c").is_err());
+
+    fs::write(&file, "no archive").unwrap();
+    let error = Snapshot::open(&git, &origin, None).unwrap_err();
+    assert!(error.to_string().contains("two.skill"), "{error}");
+}
+
+#[test]
 fn downloads_only_what_is_needed() {
     let repo = Repo::new(&[
         ("skills/a/SKILL.md", "---\nname: a\ndescription: d\n---\n"),

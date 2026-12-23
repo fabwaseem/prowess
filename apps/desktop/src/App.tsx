@@ -88,6 +88,7 @@ export function App({ start = "Home" }: { start?: Page }) {
   const [newOpen, setNewOpen] = useState(false);
   const [palette, setPalette] = useState(false);
   const [busy, setBusy] = useState<string>();
+  const [canStop, setCanStop] = useState(false);
   const [message, setMessage] = useState<{ text: string; bad: boolean }>();
 
   const say = useCallback((text: string, bad = false) => setMessage({ text, bad }), []);
@@ -95,14 +96,16 @@ export function App({ start = "Home" }: { start?: Page }) {
   const { servers, plugins, signs } = installed;
   useRemember({ overview, servers, plugins, signs, scan: scanned, relations, health });
   const risky = useRisky(scan, servers, signs);
-  const run: Run = useCallback(async (doing, work) => {
+  const run: Run = useCallback(async (doing, work, stops = false) => {
     setBusy(doing);
+    setCanStop(stops);
     setMessage(undefined);
     try {
       const done = await work();
       if (done) setMessage({ text: done, bad: false });
     } catch (error) {
-      setMessage({ text: String(error), bad: true });
+      if (error === "stopped") setMessage({ text: "Stopped. Nothing was changed.", bad: false });
+      else setMessage({ text: String(error), bad: true });
     } finally {
       setBusy(undefined);
     }
@@ -193,7 +196,7 @@ export function App({ start = "Home" }: { start?: Page }) {
       }
       setUndoing(wanted.kind === "undo");
       setPlan(found);
-    }), [run]);
+    }, true), [run]);
 
   const apply = (allowCritical: boolean, also: string[]) =>
     void run("Making the changes", async () => {
@@ -247,7 +250,7 @@ export function App({ start = "Home" }: { start?: Page }) {
       setUpdates(new Map(found.map((update) => [update.name, update])));
       const ready = found.filter((update) => update.ready).length;
       return ready > 0 ? `${count(ready, "update")} ready.` : "No updates to install.";
-    });
+    }, true);
 
   const chooseAgents = (ids: string[]) =>
     void run("Saving", async () => {
@@ -480,6 +483,7 @@ export function App({ start = "Home" }: { start?: Page }) {
         plugins={plugins?.plugins.length}
         risky={allChecked ? risky.skills + risky.servers + risky.plugins : undefined}
         busy={busy}
+        stop={canStop ? () => void api.stop() : undefined}
         showSafety={() => open("Safety")}
         newVersion={updating.ready?.version}
         showNew={() => setNewOpen(true)}

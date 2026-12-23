@@ -116,6 +116,17 @@ impl Origin {
         }
     }
 
+    /// A file with skills in it, not a folder.
+    pub fn is_archive(&self) -> bool {
+        let Self::Local(path) = self else {
+            return false;
+        };
+        let name = path.file_name().unwrap_or_default().to_string_lossy();
+        let name = name.to_lowercase();
+        let ends = [".zip", ".skill", ".tar.gz", ".tgz"];
+        ends.iter().any(|end| name.ends_with(end))
+    }
+
     /// `base` anchors relative local paths.
     pub fn from_id(id: &str, base: &Path) -> Result<Self, SpecError> {
         let fail = |reason: &str| SpecError {

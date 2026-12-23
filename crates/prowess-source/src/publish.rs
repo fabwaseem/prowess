@@ -89,7 +89,7 @@ mod tests {
         }
         let pack = || Archive::new("a", "Does it.", &files).unwrap();
         assert_eq!(pack().bytes, pack().bytes);
-        let back = crate::web::unpack(&pack().bytes, &limits).unwrap();
+        let back = crate::archive::unpack(&pack().bytes, &limits).unwrap();
         assert_eq!(back.checksum(), files.checksum());
         assert!(back.get("run.sh").unwrap().executable);
         assert!(is_index(index(&[pack()]).as_bytes()));

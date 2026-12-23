@@ -475,6 +475,13 @@ impl Engine {
         if requested.is_immutable() {
             return Ok((UpdateState::Pinned { newer: newer() }, None));
         }
+        // Nobody keeps a downloaded archive, and it had only this version.
+        if let Origin::Local(path) = origin
+            && origin.is_archive()
+            && !path.exists()
+        {
+            return Ok((UpdateState::Pinned { newer: None }, None));
+        }
         let resolved = match refs {
             Some(refs) => Some(
                 refs.resolve(&requested)

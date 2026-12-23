@@ -217,6 +217,24 @@ fn look_in_folder(app: AppHandle, desk: State<'_, Desk>) -> Answer<Option<Vec<Of
     desk.look_in(&folder).map(Some)
 }
 
+/// Ends what is being downloaded for the user.
+#[tauri::command]
+fn stop(desk: State<'_, Desk>) -> bool {
+    desk.stop.stop()
+}
+
+/// The same for an archive with skills.
+#[tauri::command(async)]
+fn look_in_file(app: AppHandle, desk: State<'_, Desk>) -> Answer<Option<Vec<Offer>>> {
+    let dialog = app.dialog().file();
+    let dialog = dialog.add_filter("Skills", &["skill", "zip", "gz", "tgz"]);
+    let Some(file) = dialog.blocking_pick_file() else {
+        return Ok(None);
+    };
+    let file = file.into_path().map_err(|error| error.to_string())?;
+    desk.look_in(&file).map(Some)
+}
+
 /// Starts a skill in a folder that is chosen in a system dialog, and shows it.
 #[tauri::command(async)]
 fn create_skill(
@@ -457,6 +475,8 @@ fn main() {
             sources,
             look_at,
             look_in_folder,
+            look_in_file,
+            stop,
             create_skill,
             review,
             dismiss,

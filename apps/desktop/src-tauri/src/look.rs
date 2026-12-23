@@ -231,7 +231,8 @@ impl Desk {
     /// Asks the sources what is new. Changes nothing.
     pub fn updates(&self) -> Answer<Vec<Update>> {
         let context = self.context()?;
-        let checks = self.engine.check_updates(&context, &[]).map_err(say)?;
+        let ask = || self.engine.check_updates(&context, &[]).map_err(say);
+        let checks = self.stoppable(ask)?;
         Ok(checks.iter().filter_map(Update::new).collect())
     }
 

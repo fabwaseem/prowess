@@ -79,6 +79,9 @@ main { flex: 1; min-width: 0; overflow: auto; }
 .statusbar .where { display: block; min-width: 0; max-width: 36ch; overflow: hidden; text-overflow: ellipsis; }
 .statusbar button { min-height: 20px; padding: 0 6px; margin: 0 -6px; border: 0; border-radius: 5px; background: none; box-shadow: none; font-size: inherit; font-weight: 450; }
 .statusbar button:hover:not(:disabled) { background: var(--press); }
+/* Most things are done before anyone could press it. */
+.statusbar .stop { color: var(--ink); font-weight: 600; animation: late 0s 1s both; }
+@keyframes late { from { visibility: hidden; } to { visibility: visible; } }
 .statusbar [data-warn] { color: var(--bad); }
 .doing { margin-left: auto; }
 .spinner { width: 11px; height: 11px; border: 2px solid var(--line); border-top-color: var(--amber-edge); border-radius: 50%; animation: turn 700ms linear infinite; }

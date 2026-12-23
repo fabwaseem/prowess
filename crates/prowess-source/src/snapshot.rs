@@ -3,6 +3,7 @@
 
 //! One fixed state of a source, and the skills found in it.
 
+use crate::archive::{Unpack, unpack};
 use crate::git::{Git, TreeEntry};
 use crate::web::{Entry, Site};
 use crate::{Origin, SourceError};
@@ -59,6 +60,7 @@ enum Place {
     },
     Web(Site),
     Local(PathBuf),
+    Archive(FileSet),
 }
 
 /// Path, SKILL.md content or why it is unreadable, identity of the folder.
@@ -80,13 +82,17 @@ impl Snapshot {
         revision: Option<&str>,
     ) -> Result<Self, SourceError> {
         let (place, revision) = match (origin, revision) {
+            (Origin::Local(path), _) if path.is_file() => (
+                Place::Archive(read_archive(path, &Limits::default())?),
+                None,
+            ),
             (Origin::Local(path), _) => {
                 if !path.is_dir() {
-                    return Err(SourceError::NotAFolder(path.clone()));
+                    return Err(SourceError::NothingHere(path.clone()));
                 }
                 (Place::Local(path.clone()), None)
             }
-            (Origin::Web(host), _) => (Place::Web(Site::open(host)?), None),
+            (Origin::Web(host), _) => (Place::Web(Site::open(host, git.stop.clone())?), None),
             (Origin::Git { url, .. }, Some(revision)) => {
                 let repo = git.fetch(url, revision)?;
                 let entries = git.list_tree(&repo, revision)?;
@@ -130,6 +136,13 @@ impl Snapshot {
                         fs::read(file).map_err(|error| error.to_string()),
                         None,
                     ));
+                }
+            }
+            Place::Archive(files) => {
+                for (path, file) in files.iter() {
+                    if let Some(folder) = skill_folder(path).filter(|folder| is_searched(folder)) {
+                        found.push((folder.into(), Ok(file.bytes.clone()), None));
+                    }
                 }
             }
             Place::Git { git, repo, entries } => {
@@ -215,7 +228,7 @@ impl Snapshot {
     pub fn seed(&self, files: &[PathBuf]) -> Result<(), SourceError> {
         match &self.place {
             Place::Git { git, repo, .. } => git.seed(repo, files),
-            Place::Web(_) | Place::Local(_) => Ok(()),
+            Place::Web(_) | Place::Local(_) | Place::Archive(_) => Ok(()),
         }
     }
 
@@ -270,6 +283,7 @@ impl Snapshot {
         let (git, repo, entries) = match &self.place {
             Place::Local(root) => return Ok(FileSet::from_dir(&root.join(path), &self.limits)?),
             Place::Web(site) => return site.load(path, &self.limits),
+            Place::Archive(files) => return part_of(files, path, &self.limits),
             Place::Git { git, repo, entries } => (git, repo, entries),
         };
         let prefix = if path.is_empty() {
@@ -338,6 +352,44 @@ impl Snapshot {
         }
         Ok(files)
     }
+}
+
+fn read_archive(path: &Path, limits: &Limits) -> Result<FileSet, SourceError> {
+    let failed = |source| SourceError::Io {
+        path: path.into(),
+        source,
+    };
+    let size = fs::metadata(path).map_err(failed)?.len();
+    if size > limits.max_total_bytes {
+        return Err(FileSetError::TooLarge(limits.max_total_bytes).into());
+    }
+    let bytes = fs::read(path).map_err(failed)?;
+    unpack(&bytes, limits).map_err(|error| match error {
+        Unpack::Files(error) => error.into(),
+        Unpack::Archive(detail) => SourceError::Archive {
+            path: path.into(),
+            detail,
+        },
+    })
+}
+
+fn part_of(files: &FileSet, folder: &str, limits: &Limits) -> Result<FileSet, SourceError> {
+    let mut part = FileSet::new();
+    for (path, file) in files.iter() {
+        let inside = match folder {
+            "" => Some(path),
+            _ => path
+                .strip_prefix(folder)
+                .and_then(|rest| rest.strip_prefix('/')),
+        };
+        if let Some(inside) = inside {
+            part.insert(inside, file.bytes.clone(), file.executable, limits)?;
+        }
+    }
+    if part.is_empty() {
+        return Err(SourceError::NothingAt(folder.into()));
+    }
+    Ok(part)
 }
 
 fn skill_folder(path: &str) -> Option<&str> {

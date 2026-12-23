@@ -7,7 +7,8 @@
 //! file contents are read from the object database.
 
 use crate::SourceError;
-use crate::process::{Ran, RunError, run};
+use crate::Stop;
+use crate::process::{Ran, RunError, run_until};
 use crate::spec::Requested;
 use prowess_core::sha256_hex;
 use semver::Version;
@@ -24,11 +25,14 @@ const NETWORK_TIMEOUT: Duration = Duration::from_secs(900);
 const HISTORY_MARK: &str = "prowess-history";
 /// The newest commit, until files are downloaded.
 const HEAD_REF: &str = "refs/prowess/head";
+const HEAD_LOCK: &str = "refs/prowess/head.lock";
 const LOCAL_TIMEOUT: Duration = Duration::from_secs(60);
 
 #[derive(Debug, Clone)]
 pub struct Git {
     cache: PathBuf,
+    /// Set where a person can stop it.
+    pub(crate) stop: Option<Stop>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -67,7 +71,12 @@ impl TreeEntry {
 
 impl Git {
     pub fn new(cache: PathBuf) -> Self {
-        Self { cache }
+        Self { cache, stop: None }
+    }
+
+    /// From now on, `stop` ends what is being downloaded.
+    pub fn stop_with(&mut self, stop: Stop) {
+        self.stop = Some(stop);
     }
 
     pub fn version(&self) -> Result<String, SourceError> {
@@ -133,11 +142,17 @@ impl Git {
             action: action.into(),
             detail,
         };
-        let ran = run(command, input, timeout).map_err(|error| match error {
-            RunError::NotFound => SourceError::GitMissing,
-            RunError::Timeout(limit) => SourceError::Timeout(limit.as_secs(), action.into()),
-            RunError::Failed(detail) => git_error(detail),
-        })?;
+        let ran =
+            run_until(command, input, timeout, self.stop.as_ref()).map_err(
+                |error| match error {
+                    RunError::NotFound => SourceError::GitMissing,
+                    RunError::Timeout(limit) => {
+                        SourceError::Timeout(limit.as_secs(), action.into())
+                    }
+                    RunError::Stopped => SourceError::Stopped,
+                    RunError::Failed(detail) => git_error(detail),
+                },
+            )?;
         let Ran {
             status,
             stdout,
@@ -327,8 +342,15 @@ impl Git {
         command
             .args(["fetch", "--quiet", "--no-tags", "--no-write-fetch-head"])
             .args(args);
-        self.run(&mut command, action, input, NETWORK_TIMEOUT)
-            .map(drop)
+        let done = self.run(&mut command, action, input, NETWORK_TIMEOUT);
+        if let Err(SourceError::Stopped | SourceError::Timeout(..)) = done {
+            // It had no chance to tidy up, and these would be in the way of
+            // the next one. Nobody else is in here: the caller has the lock.
+            for left in ["shallow.lock", "packed-refs.lock", "config.lock", HEAD_LOCK] {
+                drop(fs::remove_file(repo.join(left)));
+            }
+        }
+        done.map(drop)
     }
 
     /// Downloads those of `oids` that are not here yet, all in one request,

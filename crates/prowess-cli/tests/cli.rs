@@ -1236,6 +1236,27 @@ fn skills_of_other_tools_and_dead_links_can_be_removed() {
 }
 
 #[test]
+fn a_downloaded_archive_is_installed_and_may_be_deleted_afterwards() {
+    let world = World::new();
+    let packed = world.path("project/x.skill");
+    let out = Command::new("git")
+        .current_dir(world.path("repo"))
+        .args(["archive", "--format=zip", "-o"])
+        .arg(&packed)
+        .args(["HEAD", "skills/a"])
+        .output()
+        .unwrap();
+    assert!(out.status.success());
+    world.json(&["install", "./x.skill", "--yes"], 0);
+    assert!(world.installed("a") && !world.installed("b"));
+    fs::remove_file(packed).unwrap();
+    // There is nowhere to look for a newer one, and that is no problem.
+    world.json(&["outdated"], 0);
+    world.json(&["update", "--yes"], 0);
+    assert!(world.installed("a"));
+}
+
+#[test]
 fn popular_skills_are_listed_and_searched() {
     let world = World::new();
     let skill = |name: &str, installs: u64| {

@@ -3,6 +3,7 @@
 
 //! Fetching small files from websites.
 
+use crate::Stop;
 use std::io::Read;
 use std::time::Duration;
 use ureq::Agent;
@@ -37,6 +38,34 @@ impl Http {
             body.read_to_vec()
         });
         result.map_err(|error| format!("could not get {url}: {error}"))
+    }
+}
+
+impl Http {
+    /// Like `get`, for something that a person may stop while it arrives.
+    pub(crate) fn get_until(
+        &self,
+        url: &str,
+        limit: u64,
+        stop: Option<&Stop>,
+    ) -> Result<Option<Vec<u8>>, String> {
+        let failed = |error: ureq::Error| format!("could not get {url}: {error}");
+        let response = self.agent.get(url).call().map_err(failed)?;
+        let body = response.into_body().into_with_config().limit(limit);
+        let mut body = body.reader();
+        let mut bytes = Vec::new();
+        let mut part = vec![0; 64 * 1024];
+        loop {
+            if stop.is_some_and(Stop::is_stopped) {
+                return Ok(None);
+            }
+            match body.read(&mut part) {
+                Ok(0) => return Ok(Some(bytes)),
+                Ok(read) => bytes.extend_from_slice(&part[..read]),
+                Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}
+                Err(error) => return Err(format!("could not get {url}: {error}")),
+            }
+        }
     }
 }
 

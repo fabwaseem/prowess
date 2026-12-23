@@ -5,7 +5,7 @@
 
 use super::session::{Fault, Question, Wire, answer};
 use super::{Setting, Trouble};
-use prowess_source::{hide, run};
+use prowess_source::{end_all, hide};
 use serde_json::{Value, json};
 use std::ffi::OsString;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -206,20 +206,7 @@ impl Drop for Running {
             thread::sleep(Duration::from_millis(10));
         }
         // `npx` and others start the real server as a program of their own.
-        let id = self.child.id();
-        let mut end = if cfg!(windows) {
-            let mut end = Command::new("taskkill");
-            end.args(["/T", "/F", "/PID", &id.to_string()]);
-            end
-        } else {
-            let mut end = Command::new("kill");
-            end.args(["-KILL", "--", &format!("-{id}")]);
-            end
-        };
-        // If this fails, the program itself is still ended below.
-        drop(run(&mut end, None, Duration::from_secs(5)));
-        drop(self.child.kill());
-        drop(self.child.wait());
+        end_all(&mut self.child);
     }
 }
 

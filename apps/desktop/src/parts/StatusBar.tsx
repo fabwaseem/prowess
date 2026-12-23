@@ -14,13 +14,15 @@ interface Props {
   /** How many things have serious danger signs, once everything was checked. */
   risky?: number;
   busy?: string;
+  /** Ends what is being done, if that is possible. */
+  stop?: () => void;
   showSafety: () => void;
   /** The version of Prowess that waits to be installed. */
   newVersion?: string;
   showNew: () => void;
 }
 
-export function StatusBar({ overview, servers, plugins, risky, busy, showSafety, newVersion, showNew }: Props) {
+export function StatusBar({ overview, servers, plugins, risky, busy, stop, showSafety, newVersion, showNew }: Props) {
   return (
     <footer className="statusbar">
       {overview && (
@@ -49,6 +51,11 @@ export function StatusBar({ overview, servers, plugins, risky, busy, showSafety,
         {busy ? <i className="spinner" /> : <Icon of={CheckmarkCircle02Icon} size={13} />}
         {busy ? `${busy}…` : "Ready"}
       </span>
+      {busy && stop && (
+        <button className="stop" onClick={stop}>
+          Stop
+        </button>
+      )}
     </footer>
   );
 }

@@ -379,6 +379,21 @@ test("Discover asks for what was chosen, and shows how many each topic has", asy
   await vi.waitFor(() => expect(discovered().at(-1)).toMatchObject({ words: "", group: null, calm: false, without: [] }));
 });
 
+test("a file with skills can be opened, and a long download stopped", async () => {
+  const user = userEvent.setup();
+  answers.look_in_file = [{ name: "packed", description: "In a file.", source: "path:C:/x.skill", path: "packed" }];
+  render(<App start="Discover skills" />);
+  await user.click(await screen.findByRole("button", { name: "Install from: This computer" }));
+  await user.click(screen.getByRole("menuitem", { name: /zip file/ }));
+  let fail = (_: unknown) => {};
+  answers.plan = () => new Promise((_, reject) => (fail = reject));
+  answers.stop = () => (fail("stopped"), true);
+  expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
+  await user.click(await screen.findByRole("button", { name: "Install packed" }));
+  await user.click(await screen.findByRole("button", { name: "Stop" }));
+  expect(await screen.findByText("Stopped. Nothing was changed.")).toBeTruthy();
+});
+
 test("trending is offered only when growth is known, and says how much", async () => {
   const user = userEvent.setup();
   answers.discover = shelf([shelfSkill("old", 900)]);

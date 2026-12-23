@@ -42,7 +42,7 @@ impl Desk {
         })
     }
 
-    /// The skills in a folder that the user has chosen.
+    /// The skills in a folder or archive that the user has chosen.
     pub fn look_in(&self, folder: &Path) -> Answer<Vec<Offer>> {
         // As the lockfile will write it.
         let real = std::fs::canonicalize(folder)

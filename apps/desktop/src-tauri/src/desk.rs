@@ -18,7 +18,7 @@ use prowess_engine::{
     Catalog, Copies, Engine, EngineError, Plan, PluginPlan, ScopeContext, Selection, ServerPlan,
     TargetState, TrialPlan, WantedServers,
 };
-use prowess_source::{Candidate, Origin, SourceSpec};
+use prowess_source::{Candidate, Origin, SourceSpec, Stop};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -27,6 +27,8 @@ pub(crate) const RESULTS: usize = 60;
 
 pub struct Desk {
     pub(crate) engine: Engine,
+    /// Ends what is being downloaded.
+    pub(crate) stop: Stop,
     state: Mutex<State>,
     /// Held while skills are being changed.
     changing: Mutex<()>,
@@ -80,8 +82,11 @@ pub(crate) fn say(error: impl Into<EngineError>) -> String {
 impl Desk {
     pub fn new(mut engine: Engine) -> Self {
         engine.remember_folders();
+        let stop = Stop::default();
+        engine.stop_with(stop.clone());
         Self {
             engine,
+            stop,
             state: Mutex::default(),
             changing: Mutex::default(),
             fetching: Mutex::default(),
@@ -234,6 +239,17 @@ impl Desk {
 
     /// Lists what a source has, and remembers it for the search.
     pub fn look_at(&self, source: &str) -> Answer<Vec<Offer>> {
+        self.stoppable(|| self.look_at_all(source))
+    }
+
+    /// The window says it in its own words.
+    pub(crate) fn stoppable<T>(&self, work: impl FnOnce() -> Answer<T>) -> Answer<T> {
+        self.stop
+            .watch(work)
+            .unwrap_or_else(|| Err("stopped".into()))
+    }
+
+    fn look_at_all(&self, source: &str) -> Answer<Vec<Offer>> {
         let mut spec = remote(source)?;
         spec.skill = None;
         let id = spec.origin.id();
@@ -253,6 +269,10 @@ impl Desk {
 
     /// Works out what would happen. Nothing changes until `apply`.
     pub fn plan(&self, request: Request) -> Answer<PlanView> {
+        self.stoppable(|| self.work_out(request))
+    }
+
+    fn work_out(&self, request: Request) -> Answer<PlanView> {
         let context = self.context()?;
         let engine = &self.engine;
         let mut servers = WantedServers::default();

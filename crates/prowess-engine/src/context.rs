@@ -9,7 +9,7 @@ use crate::manifest::MANIFEST;
 use prowess_agents::{Environment, Scope, app_folders, program_folders};
 use prowess_core::sha256_hex;
 use prowess_servers::Registry;
-use prowess_source::Git;
+use prowess_source::{Git, Stop};
 use std::fs::{self, File, TryLockError};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -74,6 +74,11 @@ impl Engine {
             plugin_lists: None,
             known: None,
         }
+    }
+
+    /// For a program in which a person can stop a download.
+    pub fn stop_with(&mut self, stop: Stop) {
+        self.git.stop_with(stop);
     }
 
     /// Set up as the user's environment says. Relative paths in it start at

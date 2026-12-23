@@ -82,6 +82,9 @@ export const api = {
   sources: () => invoke<Source[]>("sources"),
   lookAt: (source: string) => invoke<Offer[]>("look_at", { source }),
   /** Nothing if the user chose no folder. */
+  /** Ends what is being downloaded. */
+  stop: () => invoke<boolean>("stop"),
+  lookInFile: () => invoke<Offer[] | null>("look_in_file"),
   lookInFolder: () => invoke<Offer[] | null>("look_in_folder"),
   createSkill: (name: string, description: string) => invoke<Offer[] | null>("create_skill", { name, description }),
   review: (id: string) => invoke<Offer>("review", { id }),
@@ -127,7 +130,8 @@ export const api = {
 };
 
 /** Runs one thing at a time and shows what went wrong, if anything. */
-export type Run = (doing: string, work: () => Promise<string | void>) => Promise<void>;
+/** `stops` if the user may stop it, because it can take long. */
+export type Run = (doing: string, work: () => Promise<string | void>, stops?: boolean) => Promise<void>;
 export type Ask = (wanted: Request) => void;
 
 export const count = (n: number, thing: string) => `${n.toLocaleString()} ${thing}${n === 1 ? "" : "s"}`;
