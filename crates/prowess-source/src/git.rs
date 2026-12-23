@@ -23,6 +23,8 @@ const HISTORY_MARK: &str = "prowess-history";
 /// The newest commit, until files are downloaded.
 const HEAD_REF: &str = "refs/prowess/head";
 const LOCAL_TIMEOUT: Duration = Duration::from_secs(60);
+#[cfg(windows)]
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 #[derive(Debug, Clone)]
 pub struct Git {
@@ -80,6 +82,10 @@ impl Git {
 
     fn command(&self, repo: Option<&Path>) -> Command {
         let mut command = Command::new("git");
+        // Without this, every call from a program that has no console itself,
+        // such as the desktop app, opens a terminal window.
+        #[cfg(windows)]
+        std::os::windows::process::CommandExt::creation_flags(&mut command, CREATE_NO_WINDOW);
         // Set when running inside a git hook; they would redirect us.
         for name in [
             "GIT_DIR",
@@ -740,6 +746,33 @@ impl RemoteRefs {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A console of its own is what `CREATE_NO_WINDOW` gives. Sharing ours
+    /// means that the desktop app, which has none, would open a window.
+    #[cfg(windows)]
+    #[test]
+    fn git_does_not_open_a_console_window() {
+        let dir = tempfile::tempdir().unwrap();
+        let script = dir.path().join("probe.ps1");
+        let probe = r#"$api = Add-Type -Name K -PassThru -MemberDefinition '
+            [DllImport("kernel32.dll")] public static extern uint GetConsoleProcessList(uint[] ids, uint size);
+            [DllImport("kernel32.dll")] public static extern IntPtr GetConsoleWindow();'
+            $ids = New-Object uint32[] 64
+            $found = $api::GetConsoleProcessList($ids, 64)
+            "window=$($api::GetConsoleWindow()) shared=$($ids[0..($found - 1)] -contains PARENT)""#;
+        let probe = probe.replace("PARENT", &std::process::id().to_string());
+        fs::write(&script, probe).unwrap();
+        let alias = format!(
+            "alias.probe=!powershell -NoProfile -ExecutionPolicy Bypass -File '{}'",
+            script.display().to_string().replace('\\', "/")
+        );
+        let git = Git::new(dir.path().join("cache"));
+        let mut command = git.command(None);
+        command.args(["-c", &alias, "probe"]);
+        let out = git.run(&mut command, "probe", None, LOCAL_TIMEOUT).unwrap();
+        let out = String::from_utf8_lossy(&out);
+        assert_eq!(out.trim(), "window=0 shared=False");
+    }
 
     fn refs() -> RemoteRefs {
         let map = |items: &[&str]| {

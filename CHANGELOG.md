@@ -4,6 +4,8 @@ Format: [Keep a Changelog](https://keepachangelog.com). Versioning: [SemVer](htt
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-23
+
 ### Added
 - MCP servers in `prowess.toml`, under `[servers]`. `install` gives them to every agent of the project, in one step with the skills, and `rollback` takes both back. Adding and removing servers keeps the file up to date.
 - `audit` checks the MCP servers too, also for SARIF, and exits 4 for serious danger signs in them.
@@ -11,6 +13,9 @@ Format: [Keep a Changelog](https://keepachangelog.com). Versioning: [SemVer](htt
 - `status` tells which servers are not as `prowess.toml` says.
 - `doctor` finds servers whose program is missing, variables that are not set, and agents with different servers under one name.
 - In the app: servers on the Project, Safety and Health pages, and in the plan for a project.
+
+### Fixed
+- On Windows, the app opened a terminal window for every `git` command it ran, and the windows could stay open.
 
 ### Changed
 - The JSON of `audit`, `status` and `install` has `servers` as well. A broken rule names either a `skill` or a `server`.
