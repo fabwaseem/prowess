@@ -16,7 +16,6 @@ prowess-agents = { path = "crates/prowess-agents" }
 prowess-source = { path = "crates/prowess-source" }
 prowess-audit = { path = "crates/prowess-audit" }
 prowess-servers = { path = "crates/prowess-servers" }
-prowess-plugins = { path = "crates/prowess-plugins" }
 prowess-engine = { path = "crates/prowess-engine" }
 
 anstream = "1"
