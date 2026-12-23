@@ -9,7 +9,7 @@
 mod rules;
 mod scan;
 
-pub use scan::audit;
+pub use scan::{audit, excerpt};
 
 use serde::{Deserialize, Serialize};
 

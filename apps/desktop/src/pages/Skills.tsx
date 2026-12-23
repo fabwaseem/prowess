@@ -17,11 +17,13 @@ import type { AgentRow, Condition, Overview, Scanned, SkillRow, Update } from ".
 import { Bulk, GiveTo } from "../parts/Bulk";
 import { Empty } from "../parts/Empty";
 import { Icon } from "../parts/Icon";
+import { OwnPick } from "../parts/Labels";
 import { SkillGrid } from "../parts/SkillGrid";
 import { SkillFilters } from "../parts/SkillFilters";
 import { ORDERS, type Order, SkillList } from "../parts/SkillList";
 import { type Filter, filterName, type Test } from "../place";
 import { couldUse } from "../skillMenu";
+import { useWanted } from "../useLabels";
 import { useChoice } from "../useChoice";
 
 const VIEW = "skills-view";
@@ -51,13 +53,15 @@ export function Skills({ overview, filter, setFilter, test, scan, updates, withS
   const [order, setOrder] = useState<Order>({ by: "name", down: false });
   const [grid, setGrid] = useState(() => localStorage.getItem(VIEW) === "grid");
 
+  const own = useWanted((name) => ({ kind: "skill", name, agent: null }));
+
   const { skills } = overview;
   const text = words.trim().toLowerCase();
   const { compare } = ORDERS[order.by];
   const shown = skills
-    .filter((skill) => test(skill, filter))
+    .filter((skill) => test(skill, filter) && own.fits(skill.name))
     .filter((skill) =>
-      `${skill.name} ${skill.source ?? ""} ${scan?.get(skill.name)?.description ?? ""}`.toLowerCase().includes(text),
+      `${skill.name} ${skill.source ?? ""} ${scan?.get(skill.name)?.description ?? ""} ${own.words(skill.name)}`.toLowerCase().includes(text),
     )
     .sort((a, b) => (order.down ? compare(b, a) : compare(a, b)));
 
@@ -152,7 +156,9 @@ export function Skills({ overview, filter, setFilter, test, scan, updates, withS
         </div>
       </div>
 
-      <SkillFilters overview={overview} filter={filter} test={test} choose={setFilter} />
+      <SkillFilters overview={overview} filter={filter} test={test} choose={setFilter}>
+        <OwnPick things={skills.map(({ name }) => ({ kind: "skill", name, agent: null }))} wanted={own.wanted} choose={own.setWanted} />
+      </SkillFilters>
       {grid ? (
         <SkillGrid {...view} />
       ) : (

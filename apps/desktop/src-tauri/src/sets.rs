@@ -61,7 +61,7 @@ pub struct SetPlanView {
     pub refused: Vec<String>,
 }
 
-fn view(member: Member, on: Option<bool>) -> MemberView {
+pub(crate) fn view(member: Member, on: Option<bool>) -> MemberView {
     let (kind, name, agent) = match member {
         Member::Skill { name } => ("skill", name, None),
         Member::Server { name } => ("server", name, None),
@@ -75,7 +75,7 @@ fn view(member: Member, on: Option<bool>) -> MemberView {
     }
 }
 
-fn member(view: MemberView) -> Answer<Member> {
+pub(crate) fn member(view: MemberView) -> Answer<Member> {
     let MemberView {
         kind, name, agent, ..
     } = view;

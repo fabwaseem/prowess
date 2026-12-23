@@ -48,6 +48,7 @@ import { applyTheme } from "./theme";
 import { recall, useRemember } from "./remembered";
 import { useAdoption } from "./useAdoption";
 import { useFirstStart } from "./useFirstStart";
+import { LabelsProvider } from "./useLabels";
 import { useLink } from "./useLink";
 import { useInstalled, useRisky } from "./useInstalled";
 import { type Chosen, keyOf } from "./usePluginPlan";
@@ -341,6 +342,7 @@ export function App({ start = "Home" }: { start?: Page }) {
   const allChecked = scan && servers && (signs || installed.failed.signs);
   const welcoming = firstStart.first && page === "Home" && overview && !project;
   return (
+    <LabelsProvider reads={reads} run={run}>
     <div className="shell" data-sidebar={sidebar || undefined}>
       <TitleBar
         sidebar={sidebar}
@@ -539,5 +541,6 @@ export function App({ start = "Home" }: { start?: Page }) {
         <Palette project={project} skills={overview?.skills ?? []} servers={servers?.servers ?? []} plugins={plugins?.plugins ?? []} commands={commands} go={open} show={visit} showServer={showServer} showPlugin={showPlugin} discover={discover} close={() => setPalette(false)} />
       )}
     </div>
+    </LabelsProvider>
   );
 }

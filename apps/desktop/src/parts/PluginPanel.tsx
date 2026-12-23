@@ -8,6 +8,7 @@ import type { AskPlugin as Ask } from "../usePluginPlan";
 import { Findings } from "./Findings";
 import { Glyph } from "./Glyph";
 import { Icon } from "./Icon";
+import { OwnWords, StarButton } from "./Labels";
 import { PluginInside } from "./PluginInside";
 import { PluginSwitch } from "./PluginList";
 
@@ -50,6 +51,7 @@ export function PluginPanel({ plugin, agent, findings, busy, run, ask, mark, clo
           </p>
         </div>
         <div className="panel-tools">
+          <StarButton thing={{ kind: "plugin", name: id, agent: plugin.agent }} />
           <button className="ghost square" aria-label="Close details" title="Close (Esc)" onClick={close}>
             <Icon of={Cancel01Icon} size={16} />
           </button>
@@ -87,6 +89,7 @@ export function PluginPanel({ plugin, agent, findings, busy, run, ask, mark, clo
           </button>
         )}
       </div>
+      <OwnWords thing={{ kind: "plugin", name: id, agent: plugin.agent }} />
       {market && keeper !== "account" && <p className="soft">From the marketplace {market}</p>}
       <PluginInside parts={parts} openConnectors={connectors ? openConnectors : undefined} />
       <h3 className="panel-title">Safety</h3>

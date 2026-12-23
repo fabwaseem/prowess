@@ -11,6 +11,7 @@ import { couldUse } from "../skillMenu";
 import { useWindow } from "../useWindow";
 import { Glyph } from "./Glyph";
 import { AgentIcon, Icon } from "./Icon";
+import { Marks } from "./Labels";
 
 const ROW = 46;
 const HEAD = 32;
@@ -197,6 +198,7 @@ const Row = memo(function Row({ skill, at, agents, scanned, update, connected, c
               {name}
             </button>
             {version && <span className="version">{version}</span>}
+            <Marks thing={{ kind: "skill", name, agent: null }} />
             <Notes skill={skill} scanned={scanned} update={update} connected={connected} />
           </p>
           <small>{scanned?.description || (source ? plainSource(source) : "From another tool")}</small>

@@ -197,6 +197,8 @@ For skills:
 | `prowess set` | Turn skills, servers and plugins on and off together |
 | `prowess instructions` | See which agent reads which `AGENTS.md` or `CLAUDE.md`, and share one with all |
 | `prowess agents`, `prowess agents add <name>` | Which agents are here; describe one that Prowess does not know |
+| `prowess grep <words>` | Search what is installed, also inside the files |
+| `prowess label` | Your own favourites, tags and notes |
 | `prowess setup save <file>`, `prowess setup load <file>` | Take everything of your account to another computer, without the keys |
 | `prowess report` | Facts for a bug report, without anything private |
 | `prowess suggestions` | Accept or dismiss what your agents asked for |

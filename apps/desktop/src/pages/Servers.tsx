@@ -1,19 +1,21 @@
 // Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { Add01Icon, Alert02Icon, ArrowTurnBackwardIcon, Delete02Icon, FilePasteIcon, PauseIcon, PlayIcon, Refresh01Icon } from "@hugeicons/core-free-icons";
+import { Add01Icon, Alert02Icon, ArrowTurnBackwardIcon, Delete02Icon, FilePasteIcon, PauseIcon, PlayIcon, Refresh01Icon, Search01Icon } from "@hugeicons/core-free-icons";
 import { useEffect, useState } from "react";
 import { api, count, type Mark, type Run } from "../api";
 import type { Overview, Relation, ServerRow, Servers } from "../bindings";
 import { Bulk, GiveTo } from "../parts/Bulk";
 import { Empty } from "../parts/Empty";
 import { Icon } from "../parts/Icon";
+import { OwnPick } from "../parts/Labels";
 import { Notice } from "../parts/Notice";
 import { ServerList } from "../parts/ServerList";
 import { ServerPanel } from "../parts/ServerPanel";
 import { ServerPaste } from "../parts/ServerPaste";
 import { Splitter } from "../parts/Splitter";
 import { serverAgents, useServerPlan } from "../useServerPlan";
+import { useWanted } from "../useLabels";
 import { useChoice } from "../useChoice";
 import { useTrials } from "../useTrials";
 
@@ -35,6 +37,13 @@ interface Props {
 export function ServersPage({ overview, found, busy, run, relations, mark, start, showSkill, discover, changed }: Props) {
   const [selected, setSelected] = useState(start);
   const [pasting, setPasting] = useState(false);
+  const [words, setWords] = useState("");
+  const own = useWanted((name) => ({ kind: "server", name, agent: null }));
+  const parts = words.toLowerCase().split(/\s+/).filter(Boolean);
+  const shown = found.servers.filter(({ name, copies }) => {
+    const text = `${name} ${copies.map((copy) => copy.what).join(" ")} ${own.words(name)}`.toLowerCase();
+    return own.fits(name) && parts.every((part) => text.includes(part));
+  });
   const { ask, askAll, choose, dialogs } = useServerPlan({
     overview, servers: found, run, changed,
     done: (plan) => plan.what && setSelected(plan.name),
@@ -68,7 +77,7 @@ export function ServersPage({ overview, found, busy, run, relations, mark, start
 
   const able = new Set(found.agents.map((agent) => agent.id));
   const agents = serverAgents(overview, found);
-  const choice = useChoice(found.servers.map((one) => one.name), selected, setSelected);
+  const choice = useChoice(shown.map((one) => one.name), selected, setSelected);
   const picked = found.servers.filter((one) => choice.chosen.has(one.name));
   const switches = new Set(found.agents.filter((agent) => agent.canSwitch).map((agent) => agent.id));
   /** For those that have a copy of this kind. */
@@ -144,8 +153,17 @@ export function ServersPage({ overview, found, busy, run, relations, mark, start
             </button>
           </Empty>
         ) : (
+          <>
+          <div className="agent-pick" role="group" aria-label="Show">
+            <label className="field">
+              <Icon of={Search01Icon} size={15} />
+              <input id="filter" type="search" aria-label="Search your servers" placeholder="Search" value={words} onChange={(event) => setWords(event.target.value)} />
+            </label>
+            <OwnPick things={found.servers.map(({ name }) => ({ kind: "server", name, agent: null }))} wanted={own.wanted} choose={own.setWanted} />
+          </div>
+          {shown.length === 0 && <p className="nothing">No server matches.</p>}
           <ServerList
-            servers={found.servers}
+            servers={shown}
             agents={agents}
             able={able}
             selected={server?.name}
@@ -154,6 +172,7 @@ export function ServersPage({ overview, found, busy, run, relations, mark, start
             show={setSelected}
             choice={choice}
           />
+          </>
         )}
         <Bulk size={picked.length} what="MCP server" clear={choice.clear}>
           <GiveTo takers={takers} busy={busy} give={(agent) => askAll(share(agent))} />

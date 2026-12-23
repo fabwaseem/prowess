@@ -8,6 +8,7 @@ import type { AgentRow, ServerRow } from "../bindings";
 import type { AskServer as Ask } from "../useServerPlan";
 import { Glyph } from "./Glyph";
 import { AgentIcon, Icon } from "./Icon";
+import { Marks } from "./Labels";
 import type { useChoice } from "../useChoice";
 
 export type Choice = ReturnType<typeof useChoice>;
@@ -85,6 +86,7 @@ function Row({ server, here, agents, able, busy, ask, choice }: RowProps) {
             <button className="name" title={name} aria-expanded={here}>
               {name}
             </button>
+            <Marks thing={{ kind: "server", name, agent: null }} />
             {server.differs && <span className="tag warn">Not the same everywhere</span>}
             {copies.some((copy) => copy.neglected) && (
               <span className="tag warn" title={copies.find((copy) => copy.neglected)!.neglected!.problem}>

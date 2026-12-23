@@ -13,11 +13,13 @@ mod cost;
 mod doctor;
 mod download;
 mod error;
+mod find;
 mod fsx;
 mod growth;
 mod instructions;
 mod inventory;
 mod known;
+mod labels;
 mod links;
 mod lockfile;
 mod look;
@@ -54,12 +56,14 @@ pub use context::{Engine, ScopeContext, find_project_root, find_projects};
 pub use cost::{AgentCost, Part, PartKind};
 pub use doctor::{Check, CheckLevel};
 pub use error::EngineError;
+pub use find::{Found, FoundLine, Place};
 pub use growth::{Grain, momentum};
 pub use instructions::{
     Instructed, InstructionChange, InstructionFile, InstructionText, Instructions, Share,
     ShareKind, SharePlan,
 };
 pub use inventory::{Installed, Inventory, TargetState, TargetStatus, Unmanaged};
+pub use labels::{Label, Labels};
 pub use lockfile::{LockEntry, Lockfile};
 pub use manifest::{Drift, Manifest};
 pub use migrate::Migration;

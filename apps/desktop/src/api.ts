@@ -16,6 +16,8 @@ import type {
   Health,
   MemberView,
   NewVersion,
+  FoundView,
+  LabelView,
   Linked,
   Offer,
   Overview,
@@ -103,6 +105,10 @@ export const api = {
   lookAt: (source: string) => invoke<Offer[]>("look_at", { source }),
   /** Nothing if the user chose no folder. */
   sets: () => invoke<Sets>("sets"),
+  labels: () => invoke<LabelView[]>("labels"),
+  setLabel: (label: LabelView) => invoke<LabelView>("set_label", { label }),
+  /** Also inside the files of what is installed. */
+  searchInstalled: (words: string) => invoke<FoundView[]>("search_installed", { words }),
   /** What a link named, once. */
   takeLink: () => invoke<Linked | null>("take_link"),
   addOwnAgent: (agent: OwnAgent) => invoke<void>("add_own_agent", { ...agent }),

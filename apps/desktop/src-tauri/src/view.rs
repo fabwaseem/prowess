@@ -656,6 +656,7 @@ mod tests {
     use crate::instructions::{
         GuideChange, GuideFile, GuidePlan, GuideShare, GuideText, GuidedAgent, Guides,
     };
+    use crate::labels::{FoundLineView, FoundView, LabelView};
     use crate::link::Linked;
     use crate::plugins::{
         PluginCard, PluginOrder, PluginParts, PluginPlanView, PluginQuery, PluginRequest,
@@ -689,6 +690,9 @@ mod tests {
             WantedRow::decl(&config),
             WantedServer::decl(&config),
             WantedPlugin::decl(&config),
+            LabelView::decl(&config),
+            FoundLineView::decl(&config),
+            FoundView::decl(&config),
             Linked::decl(&config),
             SetupSaved::decl(&config),
             SetupServer::decl(&config),

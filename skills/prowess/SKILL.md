@@ -38,6 +38,7 @@ Add `--json` to any of them to get an answer that is easy to read: `ok`, `data` 
 | Turn a set of things on, and the other sets off | `prowess set list`, `prowess set only <name> --dry-run` |
 | See which agent reads which file with instructions | `prowess instructions` |
 | Let all agents read one of them | `prowess instructions share AGENTS.md --dry-run` |
+| Find words in what is installed, also inside the files | `prowess grep <words> --json` |
 | Save the whole setup for another computer, without keys | `prowess setup save my-setup.tar.gz` |
 | See what a saved setup would add here | `prowess setup load my-setup.tar.gz --dry-run` |
 | Check for danger signs | `prowess audit` |

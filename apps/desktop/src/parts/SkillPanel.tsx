@@ -16,6 +16,7 @@ import type { AgentRow, Details, Relation, SkillRow, Update } from "../bindings"
 import { couldUse } from "../skillMenu";
 import { Glyph } from "./Glyph";
 import { AgentIcon, Icon } from "./Icon";
+import { OwnWords, StarButton } from "./Labels";
 import { SkillBody } from "./SkillBody";
 import { WorksWith } from "./WorksWith";
 
@@ -72,6 +73,7 @@ export function SkillPanel({ skill, agents, update, busy, ask, menu, relations, 
           </p>
         </div>
         <div className="panel-tools">
+          <StarButton thing={{ kind: "skill", name, agent: null }} />
           <button className="ghost square" aria-label="More" title="More" onClick={(event) => menu(event, skill)}>
             <Icon of={MoreHorizontalIcon} size={17} />
           </button>
@@ -148,6 +150,7 @@ export function SkillPanel({ skill, agents, update, busy, ask, menu, relations, 
       </ul>
       {sees.length === 0 && <p className="soft">No agent sees it at the moment.</p>}
       {skill.neededBy.length > 0 && <p className="needed">Needed by {skill.neededBy.join(", ")}</p>}
+      <OwnWords thing={{ kind: "skill", name, agent: null }} />
       <WorksWith relations={relations} what="server" show={showServer} find={findServer} />
       {details && <SkillBody key={details.files.length > 0 ? "files" : "none"} details={details} read={read} mark={mark} />}
     </aside>

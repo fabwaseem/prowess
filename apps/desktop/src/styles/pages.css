@@ -2,7 +2,12 @@
    SPDX-License-Identifier: AGPL-3.0-only */
 
 .library { display: flex; flex-direction: column; height: 100%; padding: 0; position: relative; }
-.library .page-head { flex: none; margin: 0; }
+.library .page-head { flex: none; flex-wrap: wrap; row-gap: 8px; margin: 0; }
+/* With the panel open there may be no room for both. */
+.library .page-head > div:first-child { flex: 1 0 auto; }
+.library .page-head p { white-space: nowrap; }
+.library .page-head .tools { min-width: 0; }
+.library .page-head .field { flex: 0 1 190px; min-width: 110px; }
 .tools { display: flex; align-items: center; gap: 8px; }
 .field { position: relative; width: 190px; }
 .field svg { position: absolute; inset: 6.5px auto auto 9px; color: var(--soft); pointer-events: none; }
@@ -372,6 +377,7 @@ div.nothing { display: grid; justify-items: center; gap: 12px; }
 .findings p code { padding: 0 3px; border-radius: 4px; background: color-mix(in srgb, var(--soft) 14%, transparent); }
 
 .agent-pick { display: flex; flex-wrap: wrap; gap: 6px; }
+.library > .agent-pick:empty { display: none; }
 .library > .agent-pick { flex: none; padding: 12px 20px 8px; }
 .agent-pick button { min-height: 28px; padding: 0 10px; border-radius: 8px; box-shadow: none; font-size: 12.5px; }
 .agent-pick button:is([aria-pressed="true"], [data-on]) { border-color: color-mix(in srgb, var(--link) 45%, transparent); background: color-mix(in srgb, var(--link) 10%, var(--raised)); color: var(--link); }

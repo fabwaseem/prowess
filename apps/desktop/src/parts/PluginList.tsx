@@ -8,6 +8,7 @@ import type { FindingView, PluginParts, PluginRow } from "../bindings";
 import { type AskPlugin as Ask, keyOf } from "../usePluginPlan";
 import { Glyph } from "./Glyph";
 import { AgentIcon, Icon } from "./Icon";
+import { Marks } from "./Labels";
 import type { Choice } from "./ServerList";
 
 interface Props {
@@ -101,6 +102,7 @@ function Row({ plugin, serious, here, busy, ask, choice }: RowProps) {
           <button className="name" title={id} aria-expanded={here}>
             {name}
           </button>
+          <Marks thing={{ kind: "plugin", name: id, agent: plugin.agent }} />
           {origin && <span className="tag">{origin}</span>}
           {plugin.reach !== "user" && <span className="tag">This project</span>}
           {serious > 0 && (

@@ -24,10 +24,12 @@ interface Props {
   filter: Filter;
   test: Test;
   choose: (filter: Filter) => void;
+  /** More to choose by. */
+  children: ReactNode;
 }
 
 /** Which of the skills are listed: by their state, or by who can use them. */
-export function SkillFilters({ overview, filter, test, choose }: Props) {
+export function SkillFilters({ overview, filter, test, choose, children }: Props) {
   const agents = overview.agents.filter((agent) => agent.found && takesSkills(agent));
   const having = (id: Filter) => overview.skills.filter((skill) => test(skill, id)).length;
   const button = (id: Filter, name: string, icon: ReactNode) => {
@@ -52,6 +54,7 @@ export function SkillFilters({ overview, filter, test, choose }: Props) {
       ) : (
         agents.map(({ id, name }) => button(`agent:${id}`, name, <AgentIcon id={id} size={15} />))
       )}
+      {children}
     </div>
   );
 }

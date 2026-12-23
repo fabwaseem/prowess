@@ -21,7 +21,7 @@ impl App<'_> {
                 members,
                 current,
             }) => {
-                let mut chosen = self.members(&context, &members)?;
+                let mut chosen = Self::members(&self.things(&context)?, &members)?;
                 if current {
                     let here = self.engine.set_choices(&context)?.into_iter();
                     chosen.extend(here.filter(|one| one.on).map(|one| one.member));
@@ -34,7 +34,7 @@ impl App<'_> {
                 self.say_saved(&context, &name)
             }
             Some(SetCommand::Add { name, members }) => {
-                let more = self.members(&context, &members)?;
+                let more = Self::members(&self.things(&context)?, &members)?;
                 self.edit_set(&context, &name, |set| set.extend(more))
             }
             Some(SetCommand::Take { name, members }) => {
@@ -96,23 +96,26 @@ impl App<'_> {
         Outcome::ok(json!({ "set": set }))
     }
 
-    /// What is named has to be installed here.
-    fn members(
-        &self,
-        context: &ScopeContext,
+    fn things(&self, context: &ScopeContext) -> Result<BTreeSet<Member>, Failure> {
+        let here = self.engine.set_choices(context)?.into_iter();
+        Ok(here.map(|one| one.member).collect())
+    }
+
+    /// What is named has to be there.
+    pub(super) fn members(
+        here: &BTreeSet<Member>,
         named: &SetMembers,
     ) -> Result<BTreeSet<Member>, Failure> {
-        let here = self.engine.set_choices(context)?;
         let mut chosen = BTreeSet::new();
-        for one in &here {
-            let (names, full) = match &one.member {
+        for one in here {
+            let (names, full) = match one {
                 Member::Skill { name } => (&named.skills, name),
                 Member::Server { name } => (&named.servers, name),
                 Member::Plugin { name, .. } => (&named.plugins, name),
             };
             let short = full.split_once('@').map_or("", |(short, _)| short);
             if names.iter().any(|name| name == full || name == short) {
-                chosen.insert(one.member.clone());
+                chosen.insert(one.clone());
             }
         }
         let has = |name: &str, kind: fn(&Member) -> bool| {
@@ -223,7 +226,7 @@ impl App<'_> {
     }
 }
 
-fn describe(member: &Member) -> String {
+pub(super) fn describe(member: &Member) -> String {
     match member {
         Member::Skill { name } => format!("skill {}", clean(name)),
         Member::Server { name } => format!("MCP server {}", clean(name)),

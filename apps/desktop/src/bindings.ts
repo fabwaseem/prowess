@@ -87,6 +87,16 @@ state: string, };
 
 export type WantedPlugin = { agent: string, id: string, isHere: boolean, };
 
+export type LabelView = { thing: MemberView, favourite: boolean, tags: Array<string>, note: string, };
+
+export type FoundLineView = { file: string, line: number, text: string, };
+
+export type FoundView = { 
+/**
+ * `null` for a file with instructions.
+ */
+thing: MemberView | null, name: string, lines: Array<FoundLineView>, more: number, };
+
 export type Linked = { "kind": "skill", source: string, name: string, } | { "kind": "server", name: string, } | { "kind": "plugin", name: string, };
 
 export type SetupSaved = { path: string, skills: number, servers: number, plugins: number, sets: number, instructions: Array<string>, 

@@ -83,6 +83,25 @@ pub enum Command {
         #[arg(short, long, global = true)]
         global: bool,
     },
+    /// Search what is installed, also inside the files
+    ///
+    /// Looks in skills, MCP servers, plugins, instructions such as AGENTS.md,
+    /// and your own tags and notes. All the words have to be in one line.
+    Grep {
+        #[arg(required = true)]
+        words: Vec<String>,
+        /// Use your user account instead of the current project
+        #[arg(short, long)]
+        global: bool,
+    },
+    /// Mark favourites, and add your own tags and notes
+    ///
+    /// Only you and Prowess see them. They stay if the thing is removed.
+    #[command(after_help = "Examples:
+  prowess label --skills pdf,docx --favourite --tag work
+  prowess label --servers linear --note \"Only for the shop\"
+  prowess label --tagged work")]
+    Label(LabelArgs),
     /// See and share what your agents read first, such as AGENTS.md
     ///
     /// Each agent looks for files with other names. This shows which one reads
@@ -478,6 +497,40 @@ pub enum SourceCommand {
     Remove { source: String },
     /// Fetch the latest skill lists
     Refresh,
+}
+
+#[derive(Debug, Args)]
+pub struct LabelArgs {
+    #[command(flatten)]
+    pub members: SetMembers,
+    #[arg(long, conflicts_with = "no_favourite")]
+    pub favourite: bool,
+    #[arg(long)]
+    pub no_favourite: bool,
+    /// Add tags
+    #[arg(long, value_delimiter = ',')]
+    pub tag: Vec<String>,
+    /// Take tags away
+    #[arg(long, value_delimiter = ',')]
+    pub untag: Vec<String>,
+    /// Replace the note; an empty one deletes it
+    #[arg(long)]
+    pub note: Option<String>,
+    /// List only what has all of these tags
+    #[arg(long, value_delimiter = ',')]
+    pub tagged: Vec<String>,
+    /// Use your user account instead of the current project
+    #[arg(short, long)]
+    pub global: bool,
+}
+
+impl LabelArgs {
+    pub fn says_something(&self) -> bool {
+        self.favourite
+            || self.no_favourite
+            || self.note.is_some()
+            || !(self.tag.is_empty() && self.untag.is_empty())
+    }
 }
 
 #[derive(Debug, Subcommand)]
@@ -894,6 +947,8 @@ impl Command {
             Self::Start => "start",
             Self::Report => "report",
             Self::Set { .. } => "set",
+            Self::Grep { .. } => "grep",
+            Self::Label(_) => "label",
             Self::Setup { .. } => "setup",
             Self::Instructions { .. } => "instructions",
             Self::Init { .. } => "init",

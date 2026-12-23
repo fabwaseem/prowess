@@ -139,6 +139,8 @@ pub enum EngineError {
     BadSetup(String),
     #[error("{0}")]
     BadAgent(String),
+    #[error("{0}")]
+    BadLabel(String),
     #[error("there is already a set called `{0}` here")]
     SetExists(String),
     #[error("`{0}` is not a name for a set; use 1 to 40 characters")]
@@ -228,7 +230,7 @@ impl EngineError {
             Self::NoHistory | Self::NoSuchChange(_) | Self::ChangedSince { .. } => "history",
             Self::Catalog { .. } | Self::CatalogTooNew(_) => "catalog",
             Self::Exists(_) | Self::NotOurs(_) | Self::SetExists(_) => "exists",
-            Self::BadName(_) | Self::BadSetName(_) => "usage",
+            Self::BadName(_) | Self::BadSetName(_) | Self::BadLabel(_) => "usage",
             Self::NotReady(_) => "invalid-skill",
             Self::TooManySuggestions(_) => "too-many",
             Self::NoSuchSuggestion(_) | Self::NoSuchSet(_) | Self::NoInstructions(_) => "not-found",

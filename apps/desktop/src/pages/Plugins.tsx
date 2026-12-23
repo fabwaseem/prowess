@@ -9,10 +9,12 @@ import { AgentPick } from "../parts/AgentPick";
 import { Bulk } from "../parts/Bulk";
 import { Empty } from "../parts/Empty";
 import { Icon } from "../parts/Icon";
+import { OwnPick } from "../parts/Labels";
 import { Notice } from "../parts/Notice";
 import { PluginList } from "../parts/PluginList";
 import { PluginPanel } from "../parts/PluginPanel";
 import { Splitter } from "../parts/Splitter";
+import { useWanted } from "../useLabels";
 import { useChoice } from "../useChoice";
 import { keyOf, usePluginPlan } from "../usePluginPlan";
 
@@ -51,14 +53,14 @@ export function PluginsPage({ overview, found, allSigns, busy, run, mark, start,
     return () => window.removeEventListener("keydown", press);
   }, []);
 
-  const shown = useMemo(() => {
-    const parts = words.toLowerCase().split(/\s+/).filter(Boolean);
-    return (found.plugins).filter(
-      (plugin) =>
-        (!agent || plugin.agent === agent) &&
-        parts.every((part) => `${plugin.name} ${plugin.id} ${plugin.description ?? ""}`.toLowerCase().includes(part)),
-    );
-  }, [found, agent, words]);
+  const own = useWanted((name, agent) => ({ kind: "plugin", name, agent }));
+  const parts = words.toLowerCase().split(/\s+/).filter(Boolean);
+  const shown = found.plugins.filter(
+    (plugin) =>
+      (!agent || plugin.agent === agent) &&
+      own.fits(plugin.id, plugin.agent) &&
+      parts.every((part) => `${plugin.name} ${plugin.id} ${plugin.description ?? ""} ${own.words(plugin.id, plugin.agent)}`.toLowerCase().includes(part)),
+  );
 
   const sizes = found.agents
     .map(([id]) => ({ id, name: nameOf(id), size: found.plugins.filter((one) => one.agent === id).length }))
@@ -113,7 +115,9 @@ export function PluginsPage({ overview, found, allSigns, busy, run, mark, start,
           </Empty>
         ) : (
           <>
-            <AgentPick agents={sizes} chosen={agent} choose={setAgent} />
+            <AgentPick agents={sizes} chosen={agent} choose={setAgent}>
+              <OwnPick things={found.plugins.map(({ id, agent }) => ({ kind: "plugin", name: id, agent }))} wanted={own.wanted} choose={own.setWanted} />
+            </AgentPick>
             {shown.length === 0 && <p className="nothing">No plugin matches.</p>}
             <PluginList
               plugins={shown}

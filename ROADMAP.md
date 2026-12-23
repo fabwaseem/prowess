@@ -56,7 +56,7 @@ Before 0.9, talk to at least ten people who use two or more agents, found throug
 - Built, not released: plugins in `prowess.toml` (M6)
 - Built, not released: own agents and folders (M9), six more agents (X2)
 - Built, not released: links that open the app (M7)
-- Search in everything installed (S5), tags (S8)
+- Built, not released: search in everything installed (S5), own tags, notes and favourites (S8)
 
 *Done when:* a new computer has the same setup after one command, and changing from one project's set to another's takes one click.
 

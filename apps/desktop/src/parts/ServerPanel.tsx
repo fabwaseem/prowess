@@ -9,6 +9,7 @@ import type { Trials } from "../useTrials";
 import { Findings } from "./Findings";
 import { Glyph } from "./Glyph";
 import { AgentIcon, Icon } from "./Icon";
+import { OwnWords, StarButton } from "./Labels";
 import { ServerTrial } from "./ServerTrial";
 import { ServerWhat } from "./ServerWhat";
 import { WorksWith } from "./WorksWith";
@@ -58,6 +59,7 @@ export function ServerPanel({ server, agents, takers, busy, ask, trials, relatio
           <p className="soft">{copies[0]!.local ? "Runs on this computer" : "Runs elsewhere"}</p>
         </div>
         <div className="panel-tools">
+          <StarButton thing={{ kind: "server", name, agent: null }} />
           <button className="ghost square" aria-label="Close details" title="Close (Esc)" onClick={close}>
             <Icon of={Cancel01Icon} size={16} />
           </button>
@@ -80,6 +82,7 @@ export function ServerPanel({ server, agents, takers, busy, ask, trials, relatio
         </button>
       </div>
 
+      <OwnWords thing={{ kind: "server", name, agent: null }} />
       {server.differs && <p className="hint">The agents have different servers under this name.</p>}
       {groups.map((group) => (
         <section key={group.map((copy) => copy.path).join()} className="server-group">

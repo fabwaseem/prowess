@@ -11,6 +11,7 @@ mod cost;
 mod desk;
 mod discover;
 mod instructions;
+mod labels;
 mod link;
 mod look;
 mod own;
@@ -651,6 +652,9 @@ fn main() {
             stop,
             report,
             link::take_link,
+            labels::labels,
+            labels::set_label,
+            labels::search_installed,
             add_own_agent,
             remove_own_agent,
             save_setup,

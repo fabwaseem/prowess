@@ -1698,6 +1698,78 @@ fn a_setup_is_saved_and_loaded() {
 }
 
 #[test]
+fn what_is_installed_is_searched_inside_and_labelled() {
+    let world = World::new();
+    world.skill(
+        "invoices",
+        "Always round to two digits.\nKey ghp_a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2\n",
+    );
+    world.commit("v1");
+    world.write("home/.local/bin/gemini", "");
+    world.write("home/.local/bin/gemini.exe", "");
+    world.write(
+        "home/.gemini/settings.json",
+        "{\"mcpServers\": {\"docs\": {\"command\": \"npx\", \"args\": [\"docs-server\"]}}}",
+    );
+    world.write(
+        "home/.claude/skills/own/SKILL.md",
+        "---\nname: own\ndescription: d\n---\nSay hello.\n",
+    );
+    let url = world.url();
+    world.json(&["install", &url, "--all", "-g", "-a", "claude", "--yes"], 0);
+
+    let grep = |words: &str| world.json(&["grep", words, "-g"], 0)["found"].clone();
+    let found = grep("TWO digits");
+    assert_eq!(found[0]["name"], "invoices");
+    assert_eq!(found[0]["named"], false);
+    assert_eq!(found[0]["lines"][0]["file"], "SKILL.md");
+    assert_eq!(found[0]["lines"][0]["text"], "Always round to two digits.");
+    assert_eq!(grep("docs-server")[0]["kind"], "server");
+    assert_eq!(grep("hello")[0]["name"], "own", "also from another tool");
+    assert_eq!(
+        grep("a1b2a1b2"),
+        serde_json::json!([]),
+        "a key is not found"
+    );
+    assert!(!grep("key ghp").to_string().contains("a1B2"));
+
+    world.json(
+        &[
+            "label",
+            "--skills",
+            "own,invoices",
+            "-g",
+            "--tag",
+            "Shop",
+            "--note",
+            "for March",
+        ],
+        0,
+    );
+    world.json(
+        &[
+            "label",
+            "--skills",
+            "own",
+            "-g",
+            "--favourite",
+            "--untag",
+            "shop",
+        ],
+        0,
+    );
+    let listed = world.json(&["label", "--tagged", "shop"], 0)["labels"].clone();
+    assert_eq!(listed.as_array().unwrap().len(), 1);
+    assert_eq!(
+        listed[0]["thing"],
+        serde_json::json!({ "kind": "skill", "name": "invoices" })
+    );
+    assert_eq!(grep("march").as_array().unwrap().len(), 2);
+    world.json(&["label", "--skills", "nope", "-g", "--favourite"], 1);
+    world.json(&["label", "--favourite"], 2);
+}
+
+#[test]
 fn a_set_is_turned_on_and_off_as_one() {
     let world = World::new();
     let state = || {

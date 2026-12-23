@@ -1,6 +1,7 @@
 // Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import type { ReactNode } from "react";
 import { AgentDrop, FEW } from "./AgentDrop";
 import { AgentIcon } from "./Icon";
 
@@ -9,15 +10,18 @@ interface Props {
   /** All of them if there is none. */
   chosen?: string;
   choose: (agent?: string) => void;
+  /** More to choose by. */
+  children?: ReactNode;
 }
 
 /** Whose things are listed. */
-export function AgentPick({ agents, chosen, choose }: Props) {
-  if (agents.length < 2) return null;
+export function AgentPick({ agents, chosen, choose, children }: Props) {
+  if (agents.length < 2) return children ? <div className="agent-pick">{children}</div> : null;
   if (agents.length > FEW) {
     return (
       <div className="agent-pick">
         <AgentDrop agents={agents} chosen={chosen} choose={choose} />
+        {children}
       </div>
     );
   }
@@ -33,6 +37,7 @@ export function AgentPick({ agents, chosen, choose }: Props) {
           {name} <small>{size.toLocaleString()}</small>
         </button>
       ))}
+      {children}
     </div>
   );
 }

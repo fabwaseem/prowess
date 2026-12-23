@@ -106,6 +106,8 @@ See [COMPATIBILITY.md](COMPATIBILITY.md).
 
 - [x] Instructions for agents, such as `AGENTS.md`: who reads which, edit, compare, share and put back, for the account or a project. Which files each agent reads is from its documentation, not from a test
 - [x] Plugins that a project needs, listed in `prowess.toml`
+- [x] One search over everything installed, also inside the files (`prowess grep`, Ctrl K)
+- [x] Own favourites, tags and notes for skills, servers and plugins
 - [x] `prowess://` links for skills, servers and plugins. They show, after a question, and never install
 - [x] Moving to another computer: a setup in a file, a folder or a private repository, without keys. Loading never replaces what is there. It goes to a user account, not into a project
 - [x] Sets: skills, MCP servers and plugins under one name, turned on and off together, for the account or a project

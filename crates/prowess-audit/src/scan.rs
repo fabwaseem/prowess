@@ -388,15 +388,46 @@ fn line_at(text: &str, at: usize) -> &str {
     text[start..end].trim()
 }
 
+fn mask(text: &str) -> std::borrow::Cow<'_, str> {
+    static MASK: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(SECRET).expect("covered by rule tests"));
+    MASK.replace_all(text, |found: &regex::Captures| {
+        let start: String = found[0].chars().take(6).collect();
+        format!("{start}…[masked]")
+    })
+}
+
+/// The part of a line around the first of these words, safe to print. Nothing
+/// if a word is missing, or is only in a key. The words are in lower case.
+pub fn excerpt(line: &str, words: &[String]) -> Option<String> {
+    /// How much is kept in front of the word.
+    const BEFORE: usize = 40;
+    let has = |text: &str| words.iter().all(|word| text.contains(word.as_str()));
+    if !has(&line.to_lowercase()) {
+        return None;
+    }
+    let masked = mask(line);
+    let masked = masked.trim();
+    let lower = masked.to_lowercase();
+    if !has(&lower) {
+        return None;
+    }
+    let first = words
+        .iter()
+        .filter_map(|word| lower.find(word.as_str()))
+        .min();
+    let at = first.map_or(0, |at| lower[..at].chars().count());
+    if at <= 2 * BEFORE {
+        return Some(present(masked));
+    }
+    let rest: String = masked.chars().skip(at - BEFORE).collect();
+    Some(format!("…{}", present(&rest)))
+}
+
 /// Makes untrusted text safe to print: no secrets, no terminal control
 /// sequences, no invisible characters, bounded length.
 fn present(text: &str) -> String {
-    static MASK: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(SECRET).expect("covered by rule tests"));
-    let masked = MASK.replace_all(text, |found: &regex::Captures| {
-        let start: String = found[0].chars().take(6).collect();
-        format!("{start}…[masked]")
-    });
+    let masked = mask(text);
     let mut out = String::new();
     for c in masked.trim().chars() {
         if out.len() >= MAX_EVIDENCE {
@@ -424,6 +455,25 @@ fn present(text: &str) -> String {
 mod tests {
     use super::*;
     use prowess_core::Limits;
+
+    #[test]
+    fn an_excerpt_is_around_the_word_and_never_shows_a_key() {
+        let words = |text: &str| -> Vec<String> { text.split(' ').map(String::from).collect() };
+        let long = format!("{} Read the PDF first", "word ".repeat(60));
+        let found = excerpt(&long, &words("pdf")).unwrap();
+        assert!(found.starts_with('…') && found.ends_with("Read the PDF first"));
+        assert_eq!(excerpt("a b", &words("a c")), None);
+
+        let key = format!("ghp_{}", "a1B2".repeat(10));
+        let line = format!("token {key}");
+        assert!(
+            !excerpt(&line, &words("token"))
+                .unwrap()
+                .contains("a1B2a1B2")
+        );
+        // Asking for a part of a key does not tell that it is there.
+        assert_eq!(excerpt(&line, &words("a1b2a1b2")), None);
+    }
 
     fn run(path: &str, bytes: &[u8]) -> Vec<Finding> {
         let mut files = FileSet::new();

@@ -171,3 +171,22 @@ dt { color: var(--soft); }
 .palette li small { margin-left: auto; }
 .palette li[aria-selected="true"] { background: var(--press); }
 .waiting { align-items: center; min-height: 35px; }
+
+.palette li b { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.palette li q { flex: 1; min-width: 0; overflow: hidden; color: var(--soft); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; quotes: none; }
+.palette li small { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.palette-wait { padding: 7px 16px 10px; color: var(--soft); font-size: 12px; }
+
+/* What the user says about a thing */
+.star { display: inline-flex; color: #d99a00; }
+.star svg path, .star-button[aria-pressed="true"] svg path { fill: currentColor; }
+.star-button[aria-pressed="true"] { color: #d99a00; }
+.tag.own { gap: 4px; }
+.tag.own button { display: inline-flex; width: auto; height: auto; min-height: 0; padding: 2px; border: 0; background: none; color: inherit; }
+.own-words { display: grid; gap: 6px; }
+.own-words > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--soft); }
+.own-words input:not([type="checkbox"]) { flex: 1; min-width: 90px; width: auto; height: 26px; padding: 0 6px; border-color: transparent; background: none; }
+.own-words textarea { width: 100%; padding: 6px 8px; border: 1px solid transparent; border-radius: 7px; background: none; font: inherit; line-height: 1.45; resize: none; field-sizing: content; max-height: 160px; }
+.own-words textarea:hover, .own-words input:not([type="checkbox"]):hover { border-color: var(--line); }
+.own-words textarea:focus, .own-words input:not([type="checkbox"]):focus { border-color: var(--line); background: var(--raised); }
+.agent-pick .topic { width: auto; margin: 0; }

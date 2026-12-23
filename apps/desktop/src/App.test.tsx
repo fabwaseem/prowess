@@ -1083,6 +1083,28 @@ test("a program that Prowess does not know is added as an agent", async () => {
   expect(asked("add_own_agent")).toEqual([{ name: "My Tool", skills: "~/.mytool/skills", variables: false }]);
 });
 
+test("tags and favourites are kept, listed and found", async () => {
+  const user = userEvent.setup();
+  const thing = { kind: "skill", name: "pdf", agent: null, on: null };
+  answers.labels = [];
+  answers.set_label = ({ label }: { label: object }) => label;
+  answers.search_installed = [{ thing, name: "pdf", lines: [{ file: "SKILL.md", line: 3, text: "Round to two digits" }], more: 0 }];
+  render(<App start="Skills" />);
+  await user.click(await screen.findByRole("button", { name: "pdf" }));
+  await user.type(await screen.findByLabelText("Add a tag"), "work{Enter}");
+  await waitFor(() => expect(asked("set_label")).toEqual([{ label: { thing, favourite: false, tags: ["work"], note: "" } }]));
+  await user.click(screen.getByRole("button", { name: "Favourite" }));
+  expect(await screen.findByRole("img", { name: "Favourite" })).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Your marks: Favourites and tags" }));
+  await user.click(await screen.findByRole("menuitem", { name: "work" }));
+  expect(screen.getByText(/^1 of /)).toBeTruthy();
+
+  await user.keyboard("{Control>}k{/Control}");
+  await user.type(await screen.findByRole("combobox", { name: /^Skill, server/ }), "two digits");
+  await user.click(await screen.findByText("Round to two digits"));
+  expect(asked("search_installed")).toEqual([{ words: "two digits" }]);
+});
+
 test("a link shows a skill only after a yes", async () => {
   const user = userEvent.setup();
   answers.take_link = { kind: "skill", source: "github:someone/skills", name: "pdf" };
