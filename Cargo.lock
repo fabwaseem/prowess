@@ -890,6 +890,7 @@ dependencies = [
  "prowess-core",
  "regex",
  "serde",
+ "serde_json",
 ]
 
 [[package]]

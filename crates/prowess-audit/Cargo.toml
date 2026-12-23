@@ -17,3 +17,6 @@ workspace = true
 prowess-core.workspace = true
 regex.workspace = true
 serde.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
