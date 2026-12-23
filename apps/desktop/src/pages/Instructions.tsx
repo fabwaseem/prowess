@@ -80,7 +80,7 @@ export function Instructions({ overview, reads, busy, run }: Props) {
       if (!open) return;
       await api.saveGuide(open.name, text, open.seen, together ? alike.map((one) => one.name) : []);
       drafts.delete(keyFor(open.name));
-      await read();
+      await Promise.all([read(), load(open.name)]);
       return "Saved. Agents read it when they start again.";
     });
   const share = () => open && void run("Looking at what the agents have", async () => setPlan(await api.planGuide(open.name)));
