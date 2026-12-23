@@ -6,6 +6,7 @@
 
 mod accepted;
 mod adopt;
+mod alike;
 mod author;
 mod catalog;
 mod context;
@@ -29,6 +30,7 @@ mod look;
 mod make_plugin;
 mod manifest;
 mod migrate;
+mod news;
 mod opinion;
 mod ops;
 mod parts_list;

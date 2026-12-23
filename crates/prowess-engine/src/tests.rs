@@ -1058,3 +1058,29 @@ fn a_setup_moves_to_another_computer() {
     assert!(again.is_empty());
     assert_eq!(again.left.len(), 1);
 }
+
+#[test]
+fn doctor_finds_skills_that_compete() {
+    let world = World::new();
+    let write = |name: &str, more: &str, text: &str| {
+        let text = format!("---\nname: {name}\n{more}description: {text}\n---\nx");
+        world.write(&format!("home/.claude/skills/{name}/SKILL.md"), &text);
+    };
+    world.write(
+        "home/.vscode/extensions/anthropic.claude-code-1.0.0/package.json",
+        "{}",
+    );
+    let about = "Writes release notes from the commits since the last tag";
+    write("notes", "", about);
+    write("release-notes", "", &format!("{about}, for a changelog"));
+    write("by-hand", "disable-model-invocation: true\n", about);
+    write(
+        "pdf",
+        "",
+        "Extracts tables and images out of scanned PDF documents",
+    );
+    let checks = world.engine.doctor(&[world.engine.user()]);
+    let found: Vec<_> = checks.iter().filter(|one| one.code == "alike").collect();
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(found[0].message.starts_with("`notes` and `release-notes`"));
+}

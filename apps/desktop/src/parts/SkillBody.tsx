@@ -1,10 +1,10 @@
 // Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { ArrowLeft01Icon, File01Icon, ShieldCheckIcon } from "@hugeicons/core-free-icons";
+import { ArrowLeft01Icon, File01Icon, MinusSignIcon, ShieldCheckIcon, Tick02Icon } from "@hugeicons/core-free-icons";
 import { useEffect, useState } from "react";
 import { bySeverity, count, type Mark } from "../api";
-import type { Details } from "../bindings";
+import type { Details, Trait } from "../bindings";
 import { Code, languageOf } from "./Code";
 import { Findings } from "./Findings";
 import { Icon } from "./Icon";
@@ -75,18 +75,48 @@ export function SkillBody({ details, read, early, mark }: Props) {
               ))}
             </ul>
           ))}
-        {tab === "Safety" &&
-          (findings.length > 0 ? (
-            <Findings of={findings.toSorted(bySeverity)} label="Findings" mark={mark} />
-          ) : (
-            <p className="clear">
-              <Icon of={ShieldCheckIcon} />
-              No known danger signs in {count(files.length, "file")}. That does not prove it is safe.
-            </p>
-          ))}
+        {tab === "Safety" && (
+          <>
+            {findings.length > 0 ? (
+              <Findings of={findings.toSorted(bySeverity)} label="Findings" mark={mark} />
+            ) : (
+              <p className="clear">
+                <Icon of={ShieldCheckIcon} />
+                No known danger signs in {count(files.length, "file")}. That does not prove it is safe.
+              </p>
+            )}
+            <Quality of={details.quality} />
+          </>
+        )}
         {tab === "Details" && <Facts details={details} />}
       </div>
     </div>
+  );
+}
+
+/** Things that anyone can check in the files. */
+function Quality({ of }: { of: Trait[] }) {
+  if (of.length === 0) return null;
+  return (
+    <section className="quality">
+      <h3>
+        How it is made{" "}
+        <span className="soft">
+          {of.filter((one) => one.good).length} of {of.length}
+        </span>
+      </h3>
+      <ul>
+        {of
+          .toSorted((a, b) => Number(a.good) - Number(b.good))
+          .map((one) => (
+            <li key={one.text} data-good={one.good || undefined}>
+              <Icon of={one.good ? Tick02Icon : MinusSignIcon} size={14} />
+              {one.text}
+            </li>
+          ))}
+      </ul>
+      <p className="soft">This says nothing about danger, or whether it helps you.</p>
+    </section>
   );
 }
 
@@ -118,7 +148,9 @@ function FileText({ path, read, early }: { path: string } & Pick<Props, "read" |
           Exactly as written
         </label>
       )}
-      {readable && !plain ? <Markdown text={text} /> : (
+      {readable && !plain ? (
+        <Markdown text={text} />
+      ) : (
         <pre className="file" tabIndex={0}>
           <Code text={text} language={languageOf(path)} />
         </pre>

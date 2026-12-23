@@ -93,6 +93,8 @@ export const api = {
   inspect: (source: string, path: string) => invoke<Details>("inspect", { source, path }),
   glance: (source: string, path: string) => invoke<string | null>("glance", { source, path }),
   readInspected: (path: string) => invoke<string>("read_inspected", { path }),
+  /** The titles of the changes in an update. Asks its source. */
+  news: (id: number, name: string) => invoke<string[]>("news", { id, name }),
   compare: (id: number, name: string, path: string) => invoke<DiffLine[]>("compare", { id, name, path }),
   project: () => invoke<ProjectView | null>("project"),
   startProjectFile: () => invoke<string[]>("start_project_file"),

@@ -146,6 +146,11 @@ fn read_inspected(desk: State<'_, Desk>, path: String) -> Answer<String> {
 }
 
 #[tauri::command(async)]
+fn news(desk: State<'_, Desk>, id: u32, name: String) -> Answer<Vec<String>> {
+    desk.news(id, &name)
+}
+
+#[tauri::command(async)]
 fn compare(desk: State<'_, Desk>, id: u32, name: String, path: String) -> Answer<Vec<DiffLine>> {
     desk.compare(id, &name, &path)
 }
@@ -679,6 +684,7 @@ fn main() {
             glance,
             read_inspected,
             compare,
+            news,
             project,
             start_project_file,
             recent,

@@ -4,13 +4,14 @@
 //! Explains why things may not work, most of all: which copy of a skill will
 //! an agent actually load?
 
+use crate::alike::alike;
 use crate::context::{Engine, ScopeContext};
 use crate::inventory::{TargetState, all_dirs};
 use crate::links::is_dead;
 use crate::ops::parallel;
 use crate::plan::display_path;
 use prowess_agents::{Agent, Precedence, Scope, detect, find_program};
-use prowess_core::{SKILL_FILE, Skill};
+use prowess_core::{Listed, SKILL_FILE, Skill};
 use prowess_servers::Link;
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
@@ -216,7 +217,65 @@ impl Engine {
                 checks.extend(explain_copies(agent, &name, &copies.collect::<Vec<_>>()));
             }
         }
+        let agents: Vec<_> = found.iter().map(|d| d.agent).collect();
+        checks.extend(self.check_alike(&agents, contexts));
         checks
+    }
+
+    /// Skills that compete for the same requests.
+    fn check_alike(&self, agents: &[&Agent], contexts: &[ScopeContext]) -> Vec<Check> {
+        let mut pairs: BTreeMap<(String, String), Vec<&str>> = BTreeMap::new();
+        let plugins: Vec<_> = contexts
+            .last()
+            .map(|context| self.plugins(context).plugins)
+            .unwrap_or_default();
+        for agent in agents {
+            let mut skills: BTreeMap<String, String> = BTreeMap::new();
+            let mut add = |root: &Path, before: &str| {
+                for entry in std::fs::read_dir(root).into_iter().flatten().flatten() {
+                    let Ok(bytes) = std::fs::read(entry.path().join(SKILL_FILE)) else {
+                        continue;
+                    };
+                    // One that only a person starts competes with nobody.
+                    let folder = entry.file_name().to_string_lossy().into_owned();
+                    if let Ok(skill) = Skill::parse(&bytes)
+                        && !Listed::read(&bytes, &folder).hidden
+                    {
+                        skills
+                            .entry(format!("{before}{folder}"))
+                            .or_insert(skill.description);
+                    }
+                }
+            };
+            for context in contexts {
+                for dir in agent.dirs(context.scope) {
+                    let root = context.env.resolve(context.scope, &context.base, dir);
+                    add(&root, "");
+                }
+            }
+            for plugin in &plugins {
+                if let Some(path) = &plugin.path
+                    && plugin.enabled
+                    && plugin.agent == agent.id
+                {
+                    add(&path.join("skills"), &format!("{}:", plugin.name));
+                }
+            }
+            let skills: Vec<_> = skills.into_iter().collect();
+            for (first, second) in alike(&skills) {
+                let pair = (skills[first].0.clone(), skills[second].0.clone());
+                pairs.entry(pair).or_default().push(agent.name);
+            }
+        }
+        let say = |((one, other), agents): ((String, String), Vec<&str>)| {
+            let message = format!(
+                "`{one}` and `{other}` are described almost alike, so an agent may start the wrong one ({})",
+                agents.join(", ")
+            );
+            let fix = "turn off the one you do not need";
+            check(CheckLevel::Info, "alike", message, Some(fix))
+        };
+        pairs.into_iter().map(say).collect()
     }
 
     fn check_scope(&self, context: &ScopeContext, checks: &mut Vec<Check>) {

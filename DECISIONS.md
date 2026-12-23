@@ -79,6 +79,7 @@ Newest last. Changing one means adding an entry that replaces it.
 | D-073 | A server with keys in the system's safe is started through `prowess with-keys`, and its real command stays in the agent's file | Agents cannot read the safe themselves, and policies, checks and people still see what is started. Only our own program is believed to do that | The server needs Prowess, and its keys have to be written back before Prowess is removed |
 | D-074 | Moving keys into the safe cannot be undone through the history, only with `--back`, and deletes older changes that have the key in them | Else the key stays in a file, only in another one | Those older changes can no longer be undone |
 | D-075 | A model is asked only by hand, reads without tools, and what it says never counts as a finding, for a policy or for `doctor` | The text it reads may be written to fool it, and it costs money or sends text online | Nobody is warned by a model by itself |
+| D-076 | Quality is a list of things that are so or not so, with a count, and stands beside the findings | One number hides its reasons and would be read as trust | Two skills with the same count can be very different |
 
 ## Differences from the original brief
 

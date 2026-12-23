@@ -47,7 +47,11 @@ export type Details = { description: string | null, license: string | null, requ
 /**
  * The branch, tag or range it follows.
  */
-follows: string | null, commit: string | null, folder: string | null, files: Array<FileRow>, findings: Array<FindingView>, };
+follows: string | null, commit: string | null, folder: string | null, files: Array<FileRow>, findings: Array<FindingView>, 
+/**
+ * How carefully it is made. Says nothing about danger.
+ */
+quality: Array<Trait>, };
 
 export type FileRow = { path: string, bytes: number, };
 
@@ -668,6 +672,8 @@ export type MadePlugin = {
  * Environment variables that whoever installs it has to set.
  */
 needs: Array<string>, notes: Array<string>, };
+
+export type Trait = { good: boolean, text: string, };
 
 export type KeptView = { agent: string, 
 /**

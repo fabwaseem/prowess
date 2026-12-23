@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { Alert02Icon, ShieldBanIcon } from "@hugeicons/core-free-icons";
-import { useState } from "react";
-import { count, plainSource } from "../api";
+import { useEffect, useState } from "react";
+import { api, count, plainSource } from "../api";
 import type { AgentRow, ItemView, PlanView, ServerPlanView } from "../bindings";
 import { Compare } from "./Compare";
 import { Dialog } from "./Dialog";
@@ -48,7 +48,11 @@ export function PlanReview({ plan, agents, apply, cancel }: Props) {
   const removes = verb === "Remove";
 
   return (
-    <Dialog wide={plan.items.some((item) => item.action === "update")} title={allowed ? "Review the changes" : "Nothing can be changed"} close={cancel}>
+    <Dialog
+      wide={plan.items.some((item) => item.action === "update")}
+      title={allowed ? "Review the changes" : "Nothing can be changed"}
+      close={cancel}
+    >
       {(leave) => (
         <>
           <div className="plan">
@@ -64,8 +68,8 @@ export function PlanReview({ plan, agents, apply, cancel }: Props) {
           </div>
           {allowed && plan.critical.length > 0 && (
             <label className="consent">
-              <input type="checkbox" checked={accepted} onChange={() => setAccepted(!accepted)} />I have read the
-              critical findings in {plan.critical.join(", ")} and want this anyway
+              <input type="checkbox" checked={accepted} onChange={() => setAccepted(!accepted)} />I have read the critical findings in{" "}
+              {plan.critical.join(", ")} and want this anyway
             </label>
           )}
           <footer>
@@ -84,6 +88,30 @@ export function PlanReview({ plan, agents, apply, cancel }: Props) {
         </>
       )}
     </Dialog>
+  );
+}
+
+/** What its authors wrote about their changes, if its source tells. */
+function News({ plan, name }: { plan: number; name: string }) {
+  const [titles, setTitles] = useState<string[]>([]);
+  useEffect(() => {
+    let current = true;
+    // It is only an extra: the changes themselves are shown below.
+    api.news(plan, name).then(
+      (found) => current && setTitles(found),
+      () => {},
+    );
+    return () => {
+      current = false;
+    };
+  }, [plan, name]);
+  if (titles.length === 0) return null;
+  return (
+    <ul className="news" aria-label={`What is new in ${name}`}>
+      {titles.map((title, index) => (
+        <li key={index}>{title}</li>
+      ))}
+    </ul>
   );
 }
 
@@ -147,6 +175,7 @@ function Item({ plan, item, agents }: { plan: number; item: ItemView; agents: Ag
             {folder}/{item.name}
           </code>
         ))}
+        {item.action === "update" && <News plan={plan} name={item.name} />}
         {item.action === "update" && files.length > 0 && (
           <div className="changed-files">
             {files.map(([kind, file]) => (

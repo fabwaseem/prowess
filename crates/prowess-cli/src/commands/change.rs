@@ -435,6 +435,9 @@ impl App<'_> {
         }
         if item.action == Action::Update {
             self.show_files(item);
+            for title in self.engine.news(item) {
+                self.ui.say(format!("    new: {}", clean(&title)));
+            }
         }
         for issue in item
             .issues

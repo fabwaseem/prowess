@@ -38,6 +38,7 @@ const details: Details = {
   description: "Reads PDF files.", license: "MIT", requires: null, allowedTools: null, follows: "^1", commit: "abc",
   folder: "C:/x", files: [{ path: "SKILL.md", bytes: 10 }],
   findings: [{ id: null, accepted: false, severity: "high", title: "Runs a download", place: "a.sh:1", evidence: "curl | sh", advice: "Read it." }],
+  quality: [{ good: true, text: "Says what it does" }, { good: false, text: "Names no licence" }],
 };
 
 const scanned: Scanned = {
@@ -221,6 +222,7 @@ test("details show the findings and open a file", async () => {
   expect(await within(panel).findByText("Reads PDF files.")).toBeTruthy();
   await user.click(within(panel).getByRole("tab", { name: /Safety/ }));
   expect(within(panel).getByText("curl | sh")).toBeTruthy();
+  expect(within(panel).getByText("1 of 2")).toBeTruthy();
   await user.click(within(panel).getByRole("tab", { name: /Instructions/ }));
   // Shown as text, never as part of the page.
   expect(await screen.findByText(/<img src=x/)).toBeTruthy();
@@ -1357,6 +1359,17 @@ test("a set becomes a plugin", async () => {
   await user.click(go);
   expect(await screen.findByText(/has to set NOTES_TOKEN/)).toBeTruthy();
   expect(asked("make_plugin")).toEqual([{ recipe: { name: "my-writing", description: "Texts", skills: ["tone"], servers: ["notes"], author: "", license: "" } }]);
+});
+
+test("an update shows what its authors wrote", async () => {
+  const user = userEvent.setup();
+  answers.news = ["Explain tables", "Fix a typo"];
+  answers.plan = { ...plan, items: [{ ...plan.items[0]!, action: "update", from: "v1", to: "v2", changed: ["SKILL.md"] }] };
+  render(<App start="Skills" />);
+  await user.click(await screen.findByRole("button", { name: "pdf" }));
+  await user.click(await screen.findByRole("button", { name: "Update" }));
+  const list = await screen.findByRole("list", { name: /What is new in/ });
+  expect(within(list).getAllByRole("listitem").map((one) => one.textContent)).toEqual(["Explain tables", "Fix a typo"]);
 });
 
 test("a model is asked only after it was shown what it would read", async () => {

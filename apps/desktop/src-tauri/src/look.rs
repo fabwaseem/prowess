@@ -6,9 +6,9 @@
 
 use crate::accepted::skill_findings;
 use crate::desk::{Answer, Desk, display, say};
-use crate::view::{Details, DiffLine, FileRow, FindingView, Health, Rules, Scanned, Update};
+use crate::view::{Details, DiffLine, FileRow, FindingView, Health, Rules, Scanned, Trait, Update};
 use prowess_audit::audit;
-use prowess_core::{FileSet, Limits, SKILL_FILE, Skill};
+use prowess_core::{FileSet, Limits, SKILL_FILE, Skill, quality};
 use prowess_engine::{Accepted, LockEntry, ScopeContext};
 use similar::{ChangeTag, TextDiff};
 use std::collections::{BTreeMap, HashMap};
@@ -228,6 +228,21 @@ impl Desk {
         Ok(difference(&side(&old)?, &side(new)?))
     }
 
+    /// What the authors of an update say about it.
+    pub fn news(&self, id: u32, name: &str) -> Answer<Vec<String>> {
+        let item = {
+            let state = self.state();
+            let pending = state.pending.as_ref();
+            let (_, plan, _) = pending
+                .filter(|(pending, ..)| *pending == id)
+                .ok_or("this plan is no longer current; make a new one")?;
+            plan.items.iter().find(|item| item.name == name).cloned()
+        };
+        let titles = item.map(|item| self.engine.news(&item));
+        let titles = titles.unwrap_or_default().into_iter();
+        Ok(titles.map(|title| visible(&title)).collect())
+    }
+
     /// Asks the sources what is new. Changes nothing.
     pub fn updates(&self) -> Answer<Vec<Update>> {
         let context = self.context()?;
@@ -344,6 +359,13 @@ fn describe(files: &FileSet, findings: Vec<FindingView>) -> Details {
             })
             .collect(),
         findings,
+        quality: quality(files, None)
+            .into_iter()
+            .map(|one| Trait {
+                good: one.good,
+                text: one.text.into(),
+            })
+            .collect(),
     }
 }
 

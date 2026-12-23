@@ -561,3 +561,12 @@ div.nothing { display: grid; justify-items: center; gap: 12px; }
 /* What a link names */
 .linked { display: grid; gap: 8px; padding: 0 20px 18px; }
 .linked code { overflow-wrap: anywhere; }
+
+.news { margin: 6px 0; padding-left: 18px; list-style: disc; }
+.quality { margin-top: 20px; }
+.quality h3 { margin-bottom: 8px; font-size: 13.5px; }
+.quality h3 span { font-weight: 400; }
+.quality ul { display: grid; gap: 5px; margin-bottom: 8px; }
+.quality li { display: flex; align-items: center; gap: 8px; }
+.quality li svg { flex: none; color: var(--amber-edge); }
+.quality li[data-good] svg { color: var(--good); }

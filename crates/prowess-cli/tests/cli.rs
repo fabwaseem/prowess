@@ -186,8 +186,10 @@ fn whole_life_of_a_skill() {
     world.commit("v1.1.0");
     let checks = world.json(&["outdated"], 5);
     assert_eq!(checks["skills"][0]["state"], "available");
-    let data = world.json(&["update", "--yes"], 0);
-    assert_eq!(data["change"], 2);
+    let run = world.run(&["update", "--yes"]);
+    assert_eq!(run.code, 0, "{}", run.err);
+    let said = run.out + &run.err;
+    assert!(said.contains("new: "), "titles of the changes: {said}");
     assert!(read(&installed).ends_with("two\n"));
 
     assert_eq!(world.run(&["rollback", "--yes"]).code, 0);

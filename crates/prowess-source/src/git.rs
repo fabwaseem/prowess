@@ -22,6 +22,8 @@ use std::time::Duration;
 /// stalled ones after 30 seconds, see `http.lowSpeedTime` below.
 const NETWORK_TIMEOUT: Duration = Duration::from_secs(900);
 /// A file in a cache repository: the commit and depth of the history it has.
+/// How many commits back it looks for what is new.
+const RECENT: usize = 100;
 const HISTORY_MARK: &str = "prowess-history";
 /// The newest commit, until files are downloaded.
 const HEAD_REF: &str = "refs/prowess/head";
@@ -443,6 +445,41 @@ impl Git {
         let args = ["--filter=blob:none", &depth, "origin", head];
         self.download(repo, &args, None, "download the history")?;
         fs::write(&mark, done).map_err(|source| SourceError::Io { path: mark, source })
+    }
+
+    /// The titles of the commits after `from` up to `to` that changed the
+    /// folder `path`, the newest first. Empty if `from` is not in the recent
+    /// history of `to`.
+    pub fn titles(
+        &self,
+        url: &str,
+        from: &str,
+        to: &str,
+        path: &str,
+        most: usize,
+    ) -> Result<Vec<String>, SourceError> {
+        let repo = self.fetch(url, to)?;
+        self.deepen(&repo, to, RECENT)?;
+        let action = "read the history";
+        let mut before = self.command(Some(&repo));
+        before.args(["merge-base", "--is-ancestor", from, to]);
+        if self.run(&mut before, action, None, LOCAL_TIMEOUT).is_err() {
+            return Ok(Vec::new());
+        }
+        let mut log = self.command(Some(&repo));
+        let (max, range) = (format!("--max-count={most}"), format!("{from}..{to}"));
+        log.args(["log", "--no-merges", "--format=%s", &max, &range, "--"]);
+        if !path.is_empty() {
+            log.arg(format!(":(literal){path}"));
+        }
+        let titles = self.run(&mut log, action, None, LOCAL_TIMEOUT)?;
+        let titles = String::from_utf8_lossy(&titles);
+        Ok(titles
+            .lines()
+            .map(str::trim)
+            .filter(|title| !title.is_empty())
+            .map(String::from)
+            .collect())
     }
 
     fn search(

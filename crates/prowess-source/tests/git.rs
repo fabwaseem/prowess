@@ -182,6 +182,25 @@ fn versions_resolve_and_old_commits_stay_available() {
 }
 
 #[test]
+fn tells_what_changed_in_a_skill() {
+    let repo = Repo::new(&[("s/SKILL.md", &skill("s"))]);
+    let first = repo.up(&["rev-parse", "HEAD"]);
+    repo.commit(&[("s/a.txt", "x")]);
+    repo.up(&["commit", "--amend", "-m", "Explain tables"]);
+    repo.commit(&[("other/b.txt", "x")]);
+    repo.up(&["commit", "--amend", "-m", "Not in it"]);
+    let last = repo.up(&["rev-parse", "HEAD"]);
+    let titles = |from: &str, to: &str, path| {
+        let titles = repo.git.titles(&repo.url(), from, to, path, 9);
+        titles.unwrap()
+    };
+    assert_eq!(titles(&first, &last, "s"), ["Explain tables"]);
+    assert_eq!(titles(&first, &last, ""), ["Not in it", "Explain tables"]);
+    assert_eq!(titles(&last, &first, "s"), Vec::<String>::new());
+    assert_eq!(titles(&"0".repeat(40), &last, "s"), Vec::<String>::new());
+}
+
+#[test]
 fn links_are_followed_only_inside_the_skill() {
     let repo = Repo::new(&[
         ("s/SKILL.md", &skill("s")),

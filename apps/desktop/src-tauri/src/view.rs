@@ -122,6 +122,15 @@ pub struct Details {
     pub folder: Option<String>,
     pub files: Vec<FileRow>,
     pub findings: Vec<FindingView>,
+    /// How carefully it is made. Says nothing about danger.
+    pub quality: Vec<Trait>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct Trait {
+    pub good: bool,
+    pub text: String,
 }
 
 #[derive(Debug, Clone, Serialize, TS)]
@@ -755,6 +764,7 @@ mod tests {
             OpinionView::decl(&config),
             crate::own::PluginRecipe::decl(&config),
             crate::own::MadePlugin::decl(&config),
+            Trait::decl(&config),
             KeptView::decl(&config),
             crate::servers::SafeKeys::decl(&config),
             TraceView::decl(&config),

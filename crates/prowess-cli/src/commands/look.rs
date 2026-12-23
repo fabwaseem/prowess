@@ -10,7 +10,7 @@ use crate::failure::{Failure, Outcome};
 use crate::ui::{BOLD, DIM, GREEN, YELLOW, clean, count, paint, path};
 use prowess_agents::{Evidence, OwnAgent, detect};
 use prowess_audit::audit;
-use prowess_core::{SKILL_FILE, Skill, validate};
+use prowess_core::{SKILL_FILE, Skill, quality, validate};
 use prowess_engine::{EngineError, Fetched, Selection};
 use prowess_source::{Candidate, SourceSpec};
 use serde_json::json;
@@ -196,14 +196,9 @@ impl App<'_> {
             .load(&candidate.path)
             .map_err(EngineError::from)?;
         let findings = audit(&files);
-        let issues = validate(
-            &files,
-            candidate
-                .path
-                .rsplit('/')
-                .next()
-                .filter(|name| !name.is_empty()),
-        );
+        let folder = candidate.path.rsplit('/').next();
+        let folder = folder.filter(|name| !name.is_empty());
+        let issues = validate(&files, folder);
         self.ui.data(paint(
             BOLD,
             clean(candidate.name().unwrap_or(&candidate.path)),
@@ -228,6 +223,13 @@ impl App<'_> {
             self.ui
                 .data(format!("  {:>8}  {}", entry.bytes.len(), clean(file)));
         }
+        let made = quality(&files, folder);
+        let good = made.iter().filter(|one| one.good).count();
+        self.ui
+            .data(format!("  made with care: {good} of {}", made.len()));
+        for one in made.iter().filter(|one| !one.good) {
+            self.ui.data(format!("    {}", one.text));
+        }
         for issue in &issues {
             self.ui.data(format!(
                 "  {} {}",
@@ -247,6 +249,7 @@ impl App<'_> {
         skill["checksum"] = json!(files.checksum());
         skill["findings"] = json!(findings);
         skill["issues"] = json!(issues);
+        skill["quality"] = json!(made);
         Outcome::ok(json!({ "source": source, "revision": fetched.revision(), "skills": [skill] }))
     }
 
