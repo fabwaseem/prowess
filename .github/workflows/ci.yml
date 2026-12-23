@@ -23,7 +23,44 @@ env:
   RUSTFLAGS: -D warnings
 
 jobs:
+  # A push that changes only the website does not need the tests of the app.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      app: ${{ steps.find.outputs.app }}
+      site: ${{ steps.find.outputs.site }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: node scripts/notices.mjs --check
+      # Since the last push that passed, not the last push: a release follows
+      # each pass, and must not contain a change that failed or was skipped.
+      - name: What has changed?
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            BASE=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // ""')
+          fi
+          app=true site=true
+          if [ -n "$BASE" ] && files=$(git diff --name-only --no-renames "$BASE...HEAD"); then
+            grep -qv '^site/' <<< "$files" || app=false
+            grep -qE '^(site/|\.github/workflows/ci\.yml$)' <<< "$files" || site=false
+          fi
+          echo "app=$app site=$site, compared with ${BASE:-nothing}" | tee -a "$GITHUB_STEP_SUMMARY"
+          { echo "app=$app"; echo "site=$site"; } >> "$GITHUB_OUTPUT"
+
   test:
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -40,6 +77,8 @@ jobs:
 
   # Installs, switches and removes a made-up plugin with the real programs.
   agents:
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -57,6 +96,8 @@ jobs:
           PROWESS_NEEDS_AGENTS: "1"
 
   lint:
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -65,11 +106,12 @@ jobs:
           persist-credentials: false
       - run: rustup show active-toolchain || rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - run: node scripts/notices.mjs --check
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --locked
 
   site:
+    needs: changes
+    if: needs.changes.outputs.site == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -89,6 +131,8 @@ jobs:
 
   # Not on macOS: its machines are scarce, and the engine is tested there above.
   desktop:
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -121,6 +165,8 @@ jobs:
         working-directory: apps/desktop/src-tauri
 
   minimum-rust:
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -131,6 +177,8 @@ jobs:
       - run: cargo +1.89 check --workspace --locked
 
   dependencies:
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -142,6 +190,8 @@ jobs:
 
   # The action that other repositories use, with the newest release.
   action:
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     strategy:
       matrix:
         os: [ubuntu-latest, windows-latest]
