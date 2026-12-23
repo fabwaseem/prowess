@@ -38,7 +38,8 @@
     "targets": [
       "nsis",
       "dmg",
-      "deb"
+      "deb",
+      "rpm"
     ],
     "publisher": "Waseem Anjum",
     "copyright": "Copyright (c) 2026 Waseem Anjum",
@@ -71,6 +72,12 @@
           "libwebkit2gtk-4.1-0 (>= 2.44)"
         ],
         "section": "devel"
+      },
+      "rpm": {
+        "depends": [
+          "git",
+          "webkit2gtk4.1"
+        ]
       }
     }
   }

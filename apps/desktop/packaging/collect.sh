@@ -8,7 +8,7 @@ set -euo pipefail
 from=$1 to=$2
 mkdir -p "$to"
 shopt -s nullglob
-mv "$from"/nsis/*-setup.exe* "$from"/deb/*.deb* "$from"/dmg/*.dmg "$to"/ 2>/dev/null || true
+mv "$from"/nsis/*-setup.exe* "$from"/deb/*.deb* "$from"/rpm/*.rpm* "$from"/dmg/*.dmg "$to"/ 2>/dev/null || true
 for file in "$from"/macos/*.app.tar.gz*; do
   image=("$to"/*.dmg)
   name=$(basename "${image[0]}" .dmg)

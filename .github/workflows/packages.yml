@@ -40,10 +40,11 @@ jobs:
       matrix:
         include:
           # The oldest Ubuntu that has the web view, so that it also runs on newer ones.
-          - { os: ubuntu-22.04, bundle: deb, platform: linux-x86_64 }
-          - { os: ubuntu-22.04-arm, bundle: deb, platform: linux-aarch64 }
+          - { os: ubuntu-22.04, bundle: "deb,rpm", platform: linux-x86_64 }
+          - { os: ubuntu-22.04-arm, bundle: "deb,rpm", platform: linux-aarch64 }
           - { os: macos-latest, bundle: "app,dmg", platform: darwin-aarch64 }
           - { os: windows-latest, bundle: nsis, platform: windows-x86_64 }
+          - { os: windows-11-arm, bundle: nsis, platform: windows-aarch64 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     defaults:
@@ -112,6 +113,9 @@ jobs:
       - name: Try it on Linux
         if: runner.os == 'Linux'
         run: bash packaging/try-linux.sh dist-packages/*.deb shots
+      - name: Try it on Fedora
+        if: runner.os == 'Linux'
+        run: bash packaging/try-fedora.sh dist-packages/*.rpm shots
       - name: Try it on macOS
         if: runner.os == 'macOS'
         run: bash packaging/try-macos.sh dist-packages/*.dmg shots
@@ -127,7 +131,7 @@ jobs:
           $site = "$env:RUNNER_TEMP\0.0.2"
           $base = 'http://127.0.0.1:8377'
           # Through cmd, because Windows PowerShell writes UTF-16.
-          cmd /c "node packaging\manifest.mjs 0.0.2 `"$site`" $base windows-x86_64 > `"$site\good.json`""
+          cmd /c "node packaging\manifest.mjs 0.0.2 `"$site`" $base ${{ matrix.platform }} > `"$site\good.json`""
           $file = (Get-Item "$site\*-setup.exe").Name
           # The right signature for a file that was changed afterwards.
           Copy-Item "$site\$file" "$site\changed.exe"

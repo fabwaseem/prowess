@@ -14,9 +14,13 @@ import { fileURLToPath } from "node:url";
 /** The file each kind of computer downloads. */
 const PLATFORMS = {
   "windows-x86_64": /_x64-setup\.exe$/,
+  "windows-aarch64": /_arm64-setup\.exe$/,
   "darwin-aarch64": /_aarch64\.app\.tar\.gz$/,
   "linux-x86_64": /_amd64\.deb$/,
   "linux-aarch64": /_arm64\.deb$/,
+  // An app that came as .rpm looks for these first.
+  "linux-x86_64-rpm": /\.x86_64\.rpm$/,
+  "linux-aarch64-rpm": /\.aarch64\.rpm$/,
 };
 
 /** The part of a changelog about one version. */
@@ -30,7 +34,7 @@ export function notes(changelog, version) {
 export function manifest({ version, files, read, base, text, wanted = Object.keys(PLATFORMS), now = new Date() }) {
   const platforms = {};
   for (const platform of wanted) {
-    const found = files.filter((file) => PLATFORMS[platform].test(file) && file.includes(`_${version}_`));
+    const found = files.filter((file) => PLATFORMS[platform].test(file) && (file.includes(`_${version}_`) || file.includes(`-${version}-1.`)));
     if (found.length !== 1) throw new Error(`expected one package for ${platform}, found ${found.length}`);
     const signature = read(`${found[0]}.sig`).trim();
     if (!signature) throw new Error(`${found[0]} is not signed`);
