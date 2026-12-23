@@ -88,12 +88,13 @@ fn with(list: &str, folder: &str) -> String {
     if list.split(';').any(|known| is_same(known, folder)) {
         return list.into();
     }
-    let gap = if list.is_empty() || list.ends_with(';') {
-        ""
-    } else {
-        ";"
-    };
-    format!("{list}{gap}{folder}")
+    // Whether it ends with a mark stays as it is, so that removing the folder
+    // gives back exactly what was there.
+    match list {
+        "" => folder.into(),
+        list if list.ends_with(';') => format!("{list}{folder};"),
+        list => format!("{list};{folder}"),
+    }
 }
 
 fn without(list: &str, folder: &str) -> String {
@@ -115,7 +116,9 @@ mod tests {
         assert_eq!(without(&new, r"C:\Apps\Prowess"), LIST);
         assert_eq!(without(LIST, r"C:\Apps\Prowess"), LIST);
         assert_eq!(with("", r"C:\P"), r"C:\P");
-        assert_eq!(with("a;", "b"), "a;b");
+        assert_eq!(with("a;", "b"), "a;b;");
+        assert_eq!(without("a;b;", "b"), "a;");
+        assert_eq!(without("b", "b"), "");
     }
 
     #[test]
