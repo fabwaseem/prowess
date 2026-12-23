@@ -1,0 +1,5 @@
+.strip { display: flex; overflow: hidden; padding: 36px 0; mask: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); }
+.strip ul { display: flex; flex: none; animation: pass 80s linear infinite; }
+.strip:hover ul, :global([data-paused]) .strip ul { animation-play-state: paused; }
+.strip li { display: flex; align-items: center; gap: 12px; padding-right: 48px; font-size: 18px; font-weight: 550; font-stretch: 106%; white-space: nowrap; color: #34485c; }
+@keyframes pass { to { transform: translateX(-100%); } }

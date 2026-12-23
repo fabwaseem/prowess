@@ -1,0 +1,16 @@
+.gallery { display: grid; justify-items: center; gap: 20px; }
+.tabs { display: flex; max-width: 100%; padding: 5px; overflow-x: auto; border-radius: 15px; background: #e4ecf4; }
+.tabs button { position: relative; min-height: 46px; padding: 0 22px; border: 0; border-radius: 11px; background: none; font-weight: 600; color: var(--soft); white-space: nowrap; transition: color 0.2s; }
+.tabs button:hover, .tabs [aria-selected="true"] { color: var(--ink); }
+.tabs span { position: relative; }
+.here { position: absolute; inset: 0; border-radius: 11px; background: #fff; box-shadow: var(--shadow); }
+.text { max-width: 60ch; color: var(--soft); text-align: center; text-wrap: balance; }
+.stage { position: relative; display: grid; width: 100%; margin-top: 12px; padding: 56px 6.5% 0; overflow: hidden; border-radius: 28px; background: radial-gradient(circle, rgb(23 50 77 / 0.13) 2.5px, transparent 3px) center top / 28px 28px, linear-gradient(#c9e0f3, #e9f2fa); }
+.shot { grid-area: 1 / 1; }
+.shot img { border-radius: 14px 14px 0 0; box-shadow: var(--lift); }
+@media (max-width: 760px) {
+  .tabs button { padding: 0 15px; }
+  .text { min-height: 3.2em; }
+  .stage { padding: 24px 0 0 20px; border-radius: 20px; }
+  .shot img { width: 720px; max-width: none; }
+}

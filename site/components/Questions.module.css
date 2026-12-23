@@ -1,0 +1,7 @@
+.split { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 6fr); gap: 48px 80px; }
+.head { position: sticky; top: 120px; display: grid; align-self: start; justify-items: start; gap: 14px; }
+.one { padding: 26px 0; border-bottom: 1px solid var(--line); }
+.one:first-child { padding-top: 0; }
+.one h3 { font-size: 20px; }
+.one p { max-width: 64ch; margin-top: 8px; color: var(--soft); }
+@media (max-width: 860px) { .split { grid-template-columns: minmax(0, 1fr); } .head { position: static; } }

@@ -1,0 +1,16 @@
+.open { display: inline-flex; align-items: center; gap: 10px; min-width: 48px; min-height: 48px; padding: 0 14px; border: 0; border-radius: 12px; background: none; color: var(--soft); transition: background 0.2s; }
+.open:hover { background: var(--mist); color: var(--ink); }
+.open kbd { padding: 2px 7px; border: 1px solid var(--line); border-radius: 6px; font-size: 12px; }
+.dialog { width: min(620px, 100% - 32px); max-height: min(560px, 80svh); margin: 12svh auto auto; padding: 0; overflow: hidden; border: 0; border-radius: 20px; color: var(--ink); box-shadow: var(--lift); }
+.dialog[open] { animation: drop 0.25s var(--out); }
+.dialog::backdrop { background: rgb(15 35 55 / 0.45); }
+@keyframes drop { from { opacity: 0; transform: translateY(-14px) scale(0.98); } }
+.field { display: flex; align-items: center; gap: 14px; height: 64px; padding: 0 22px; border-bottom: 1px solid var(--line); }
+.field input { width: 100%; border: 0; outline: 0; background: none; font-size: 18px; }
+.dialog ul { max-height: min(440px, 80svh - 100px); padding: 10px; overflow-y: auto; }
+.dialog li { display: flex; align-items: center; gap: 14px; min-height: 48px; padding: 0 14px; border-radius: 11px; font-weight: 550; cursor: pointer; }
+.dialog li[aria-selected="true"] { background: #fff1cf; }
+.dialog small { margin-left: auto; font-size: 13px; font-weight: 400; color: var(--soft); }
+.code { font: 14px var(--mono), monospace; }
+.none { padding: 24px; color: var(--soft); }
+@media (max-width: 1040px) { .open kbd { display: none; } }

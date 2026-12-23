@@ -1,0 +1,14 @@
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 28px; }
+.filters button { display: inline-flex; align-items: center; gap: 9px; min-height: 46px; padding: 0 18px; border: 1px solid var(--line); border-radius: 12px; background: #fff; font-weight: 600; transition: background 0.2s, border-color 0.2s; }
+.filters button:hover { border-color: var(--blue); }
+.filters span { font-weight: 400; color: var(--soft); }
+.filters [aria-pressed="true"] { border-color: var(--navy); background: var(--navy); color: #fff; }
+.filters [aria-pressed="true"] span { color: #bdd2e3; }
+.filters p { flex: 1 1 340px; margin-left: 10px; font-size: 15px; line-height: 1.45; color: var(--soft); }
+.agents { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px; min-height: 734px; align-content: start; }
+.agents li { display: grid; place-content: center; justify-items: center; gap: 14px; height: 135px; border-radius: 18px; background: var(--mist); font-size: 15px; font-weight: 550; text-align: center; transition: background 0.25s, box-shadow 0.25s; }
+.agents li img { transition: transform 0.35s var(--out); }
+.agents li:hover { background: #fff; box-shadow: var(--shadow), 0 0 0 1px var(--line); }
+.agents li:hover img { transform: scale(1.22); }
+@media (max-width: 1000px) { .agents { grid-template-columns: repeat(5, minmax(0, 1fr)); min-height: 0; } }
+@media (max-width: 760px) { .agents { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .agents li { height: 108px; font-size: 13px; gap: 10px; } .filters p { margin-left: 0; } }

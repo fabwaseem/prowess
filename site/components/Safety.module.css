@@ -1,0 +1,26 @@
+.card { overflow: hidden; border-radius: 22px; background: #fff; box-shadow: var(--lift); }
+.names { display: flex; gap: 4px; padding: 10px; overflow-x: auto; border-bottom: 1px solid var(--line); }
+.names button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 10px; background: none; font-weight: 600; color: var(--soft); white-space: nowrap; transition: background 0.2s, color 0.2s; }
+.names button:hover { background: var(--mist); color: var(--ink); }
+.names [aria-pressed="true"] { background: #e4ecf4; color: var(--ink); }
+.code { position: relative; min-height: 270px; padding: 20px 0; overflow: hidden; font: 15px/2 var(--mono), monospace; }
+.code p { display: grid; grid-template-columns: 60px 1fr; padding-right: 26px; transition: background 0.3s, color 0.3s; }
+.code i { padding-right: 20px; font-style: normal; text-align: right; color: #73869a; }
+.code span { overflow-wrap: anywhere; }
+.code [data-hit], .code [data-hit] i { background: var(--bad-wash); color: var(--bad); }
+.beam { position: absolute; inset-inline: 0; height: 30%; border-bottom: 2px solid var(--gold); background: linear-gradient(transparent, rgb(255 191 63 / 0.26)); }
+.result { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 96px; padding: 16px 16px 16px 26px; border-top: 1px solid var(--line); }
+.found { display: flex; align-items: center; gap: 16px; color: var(--good); }
+.found[data-bad] { color: var(--bad); }
+.found svg { flex: none; }
+.found b { display: block; font-size: 18px; font-weight: 600; line-height: 1.3; color: var(--ink); }
+.found small, .busy { font-size: 14px; color: var(--soft); }
+.again { display: grid; flex: none; place-items: center; width: 46px; height: 46px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.again:hover { border-color: var(--blue); }
+.again:active svg { rotate: 90deg; }
+@media (max-width: 760px) {
+  .code { min-height: 300px; font-size: 13px; }
+  .code p { grid-template-columns: 42px 1fr; padding-right: 16px; }
+  .code i { padding-right: 14px; }
+  .result { padding-left: 18px; }
+}
