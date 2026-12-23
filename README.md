@@ -30,7 +30,7 @@ Prowess does. It installs skills from GitHub repositories, websites and local fo
 ## Features
 
 - **One place for all agents.** See every installed skill and which agents can use it. Where agents share a folder, one copy serves them all.
-- **Discover.** Tens of thousands of skills, the most installed first, with topics, filters and sorting, and a search over the repositories and websites you add.
+- **Discover.** More than 100,000 skills, the most installed first, with topics, filters and sorting, and a search over the repositories and websites you add.
 - **MCP servers too.** Add a server once and give it to every agent, each in its own format. Take it from the official registry, or paste what its instructions say. Keys go into environment variables, not into files that get shared.
 - **Plugins and their connectors.** See the plugins of Claude Code, Codex, Copilot, Gemini CLI and OpenCode in one list, and what each one brings. Turn them on and off, and look inside a new one before the agent installs it.
 - **What belongs together stays together.** Prowess shows which skills and MCP servers work together, and removes or restores them as one.
@@ -164,6 +164,8 @@ prowess server undo
 Prowess shows which files it will change, leaves everything else in them as it is, and warns about servers without a fixed version or with a key in plain text. It works with Claude Code, Codex, GitHub Copilot, Gemini CLI, OpenCode, Cline, Windsurf and Cursor; [COMPATIBILITY.md](COMPATIBILITY.md#mcp-servers) says which of them were tested.
 
 ### Manage plugins
+
+![Plugins of Claude Code and Codex in the Prowess desktop app, with what each one brings](docs/images/plugins.png)
 
 ```sh
 prowess plugin list                                           # of every agent, and what is in them

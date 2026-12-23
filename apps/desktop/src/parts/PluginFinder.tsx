@@ -128,7 +128,7 @@ function Card({ card, agent, installed, able, busy, look }: CardProps) {
         </h3>
         <small title={source}>{card.author ?? source}</small>
       </div>
-      <p title={description}>{description || "The list does not describe it. Look at it to see what it brings."}</p>
+      <p title={description}>{description || (why ? "The list does not describe it." : "The list does not describe it. Look at it to see what it brings.")}</p>
       <footer>
         <span title={`For ${agent}`}>
           <AgentIcon id={card.agent} size={14} />

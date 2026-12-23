@@ -16,6 +16,9 @@ Format: [Keep a Changelog](https://keepachangelog.com). Versioning: [SemVer](htt
 ### Changed
 - Discover shows the most installed skills within seconds and fetches the full list meanwhile. The full list has grown to 12 MB, which took too long for slow connections.
 
+### Fixed
+- Long names on the cards in Discover were cut off on both sides.
+
 ## [0.4.0] - 2026-12-23
 
 ### Added
