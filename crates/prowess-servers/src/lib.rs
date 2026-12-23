@@ -5,10 +5,12 @@
 mod check;
 mod entry;
 mod file;
+mod identity;
 mod paste;
 mod registry;
 mod store;
 mod value;
+mod wanted;
 
 pub use check::{Finding, check};
 pub use entry::Entry;
@@ -17,6 +19,7 @@ pub use paste::{Draft, understand};
 pub use registry::{Field, Offer, Registry, Status, Way, WayKind};
 pub use store::{STORES, Store, store, variables};
 pub use value::Value;
+pub use wanted::is_server_name;
 
 use check::covered;
 use serde::ser::SerializeMap;

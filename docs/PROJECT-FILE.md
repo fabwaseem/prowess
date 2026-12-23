@@ -13,6 +13,10 @@ review = "owner/repository@^1.2"    # newest version tag in this range
 tables = "https://git.example.com/team/skills.git#v2.0.0"
 wrangler = "web:developers.cloudflare.com"   # a website that publishes skills
 ours = "./skills/ours"              # a folder in this project
+
+[servers]                           # MCP servers, see below
+docs = "https://mcp.example.com/mcp"
+browser = { command = "npx", args = ["-y", "@playwright/mcp@1.2.3"] }
 ```
 
 `prowess init` writes one from what is installed. It is optional: without it, the lockfile is enough.
@@ -26,6 +30,25 @@ ours = "./skills/ours"              # a folder in this project
 | `agents --project --set-default claude,codex` | Sets `agents`. Applies to skills installed from then on |
 
 A repository can hold several projects, each in a folder with its own `prowess.toml`. `install`, `status` and `policy` take `--recursive` to go through all of them. Hidden folders and `node_modules`, `target`, `vendor`, `dist` and `build` are left out.
+
+## MCP servers
+
+`[servers]` lists what the agents of the project should be connected to. `prowess install` writes it into the file of each agent, in that agent's own format.
+
+```toml
+[servers]
+docs = "https://mcp.example.com/mcp"
+tracker = { url = "https://mcp.example.com/mcp", headers = { Authorization = "Bearer ${TRACKER_TOKEN}" } }
+old = { url = "https://example.com/sse", sse = true }
+notes = { command = "npx", args = ["-y", "notes-mcp@1.2.0"], env = { NOTES_DIR = "docs" } }
+```
+
+- `${NAME}` is an environment variable that everyone sets for themselves. Prowess never writes a key into this file: a server with one in plain text is added to the agent, and left out here.
+- There is no entry in `prowess.lock`, because the line says all there is to know. Name an exact version of a package to get the same one everywhere. `install --frozen` installs the servers too.
+- `server add`, `share`, `remove` and `undo` in the project change the file to match. `rollback` takes back skills and servers that were installed together.
+- `status` exits 5 if no agent has a listed server, or if one has something else under its name.
+- `install --prune` also removes servers that are not listed, but only if the file has a `[servers]` table. What Claude Code keeps for you alone in this project stays.
+- A server that you turned off in an agent stays off. Cline has no servers for a single project, so it is left out.
 
 ## Skills that need other skills
 
@@ -73,10 +96,28 @@ reason = "Official installer, read on 2026-12-01"
 expires = "2027-06-30"
 ```
 
+MCP servers have their own rules. Without them, any server is allowed.
+
+```toml
+[servers]                   # [policy.servers] in prowess.toml
+allow = ["https://*.my-org.com/*", "npm:@my-org/*", "docker:ghcr.io/my-org/*"]
+block = ["npm:some-package"]
+pin = true                  # packages need an exact version
+fail-on = "high"
+
+[[exceptions]]
+server = "notes"            # instead of `skill`
+rule = "pin"
+reason = "Our own, still changing"
+expires = "2027-06-30"
+```
+
+A pattern starts with `https://`, `http://`, `npm:`, `pypi:`, `nuget:`, `docker:` or `command:`. A package is only recognised if it is started in the plain way, such as `npx -y name@1.2.3`. With another registry, unknown options or a program from a folder it counts as `command:…`, so an `allow` list does not let it through. `prowess policy --json` shows how a server is named when it is refused.
+
 - **Organisation:** `~/.prowess/policy.toml`, or the file that `PROWESS_POLICY` names. If the variable is set and the file is missing, nothing can be installed.
 - **Project:** the same settings under `[policy]` in `prowess.toml`.
 
-A skill has to pass both. Nothing in a project can loosen the organisation's policy, and neither `--force` nor `--allow-critical` skips either one.
+A skill or server has to pass both. Nothing in a project can loosen the organisation's policy, and neither `--force` nor `--allow-critical` skips either one.
 
 A website has no versions to pin, so `pin = true` rules all of them out.
 

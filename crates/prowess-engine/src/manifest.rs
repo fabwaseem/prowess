@@ -8,6 +8,9 @@
 //! pdf = "anthropics/skills"
 //! review = "owner/repository@^1.2"
 //! ours = "./skills/ours"
+//!
+//! [servers]
+//! docs = "https://mcp.example.com/mcp"
 //! ```
 
 use crate::context::{Engine, ScopeContext};
@@ -20,6 +23,7 @@ use crate::policy::{self, Policy};
 use crate::resolve::{Sources, parse_request, requirements};
 use prowess_agents::{Agent, Scope, find, place};
 use prowess_core::is_valid_name;
+use prowess_servers::{Link, is_server_name};
 use prowess_source::{Origin, SourceSpec};
 use std::collections::BTreeMap;
 use std::io::ErrorKind;
@@ -27,12 +31,16 @@ use std::path::{Path, PathBuf};
 use toml_edit::{Array, DocumentMut, Item, Table, value};
 
 pub(crate) const MANIFEST: &str = "prowess.toml";
-const HEADER: &str = "# The skills this project needs. `prowess install` installs them.\n";
+const HEADER: &str = "# What the agents in this project need. `prowess install` installs it.\n";
 
 #[derive(Debug, Clone, Default)]
 pub struct Manifest {
     pub agents: Option<Vec<&'static Agent>>,
     pub skills: BTreeMap<String, SourceSpec>,
+    /// See `wanted.rs`.
+    pub servers: BTreeMap<String, Link>,
+    /// There is a list of servers, even if it is empty.
+    pub lists_servers: bool,
     pub policy: Option<Policy>,
 }
 
@@ -60,7 +68,7 @@ impl ScopeContext {
         }
     }
 
-    fn read_manifest(&self) -> Result<Option<(PathBuf, DocumentMut)>, EngineError> {
+    pub(crate) fn read_manifest(&self) -> Result<Option<(PathBuf, DocumentMut)>, EngineError> {
         let Some(path) = self.manifest_path() else {
             return Ok(None);
         };
@@ -76,25 +84,6 @@ impl ScopeContext {
                 reason: toml_edit::TomlError::message(&error).into(),
             }),
         }
-    }
-
-    /// Creates the manifest from what is installed.
-    pub fn init_manifest(&self, agents: &[&'static Agent]) -> Result<PathBuf, EngineError> {
-        let path = self.manifest_path().ok_or(EngineError::ProjectIsHome)?;
-        if path.exists() {
-            return Err(EngineError::Manifest {
-                path,
-                reason: "it exists already".into(),
-            });
-        }
-        let mut document = DocumentMut::new();
-        if !agents.is_empty() {
-            set_agents(&mut document, agents);
-        }
-        document.insert("skills", Item::Table(Table::new()));
-        write_changes(&mut document, &Lockfile::default(), &self.lockfile()?);
-        write_atomic(&path, format!("{HEADER}{document}").as_bytes())?;
-        Ok(path)
     }
 
     /// An empty list removes the project's choice.
@@ -154,6 +143,19 @@ fn parse(document: &DocumentMut) -> Result<Manifest, String> {
                         .ok_or_else(|| format!("the source of `{name}` is not text"))?;
                     let spec = SourceSpec::parse(source).map_err(|error| error.to_string())?;
                     manifest.skills.insert(name.into(), spec);
+                }
+            }
+            "servers" => {
+                let table = item.as_table_like().ok_or("`servers` is not a table")?;
+                manifest.lists_servers = true;
+                for (name, item) in table.iter() {
+                    let shown = name.escape_debug();
+                    if !is_server_name(name) {
+                        return Err(format!("`{shown}` is not a valid name for a server"));
+                    }
+                    let link = Link::from_toml(item)
+                        .map_err(|reason| format!("the server `{shown}`: {reason}"))?;
+                    manifest.servers.insert(name.into(), link);
                 }
             }
             "policy" => manifest.policy = policy::from_manifest(&document.to_string())?,
@@ -258,6 +260,34 @@ fn source_id(spec: &SourceSpec, context: &ScopeContext) -> String {
 }
 
 impl Engine {
+    /// Creates the manifest from what is installed. Also returns the servers
+    /// that are not on it, because they hold a key or are not understood.
+    pub fn init_manifest(
+        &self,
+        context: &ScopeContext,
+        agents: &[&'static Agent],
+    ) -> Result<(PathBuf, Vec<String>), EngineError> {
+        let path = context.manifest_path().ok_or(EngineError::ProjectIsHome)?;
+        if path.exists() {
+            return Err(EngineError::Manifest {
+                path,
+                reason: "it exists already".into(),
+            });
+        }
+        let mut document = DocumentMut::new();
+        if !agents.is_empty() {
+            set_agents(&mut document, agents);
+        }
+        document.insert("skills", Item::Table(Table::new()));
+        write_changes(&mut document, &Lockfile::default(), &context.lockfile()?);
+        let (servers, left_out) = self.servers_to_list(context);
+        if !servers.is_empty() {
+            document.insert("servers", Item::Table(servers));
+        }
+        write_atomic(&path, format!("{HEADER}{document}").as_bytes())?;
+        Ok((path, left_out))
+    }
+
     /// The agents to install for: the project's choice, the user's, or those
     /// found on this computer.
     pub fn agents_for(&self, context: &ScopeContext) -> Result<Vec<&'static Agent>, EngineError> {
@@ -381,6 +411,9 @@ mod tests {
             "[skills]\n\"../x\" = \"o/r\"",
             "[skills]\nx = 1",
             "[skills]\nx = \"ext::sh\"",
+            "servers = 1",
+            "[servers]\n\"a b\" = \"https://a.example\"",
+            "[servers]\na = \"npx a\"",
         ] {
             assert!(parse(&bad.parse().unwrap()).is_err(), "{bad}");
         }

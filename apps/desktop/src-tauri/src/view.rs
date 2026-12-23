@@ -3,6 +3,7 @@
 
 use crate::desk::display;
 use crate::look::visible;
+use crate::servers::ServerPlanView;
 use prowess_audit::Finding;
 use prowess_engine::{
     Check, HistoryRecord, Hit, Plan, PlanItem, SourceRow, Suggestion, UpdateCheck, UpdateState,
@@ -152,6 +153,19 @@ pub struct ProjectView {
     pub wanted: Vec<WantedRow>,
     /// Installed, but not in the file.
     pub unlisted: Vec<String>,
+    pub servers: Vec<WantedServer>,
+    /// Shared with the project, but not in the file.
+    pub unlisted_servers: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct WantedServer {
+    pub name: String,
+    /// The command or address, without keys.
+    pub what: String,
+    /// `fine`, `missing` or `changed`.
+    pub state: String,
 }
 
 #[derive(Debug, Clone, Serialize, TS)]
@@ -186,7 +200,7 @@ pub struct Update {
 #[serde(rename_all = "camelCase")]
 pub struct Rules {
     pub active: bool,
-    /// Installed skills that break them.
+    /// Installed skills and servers that break them.
     pub broken: Vec<String>,
 }
 
@@ -335,6 +349,8 @@ pub struct PlanView {
     /// Servers that belong to skills that are removed, or that come back when
     /// that is undone.
     pub related: Vec<Companion>,
+    /// Servers that the project file asks for.
+    pub servers: Vec<ServerPlanView>,
 }
 
 #[derive(Debug, Clone, Serialize, TS)]
@@ -413,6 +429,7 @@ impl PlanView {
             refused: plan.refused().iter().map(ToString::to_string).collect(),
             related: Vec::new(),
             critical: plan.critical(),
+            servers: Vec::new(),
         }
     }
 }
@@ -572,6 +589,7 @@ mod tests {
             DiffLine::decl(&config),
             ProjectView::decl(&config),
             WantedRow::decl(&config),
+            WantedServer::decl(&config),
             Update::decl(&config),
             Rules::decl(&config),
             Change::decl(&config),

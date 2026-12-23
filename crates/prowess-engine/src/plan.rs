@@ -5,7 +5,7 @@ use crate::error::EngineError;
 use crate::fsx::{exists, is_link};
 use crate::links;
 use crate::lockfile::{LockEntry, Lockfile};
-use crate::policy::{Policies, Violation};
+use crate::policy::{Policies, Subject, Violation};
 use crate::transaction::{self, Change};
 use prowess_audit::{Finding, Severity, audit};
 use prowess_core::{FileSet, Issue, Limits, validate};
@@ -704,7 +704,9 @@ impl Plan {
         self.items.retain(|item| item.name != name);
         self.changes.retain(|planned| planned.change.name != name);
         self.after.skills.remove(name);
-        self.violations.retain(|violation| violation.skill != name);
+        let skill = Subject::Skill(name.into());
+        self.violations
+            .retain(|violation| violation.subject != skill);
     }
 
     /// Names of skills with a critical finding that would be written.

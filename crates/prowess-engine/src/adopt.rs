@@ -151,7 +151,7 @@ impl Engine {
             left.insert(name, "it has a critical danger sign".into());
         }
         for violation in plan.refused() {
-            left.insert(violation.skill.clone(), violation.to_string());
+            left.insert(violation.subject.name().into(), violation.to_string());
         }
         for item in &plan.items {
             if item.targets.iter().any(|target| target.writes) {

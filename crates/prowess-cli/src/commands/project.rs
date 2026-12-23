@@ -2,10 +2,11 @@
 //! repositories with several projects in them.
 
 use super::App;
+use super::change::Also;
 use crate::args::InstallArgs;
 use crate::failure::{Failure, Outcome};
 use crate::ui::{BOLD, DIM, clean, paint, path};
-use prowess_engine::{EngineError, Lockfile, Plan, ScopeContext, find_projects};
+use prowess_engine::{EngineError, Lockfile, Plan, ScopeContext, WantedServers, find_projects};
 use serde_json::{Value, json};
 
 impl App<'_> {
@@ -17,9 +18,15 @@ impl App<'_> {
         } else {
             self.choose_agents(agents, &context)?
         };
-        let file = context.init_manifest(&agents)?;
+        let (file, left_out) = self.engine.init_manifest(&context, &agents)?;
+        if !left_out.is_empty() {
+            self.ui.warn(format!(
+                "not listed, because the file is shared and they hold a key or are not understood: {}",
+                clean(&left_out.join(", "))
+            ));
+        }
         self.ui.say(format!("Wrote {}.", path(&file)));
-        Outcome::ok(json!({ "manifest": file }))
+        Outcome::ok(json!({ "manifest": file, "left_out": left_out }))
     }
 
     /// Installs what the manifest asks for, or else what the lockfile lists.
@@ -29,8 +36,29 @@ impl App<'_> {
         args: &InstallArgs,
     ) -> Result<Outcome, Failure> {
         let plan = self.project_plan(context, args)?;
+        // The file describes a server completely, so this is also what
+        // `--frozen` means.
+        let servers = match context.manifest()? {
+            Some(manifest) => {
+                let prune = args.prune && !args.frozen;
+                self.engine.plan_wanted_servers(context, &manifest, prune)?
+            }
+            None => WantedServers::default(),
+        };
+        for problem in &servers.left_out {
+            self.ui
+                .warn(format!("left out the MCP server {}", clean(problem)));
+        }
         let approved = args.change.yes || args.frozen;
-        self.carry_out(context, plan, &args.change, approved, args.allow_critical)
+        let also = Also::Install(&servers.plans);
+        self.carry_out_with(
+            context,
+            plan,
+            also,
+            &args.change,
+            approved,
+            args.allow_critical,
+        )
     }
 
     fn project_plan(&self, context: &ScopeContext, args: &InstallArgs) -> Result<Plan, Failure> {

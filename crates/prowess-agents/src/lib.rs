@@ -5,7 +5,7 @@ mod detect;
 mod placement;
 mod registry;
 
-pub use detect::{Detection, detect};
+pub use detect::{Detection, detect, find_program};
 pub use placement::place;
 pub use registry::{AGENTS, find};
 

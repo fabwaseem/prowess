@@ -23,7 +23,10 @@ pub fn detect(env: &Environment) -> Vec<Detection> {
         .iter()
         .map(|agent| Detection {
             agent,
-            executable: agent.executables.iter().find_map(|name| on_path(env, name)),
+            executable: agent
+                .executables
+                .iter()
+                .find_map(|name| find_program(env, name)),
             config: agent
                 .config_dirs
                 .iter()
@@ -43,7 +46,8 @@ fn has_real_config(dir: &Path) -> bool {
     })
 }
 
-fn on_path(env: &Environment, name: &str) -> Option<PathBuf> {
+/// Where a program is that is started by name alone.
+pub fn find_program(env: &Environment, name: &str) -> Option<PathBuf> {
     let suffixes: &[&str] = if cfg!(windows) {
         &[".exe", ".cmd", ".bat", ".ps1"]
     } else {

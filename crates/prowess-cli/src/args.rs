@@ -61,7 +61,7 @@ pub struct ChangeArgs {
 
 #[derive(Debug, Subcommand)]
 pub enum Command {
-    /// Start a prowess.toml with the skills that are installed here
+    /// Start a prowess.toml with the skills and MCP servers that are installed here
     Init {
         /// The agents this project installs for
         #[arg(short, long, value_delimiter = ',')]
@@ -166,7 +166,7 @@ pub enum Command {
         /// A repository, a skill in one, or a folder
         source: String,
     },
-    /// Check that installed files match the lockfile
+    /// Check that skills match the lockfile, and MCP servers prowess.toml
     Status {
         /// Every project at or below the current folder
         #[arg(short, long, conflicts_with = "global")]
@@ -174,7 +174,7 @@ pub enum Command {
         #[command(flatten)]
         scope: ScopeArg,
     },
-    /// Look for dangerous instructions and code in skills
+    /// Look for danger signs in skills and MCP servers
     Audit {
         /// An installed skill, a source or a folder; everything installed if omitted
         target: Option<String>,
@@ -187,7 +187,7 @@ pub enum Command {
         #[command(flatten)]
         scope: ScopeArg,
     },
-    /// Check that installed skills are allowed by the policies
+    /// Check that installed skills and MCP servers are allowed by the policies
     Policy {
         #[command(flatten)]
         scope: ScopeArg,

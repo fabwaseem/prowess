@@ -448,3 +448,139 @@ fn a_skill_and_its_servers_go_and_come_back_together() {
     assert_eq!(world.having(&project, "tracker"), both);
     assert_eq!(world.having(&project, "linear-mcp-server"), both);
 }
+
+const FILE: &str = "# ours\nagents = [\"claude-code\", \"codex\"]\n\n[skills]\n\n[servers]\n# why\ntool = { command = \"npx\", args = [\"-y\", \"@a/b@1.0.0\"], env = { TOKEN = \"${TOKEN}\" } }\n";
+
+#[test]
+fn a_project_lists_its_servers() {
+    let world = World::new();
+    world.write("project/prowess.toml", FILE);
+    let project = world.project();
+    let read = || project.manifest().expect("valid").expect("a file");
+    let drift = || world.engine.server_drift(&project, &read());
+    assert_eq!(drift().missing, ["tool"]);
+
+    let install = |prune| {
+        let wanted = world
+            .engine
+            .plan_wanted_servers(&project, &read(), prune)
+            .expect("planned");
+        assert!(wanted.left_out.is_empty());
+        let count = wanted.plans.len();
+        world
+            .engine
+            .install_together(&project, None, &wanted.plans, false)
+            .expect("installed");
+        count
+    };
+    assert_eq!(install(false), 1);
+    assert_eq!(install(false), 0);
+    let has = world.having(&project, "tool");
+    assert!(has.contains(&"claude-code") && has.contains(&"codex"));
+    assert!(drift().is_empty());
+    assert_eq!(world.read("project/prowess.toml"), FILE);
+
+    // Another version for one agent is a difference, and the file wins.
+    world
+        .run(&project, "tool", put("2.0.0", true), &["codex"])
+        .expect("changed");
+    assert_eq!(drift().changed, ["tool"]);
+    assert_eq!(world.read("project/prowess.toml"), FILE);
+    assert_eq!(install(false), 1);
+    assert!(drift().is_empty());
+
+    // What is added by hand is not listed, and goes only when asked to.
+    world.write(
+        "project/.gemini/settings.json",
+        r#"{"mcpServers":{"mine":{"command":"mine"}}}"#,
+    );
+    assert_eq!(drift().extra, ["mine"]);
+    assert_eq!(install(false), 0);
+    assert_eq!(install(true), 1);
+    assert!(world.having(&project, "mine").is_empty());
+}
+
+#[test]
+fn changes_reach_the_project_file() {
+    let world = World::new();
+    world.write("project/prowess.toml", FILE);
+    let project = world.project();
+    let listed = || {
+        let manifest = project.manifest().expect("valid").expect("a file");
+        manifest.servers.into_keys().collect::<Vec<_>>()
+    };
+    world
+        .run(&project, "new", put("1.0.0", false), &["claude-code"])
+        .expect("added");
+    assert_eq!(listed(), ["new", "tool"]);
+    world.engine.undo_server(&project, None).expect("undone");
+    assert_eq!(listed(), ["tool"]);
+    assert_eq!(world.read("project/prowess.toml"), FILE);
+
+    // A key does not get into the shared file.
+    let link = Link::Local {
+        command: "a".into(),
+        args: Vec::new(),
+        env: BTreeMap::from([("API_KEY".into(), Value::new("hunter2hunter2"))]),
+        cwd: None,
+    };
+    let action = ServerAction::Put {
+        link,
+        replace: false,
+    };
+    let plan = world
+        .engine
+        .plan_server(&project, "secret", action, &agents(&["claude-code"]))
+        .expect("planned");
+    assert!(plan.notes.iter().any(|note| note.contains("prowess.toml")));
+    world
+        .engine
+        .apply_server(&project, &plan, false)
+        .expect("added");
+    assert_eq!(listed(), ["tool"]);
+
+    fs::remove_file(world.path("project/prowess.toml")).expect("gone");
+    world
+        .run(&project, "tool", put("1.0.0", false), &["claude-code"])
+        .expect("added");
+    let (_, left_out) = world.engine.init_manifest(&project, &[]).expect("written");
+    assert_eq!(left_out, ["secret"]);
+    assert_eq!(listed(), ["tool"]);
+    assert!(!world.read("project/prowess.toml").contains("hunter2"));
+}
+
+#[test]
+fn policies_decide_about_servers_too() {
+    let world = World::new();
+    let project = world.project();
+    world
+        .run(&project, "tool", put("1.0.0", false), &["claude-code"])
+        .expect("added");
+    let policy = "[policy.servers]\nallow = [\"npm:@ours/*\"]\n";
+    world.write("project/prowess.toml", policy);
+    let found = world.engine.server_violations(&project).expect("checked");
+    assert_eq!(found.len(), 1);
+    assert_eq!(
+        found[0].to_string(),
+        "the server tool: npm:@a/b is not an allowed server [project policy, source]"
+    );
+    let refused =
+        |result: Result<u64, EngineError>| matches!(result, Err(EngineError::NotAllowed(_)));
+    assert!(refused(world.run(
+        &project,
+        "more",
+        put("1.0.0", false),
+        &["codex"]
+    )));
+    // Taking one away is always possible, but bringing it back is not.
+    world
+        .run(&project, "tool", ServerAction::Remove, &["claude-code"])
+        .expect("removed");
+    assert!(refused(
+        world
+            .engine
+            .undo_server(&project, None)
+            .map(|record| record.id)
+    ));
+    assert!(world.having(&project, "tool").is_empty());
+}

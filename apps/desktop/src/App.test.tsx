@@ -27,7 +27,7 @@ const plan: PlanView = {
       folders: [".claude/skills"], neededBy: [], added: [], changed: [], removed: [], findings: [],
     },
   ],
-  skipped: [], refused: [], critical: [], related: [],
+  skipped: [], refused: [], critical: [], related: [], servers: [],
 };
 
 const details: Details = {
@@ -51,7 +51,7 @@ beforeEach(() => {
     this.dispatchEvent(new Event("close"));
   };
   calls = [];
-  answers = { overview, plan, details, sources: [], health: [], rules: { active: false, broken: [] }, updates: [], scan: [scanned], recent: [], project: null, dress_window: false, relations: [], adopt_exact: { taken: [], left: [] }, popular: { made: "2026-12-23", skills: [] }, app_info: { version: "0.1.0", updates: false } };
+  answers = { overview, plan, details, sources: [], health: [], rules: { active: false, broken: [] }, updates: [], scan: [scanned], recent: [], project: null, dress_window: false, relations: [], servers: { servers: [], agents: [], unreadable: [], last: null }, adopt_exact: { taken: [], left: [] }, popular: { made: "2026-12-23", skills: [] }, app_info: { version: "0.1.0", updates: false } };
   localStorage.clear();
   mockWindows("main");
   mockIPC((command, args) => {
@@ -323,7 +323,7 @@ const servers = {
 };
 const serverPlan = {
   id: 3, name: "tracker", what: null, local: true, values: [], skipped: [], notes: [], unset: [], findings: [],
-  critical: false, related: [], steps: [{ kind: "remove", agents: ["codex"], path: "C:/x/config.toml" }],
+  critical: false, refused: [], related: [], steps: [{ kind: "remove", agents: ["codex"], path: "C:/x/config.toml" }],
 };
 const openServers = async (user: ReturnType<typeof userEvent.setup>) => {
   render(<App />);
@@ -565,4 +565,50 @@ test("looking for new versions can be turned off, and copies built from source n
   await user.click(screen.getByRole("button", { name: "Look for one now" }));
   expect(await screen.findByText("You have the newest version.")).toBeTruthy();
   vi.useRealTimers();
+});
+
+test("the project file lists servers, and installs them in one step with the skills", async () => {
+  const user = userEvent.setup();
+  answers.overview = { ...overview, project: "C:/work/shop" };
+  answers.project = {
+    file: "C:/work/shop/prowess.toml", exists: true, policy: false, wanted: [], unlisted: [], unlistedServers: ["old"],
+    servers: [
+      { name: "docs", what: "https://mcp.example.com/mcp", state: "missing" },
+      { name: "tracker", what: "npx tracker@1.0.0", state: "fine" },
+    ],
+  };
+  const server = {
+    ...serverPlan, name: "docs", what: "https://mcp.example.com/mcp", local: false,
+    steps: [{ kind: "add", agents: ["claude-code"], path: "C:/work/shop/.mcp.json" }],
+  };
+  answers.plan = { ...plan, items: [], servers: [server] };
+  render(<App />);
+  await user.click(await screen.findByRole("button", { name: "Project" }));
+  expect(await screen.findByText("1 server not as the file says")).toBeTruthy();
+  expect(screen.getByText(/old \(MCP server\)/)).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Install 1 server" }));
+  const dialog = await screen.findByRole("dialog");
+  expect(within(dialog).getByText("The agents will connect to")).toBeTruthy();
+  await user.click(within(dialog).getByRole("button", { name: "Install 1 server" }));
+  expect(asked("plan")).toEqual([{ request: { kind: "sync", prune: false } }]);
+  expect(asked("apply")).toEqual([{ id: 7, allowCritical: false, also: [] }]);
+});
+
+test("Safety shows servers next to skills, once for all agents", async () => {
+  const user = userEvent.setup();
+  const copy = {
+    agent: "codex", what: "sh -c x", local: true, understood: true, values: [], enabled: true, path: "C:/x", private: false,
+    findings: [{ severity: "critical", title: "Runs hidden code", place: "", evidence: "", advice: "Read it." }],
+  };
+  answers.servers = {
+    servers: [{ name: "bad", differs: false, copies: [copy, { ...copy, agent: "claude-code" }] }],
+    agents: [], unreadable: [], last: null,
+  };
+  render(<App />);
+  await user.click(await screen.findByRole("button", { name: /^Safety/ }));
+  expect(await screen.findByText(/1 skill and 1 MCP server checked/)).toBeTruthy();
+  await user.click(screen.getByText("bad"));
+  expect(screen.getAllByText("Runs hidden code").length).toBe(1);
+  await user.click(screen.getByRole("button", { name: "Open bad" }));
+  expect(await screen.findByRole("complementary", { name: "About bad" })).toBeTruthy();
 });

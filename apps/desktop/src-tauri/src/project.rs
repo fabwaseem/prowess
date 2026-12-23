@@ -1,7 +1,7 @@
 //! The open project: its file, and the projects opened before.
 
 use crate::desk::{Answer, Desk, display, say};
-use crate::view::{ProjectView, WantedRow};
+use crate::view::{ProjectView, WantedRow, WantedServer};
 use std::path::{Path, PathBuf};
 
 const REMEMBERED: usize = 8;
@@ -23,19 +23,42 @@ impl Desk {
             follows: Some(spec.requested.to_string()).filter(|text| !text.is_empty()),
             in_step: !drift.changed.contains(name),
         });
+        let servers = self.engine.server_drift(&context, &manifest);
+        let state = |name: &String| {
+            if servers.missing.contains(name) {
+                "missing"
+            } else if servers.changed.contains(name) {
+                "changed"
+            } else {
+                "fine"
+            }
+        };
+        let wanted_servers = manifest.servers.iter().map(|(name, link)| WantedServer {
+            name: name.clone(),
+            what: link.shown(),
+            state: state(name).into(),
+        });
         Ok(Some(ProjectView {
             file: display(&path),
             exists,
             policy: manifest.policy.is_some(),
             wanted: wanted.collect(),
+            servers: wanted_servers.collect(),
+            unlisted_servers: if manifest.lists_servers {
+                servers.extra
+            } else {
+                Vec::new()
+            },
             unlisted: if exists { drift.extra } else { Vec::new() },
         }))
     }
 
     /// Writes `prowess.toml` from what is installed. Never replaces one.
-    pub fn start_project_file(&self) -> Answer<()> {
+    /// Returns the servers that could not be listed.
+    pub fn start_project_file(&self) -> Answer<Vec<String>> {
         let context = self.context()?;
-        context.init_manifest(&[]).map(drop).map_err(say)
+        let done = self.engine.init_manifest(&context, &[]).map_err(say)?;
+        Ok(done.1)
     }
 
     fn recent_file(&self) -> PathBuf {

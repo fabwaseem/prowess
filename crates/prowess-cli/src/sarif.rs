@@ -1,15 +1,25 @@
 //! Audit results as SARIF 2.1.0, the format GitHub code scanning reads.
 
-use prowess_audit::{Finding, Severity};
+use prowess_audit::Severity;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
-/// `results` pairs each finding with the folder of its skill, relative to the
-/// repository and with forward slashes.
-pub fn report<'a>(results: impl Iterator<Item = (&'a str, &'a Finding)>) -> Value {
+/// Something that was found in a skill or about an MCP server.
+pub struct Sign<'a> {
+    pub rule: &'a str,
+    pub title: &'a str,
+    pub impact: &'a str,
+    pub advice: &'a str,
+    pub severity: Severity,
+    /// Relative to the repository and with forward slashes.
+    pub file: String,
+    pub line: Option<usize>,
+}
+
+pub fn report<'a>(results: impl Iterator<Item = Sign<'a>>) -> Value {
     let mut rules = BTreeMap::new();
     let mut found = Vec::new();
-    for (folder, finding) in results {
+    for finding in results {
         rules.entry(finding.rule).or_insert_with(|| {
             json!({
                 "id": finding.rule,
@@ -20,7 +30,7 @@ pub fn report<'a>(results: impl Iterator<Item = (&'a str, &'a Finding)>) -> Valu
             })
         });
         let mut place = json!({
-            "artifactLocation": { "uri": uri(&format!("{folder}/{}", finding.file)) }
+            "artifactLocation": { "uri": uri(&finding.file) }
         });
         // GitHub needs a line, also for findings about a whole file.
         place["region"] = json!({ "startLine": finding.line.unwrap_or(1) });

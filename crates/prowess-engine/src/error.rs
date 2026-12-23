@@ -131,6 +131,8 @@ pub enum EngineError {
     BadServerName(String),
     #[error("the skills were removed, but the server {0} was not: {1}")]
     ServerLeft(String, Box<EngineError>),
+    #[error("the skills are installed, but the server {0} is not: {1}")]
+    ServerFailed(String, Box<EngineError>),
     #[error("could not get the list of popular skills: {0}")]
     Popular(String),
     #[error("none of these agents can take it:\n  {}", .0.join("\n  "))]
@@ -207,7 +209,7 @@ impl EngineError {
             Self::Server(ServerError::Registry(_)) => "registry",
             Self::Server(_) | Self::ServerFile { .. } => "server-file",
             Self::Popular(_) => "popular",
-            Self::ServerLeft(..) => "server-left",
+            Self::ServerLeft(..) | Self::ServerFailed(..) => "server-left",
             Self::NoTakers(_) => "conflict",
             Self::FileBusy(_) => "busy",
             Self::RollbackFailed(..) => "rollback-failed",

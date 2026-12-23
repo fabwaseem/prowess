@@ -25,6 +25,7 @@ mod suggest;
 #[cfg(test)]
 mod tests;
 mod transaction;
+mod wanted;
 
 pub use adopt::Adopted;
 pub use author::{Packed, create_skill};
@@ -37,7 +38,7 @@ pub use lockfile::{LockEntry, Lockfile};
 pub use manifest::{Drift, Manifest};
 pub use ops::{Copies, Fetched, Selection, UpdateCheck, UpdateState};
 pub use plan::{Action, FileChanges, Plan, PlanItem, Problem, ProblemKind, TargetPlan};
-pub use policy::{Policies, Violation};
+pub use policy::{Policies, Subject, Violation};
 pub use popular::{Popular, PopularSkill};
 pub use related::{Companion, Relation, Why};
 pub use resolve::{Reason, Requirement};
@@ -47,3 +48,4 @@ pub use servers::{
 pub use stack::{Technology, technologies};
 pub use suggest::Suggestion;
 pub use transaction::{HistoryItem, HistoryRecord};
+pub use wanted::{ServerDrift, WantedServers};

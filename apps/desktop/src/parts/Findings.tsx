@@ -7,6 +7,11 @@ function languageIn(place: string) {
   return language === "md" ? "bash" : language;
 }
 
+/** Text in which `backticks` mark code. */
+export function Words({ of }: { of: string }) {
+  return of.split("`").map((part, at) => (at % 2 ? <code key={at}>{part}</code> : part));
+}
+
 export function Findings({ of, label }: { of: FindingView[]; label: string }) {
   return (
     <ul className="findings" aria-label={label}>
@@ -21,7 +26,9 @@ export function Findings({ of, label }: { of: FindingView[]; label: string }) {
               <Code text={finding.evidence} language={languageIn(finding.place)} />
             </code>
           )}
-          <p>{finding.advice.split("`").map((part, at) => (at % 2 ? <code key={at}>{part}</code> : part))}</p>
+          <p>
+            <Words of={finding.advice} />
+          </p>
           {finding.place && <small>{finding.place}</small>}
         </li>
       ))}

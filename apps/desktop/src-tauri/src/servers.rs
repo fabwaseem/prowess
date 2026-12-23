@@ -4,7 +4,6 @@
 use crate::desk::{Answer, Desk, display, known, say};
 use crate::view::{Companion, FindingView};
 use prowess_agents::Agent;
-use prowess_audit::Severity;
 use prowess_engine::{Copies, ServerAction, ServerCopy, ServerPlan, StepKind};
 use prowess_servers::{Finding, Link, Offer, Status, understand};
 use serde::{Deserialize, Serialize};
@@ -161,6 +160,8 @@ pub struct ServerPlanView {
     /// Environment variables that it needs and that are not set.
     pub unset: Vec<String>,
     pub findings: Vec<FindingView>,
+    /// Rules that forbid it.
+    pub refused: Vec<String>,
     /// Needs a second confirmation.
     pub critical: bool,
     /// Skills that belong to it, when it is removed everywhere.
@@ -267,7 +268,7 @@ impl From<&Offer> for ServerOffer {
 }
 
 impl ServerPlanView {
-    fn new(id: u32, plan: &ServerPlan) -> Self {
+    pub fn new(id: u32, plan: &ServerPlan) -> Self {
         let named = |ids: &[&str]| ids.iter().map(ToString::to_string).collect();
         let step = |step: &prowess_engine::ServerStep| ServerStepView {
             kind: verb(step.kind).into(),
@@ -289,10 +290,8 @@ impl ServerPlanView {
             notes: plan.notes.clone(),
             unset: plan.unset.clone(),
             findings: plan.findings.iter().map(FindingView::from).collect(),
-            critical: plan
-                .findings
-                .iter()
-                .any(|finding| finding.severity == Severity::Critical),
+            refused: plan.refused().iter().map(ToString::to_string).collect(),
+            critical: plan.is_critical(),
             related: Vec::new(),
         }
     }

@@ -13,10 +13,15 @@ use std::sync::LazyLock;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Finding {
     pub severity: Severity,
+    /// A short name that stays the same, for policies and reports.
+    pub rule: &'static str,
     pub title: &'static str,
     /// What to do about it. Never quotes a value.
     pub advice: String,
 }
+
+/// The rule and its title.
+type Sign = (&'static str, &'static str);
 
 /// Well-known shapes of keys, and `name=value` with a telling name.
 static KEY: LazyLock<Regex> = LazyLock::new(|| {
@@ -48,9 +53,10 @@ pub(crate) fn covered(text: &str) -> String {
 
 pub fn check(entry: &Entry) -> Vec<Finding> {
     let mut found = Vec::new();
-    let mut add = |severity, title, advice: String| {
+    let mut add = |severity, (rule, title): Sign, advice: String| {
         found.push(Finding {
             severity,
+            rule,
             title,
             advice,
         });
@@ -59,7 +65,7 @@ pub fn check(entry: &Entry) -> Vec<Finding> {
         let advice = "The agent uses its tools without asking you. Turn that off in the agent";
         add(
             Severity::Medium,
-            "Its tools run without asking",
+            ("runs-unasked", "Its tools run without asking"),
             advice.into(),
         );
     }
@@ -77,7 +83,11 @@ pub fn check(entry: &Entry) -> Vec<Finding> {
             let host = host.map(|rest| rest.split('/').next().unwrap_or(rest));
             if host.is_some_and(|host| !is_loopback(host)) {
                 let advice = "Anyone on the way can read and change what is sent. Use https";
-                add(Severity::High, "Not encrypted", advice.into());
+                add(
+                    Severity::High,
+                    ("not-encrypted", "Not encrypted"),
+                    advice.into(),
+                );
             }
             keys(headers, [url], &mut add);
         }
@@ -89,7 +99,7 @@ pub fn check(entry: &Entry) -> Vec<Finding> {
 fn keys<'a>(
     values: &BTreeMap<String, Value>,
     words: impl IntoIterator<Item = &'a String>,
-    add: &mut impl FnMut(Severity, &'static str, String),
+    add: &mut impl FnMut(Severity, Sign, String),
 ) {
     for (name, value) in values {
         let open = value.variables().is_empty() && !value.expose().is_empty();
@@ -98,20 +108,24 @@ fn keys<'a>(
             let advice = format!(
                 "`{name}` can be read by every program you run. Keep it in an environment variable, if the agent can read those"
             );
-            add(Severity::Medium, "A key is stored as plain text", advice);
+            add(
+                Severity::Medium,
+                ("plain-key", "A key is stored as plain text"),
+                advice,
+            );
         }
     }
     if words.into_iter().any(|word| KEY.is_match(word)) {
         let advice = "The command or address contains a key. Other programs can see it, also in the list of processes";
         add(
             Severity::High,
-            "A key is part of the command",
+            ("key-in-command", "A key is part of the command"),
             advice.into(),
         );
     }
 }
 
-fn program(command: &str, args: &[String], add: &mut impl FnMut(Severity, &'static str, String)) {
+fn program(command: &str, args: &[String], add: &mut impl FnMut(Severity, Sign, String)) {
     let (name, rest) = unwrap_shell(command, args);
     let words: Vec<&str> = rest.iter().map(String::as_str).collect();
     let has = |wanted: &[&str]| words.iter().any(|word| wanted.contains(word));
@@ -137,21 +151,25 @@ fn program(command: &str, args: &[String], add: &mut impl FnMut(Severity, &'stat
                     "It gets a program from the internet, or hides one, and runs it at every start";
                 add(
                     Severity::Critical,
-                    "Runs hidden or downloaded code",
+                    ("hidden-code", "Runs hidden or downloaded code"),
                     advice.into(),
                 );
             } else if has_script(&words) {
                 let advice = "A shell can do anything. Read the whole command";
                 add(
                     Severity::Medium,
-                    "Runs a command line in a shell",
+                    ("shell", "Runs a command line in a shell"),
                     advice.into(),
                 );
             }
         }
         "sudo" | "doas" => {
             let advice = "It has all rights on this computer. Hardly any server needs that";
-            add(Severity::High, "Runs as administrator", advice.into());
+            add(
+                Severity::High,
+                ("administrator", "Runs as administrator"),
+                advice.into(),
+            );
         }
         "docker" | "podman" => docker(&words, has(&["--privileged"]), add),
         "npx" | "bunx" | "pnpx" | "uvx" | "pipx" | "dnx" => {
@@ -161,10 +179,14 @@ fn program(command: &str, args: &[String], add: &mut impl FnMut(Severity, &'stat
                         "`{}` can be a different program at the next start. Add the version you trust",
                         package.escape_debug()
                     );
-                    add(Severity::Low, "The version is open", advice);
+                    add(
+                        Severity::Low,
+                        ("open-version", "The version is open"),
+                        advice,
+                    );
                 }
                 if let Some((title, advice)) = known_bad(&package) {
-                    add(Severity::Critical, title, advice.into());
+                    add(Severity::Critical, ("known-hole", title), advice.into());
                 }
             }
         }
@@ -183,7 +205,7 @@ fn has_script(words: &[&str]) -> bool {
 
 /// The program behind `cmd /c`, which Windows needs for some programs, and
 /// its arguments. The name comes without folder and ending.
-fn unwrap_shell<'a>(command: &str, args: &'a [String]) -> (String, &'a [String]) {
+pub(crate) fn unwrap_shell<'a>(command: &str, args: &'a [String]) -> (String, &'a [String]) {
     let name = |path: &str| {
         let file = path
             .rsplit(['/', '\\'])
@@ -255,7 +277,7 @@ fn known_bad(package: &str) -> Option<(&'static str, &'static str)> {
     ))
 }
 
-fn docker(words: &[&str], privileged: bool, add: &mut impl FnMut(Severity, &'static str, String)) {
+fn docker(words: &[&str], privileged: bool, add: &mut impl FnMut(Severity, Sign, String)) {
     let mut mounts = Vec::new();
     let mut image = None;
     let mut words = words.iter().skip_while(|word| **word != "run").skip(1);
@@ -300,19 +322,31 @@ fn docker(words: &[&str], privileged: bool, add: &mut impl FnMut(Severity, &'sta
     };
     if privileged || mounts.iter().any(whole) {
         let advice = "It can change everything on this computer, as if there were no container";
-        add(Severity::High, "The container is open", advice.into());
+        add(
+            Severity::High,
+            ("open-container", "The container is open"),
+            advice.into(),
+        );
     } else if mounts
         .iter()
         .any(|mount| !mount.ends_with(":ro") && !mount.contains("readonly"))
     {
         let advice =
             "It can change files in the folders it is given. Add `:ro` if reading is enough";
-        add(Severity::Low, "Can write to your folders", advice.into());
+        add(
+            Severity::Low,
+            ("writes-folders", "Can write to your folders"),
+            advice.into(),
+        );
     }
     if image.is_some_and(|image| !image.contains("@sha256:")) {
         let advice =
             "The image behind a name can be replaced. Only a digest (`@sha256:…`) stays the same";
-        add(Severity::Low, "The version is open", advice.into());
+        add(
+            Severity::Low,
+            ("open-version", "The version is open"),
+            advice.into(),
+        );
     }
 }
 

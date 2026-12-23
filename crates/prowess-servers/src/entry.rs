@@ -22,6 +22,19 @@ pub struct Entry {
     pub other: Vec<String>,
 }
 
+impl Entry {
+    /// One that no agent has yet.
+    pub fn of(name: &str, link: &Link) -> Self {
+        Self {
+            name: name.into(),
+            link: Ok(link.clone()),
+            enabled: true,
+            unasked: false,
+            other: Vec::new(),
+        }
+    }
+}
+
 /// `$NAME`, which Copilot and Gemini read like `${NAME}`.
 static BARE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\$([A-Za-z_][A-Za-z0-9_]*)").expect("a valid pattern"));

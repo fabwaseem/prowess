@@ -7,6 +7,7 @@ use prowess_audit::audit;
 use prowess_core::{FileSet, Limits};
 use prowess_engine::{ScopeContext, Violation};
 use serde_json::json;
+use std::collections::BTreeSet;
 
 impl App<'_> {
     pub fn policy(&self, context: &ScopeContext) -> Result<Outcome, Failure> {
@@ -35,6 +36,7 @@ impl App<'_> {
             }
             violations.extend(policies.check(entry, &findings));
         }
+        violations.extend(self.engine.server_violations(context)?);
         for problem in &unread {
             self.ui.warn(problem);
         }
@@ -42,7 +44,11 @@ impl App<'_> {
         let blocked = violations.iter().any(|violation| violation.enforced);
         if !policies.is_empty() && violations.is_empty() && unread.is_empty() {
             let skills = count(lock.skills.len(), "skill");
-            self.ui.say(format!("{skills} checked, all allowed."));
+            let list = self.engine.servers(context).servers;
+            let names: BTreeSet<_> = list.iter().map(|copy| &copy.entry.name).collect();
+            let servers = count(names.len(), "MCP server");
+            self.ui
+                .say(format!("{skills} and {servers} checked, all allowed."));
         }
         let exit = match (unread.is_empty(), blocked) {
             (false, _) => exit::FAILED,

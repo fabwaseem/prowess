@@ -6,7 +6,6 @@ use crate::args::{AddServer, ChangeArgs, ServerCommand};
 use crate::failure::{Failure, Outcome, exit};
 use crate::ui::{BOLD, CYAN, DIM, GREEN, RED, YELLOW, clean, count, paint, path, severity};
 use prowess_agents::{AGENTS, Agent};
-use prowess_audit::Severity;
 use prowess_engine::{EngineError, ScopeContext, ServerAction, ServerCopy, ServerPlan, StepKind};
 use prowess_servers::{Finding, Link, Offer, Status, Value, Way};
 use serde_json::json;
@@ -114,7 +113,7 @@ impl App<'_> {
         Outcome::ok(json!({ "scopes": scopes }))
     }
 
-    fn show_signs(&self, findings: &[Finding]) {
+    pub fn show_signs(&self, findings: &[Finding]) {
         for finding in findings {
             self.ui.data(format!(
                 "    {} {}. {}.",
@@ -384,13 +383,7 @@ impl App<'_> {
         self.carry_out_server(&context, &plan, change, false)
     }
 
-    fn carry_out_server(
-        &self,
-        context: &ScopeContext,
-        plan: &ServerPlan,
-        args: &ChangeArgs,
-        allow_critical: bool,
-    ) -> Result<Outcome, Failure> {
+    pub fn show_server_plan(&self, plan: &ServerPlan) {
         for step in &plan.steps {
             self.ui.say(format!(
                 "{} {} for {}",
@@ -422,26 +415,36 @@ impl App<'_> {
                 paint(BOLD, plan.unset.join(", "))
             ));
         }
+    }
+
+    fn carry_out_server(
+        &self,
+        context: &ScopeContext,
+        plan: &ServerPlan,
+        args: &ChangeArgs,
+        allow_critical: bool,
+    ) -> Result<Outcome, Failure> {
+        self.show_server_plan(plan);
         let done = |change: Option<u64>| json!({ "plan": plan, "change": change, "applied": change.is_some() });
         if plan.is_empty() {
             self.ui.say("Nothing to do.");
             return Outcome::ok(done(None));
         }
-        let critical = plan
-            .findings
-            .iter()
-            .any(|finding| finding.severity == Severity::Critical);
+        let blocked = plan.is_critical() && !allow_critical;
+        let refused = plan.refused();
+        if args.dry_run || refused.is_empty() {
+            self.show_violations(&plan.violations);
+        }
         if args.dry_run {
             self.ui.say("Dry run: nothing was changed.");
-            let exit = if critical && !allow_critical {
-                exit::BLOCKED
-            } else {
-                0
-            };
-            return Outcome::with(done(None), exit);
+            let fine = !blocked && refused.is_empty();
+            return Outcome::with(done(None), if fine { 0 } else { exit::BLOCKED });
         }
-        if critical && !allow_critical {
+        if blocked {
             return Err(EngineError::Blocked(vec![plan.name.clone()]).into());
+        }
+        if !refused.is_empty() {
+            return Err(EngineError::NotAllowed(refused).into());
         }
         self.ui.confirm("Go ahead?", args.yes)?;
         let id = self.engine.apply_server(context, plan, allow_critical)?;

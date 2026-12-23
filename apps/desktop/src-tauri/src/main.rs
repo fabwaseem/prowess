@@ -122,7 +122,7 @@ fn project(desk: State<'_, Desk>) -> Answer<Option<ProjectView>> {
 }
 
 #[tauri::command(async)]
-fn start_project_file(desk: State<'_, Desk>) -> Answer<()> {
+fn start_project_file(desk: State<'_, Desk>) -> Answer<Vec<String>> {
     desk.start_project_file()
 }
 

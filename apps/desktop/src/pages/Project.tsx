@@ -11,10 +11,17 @@ interface Props {
   run: Run;
   ask: Ask;
   show: (skill: string) => void;
+  showServer: (server: string) => void;
 }
 
-/** The file that lets everyone in a project have the same skills. */
-export function ProjectPage({ overview, busy, run, ask, show }: Props) {
+const STATES: Record<string, [text: string, style: string]> = {
+  fine: ["In step", "tag new"],
+  missing: ["Not installed", "tag warn"],
+  changed: ["Differs", "tag warn"],
+};
+
+/** The file that lets everyone in a project have the same skills and servers. */
+export function ProjectPage({ overview, busy, run, ask, show, showServer }: Props) {
   const [project, setProject] = useState<ProjectView | null>();
   const load = useCallback(() => run("Reading the project file", async () => setProject(await api.project())), [run]);
   // `overview` is new after every change, and the file may be too.
@@ -22,6 +29,14 @@ export function ProjectPage({ overview, busy, run, ask, show }: Props) {
   if (!project) return null;
 
   const missing = project.wanted.filter((skill) => !skill.inStep);
+  const servers = project.servers.filter((server) => server.state !== "fine");
+  const open = [
+    missing.length > 0 && count(missing.length, "skill"),
+    servers.length > 0 && count(servers.length, "server"),
+  ]
+    .filter(Boolean)
+    .join(" and ");
+  const unlisted = [...project.unlisted, ...project.unlistedServers.map((name) => `${name} (MCP server)`)];
   const installed = new Set(overview.skills.map((skill) => skill.name));
   return (
     <div className="page">
@@ -30,10 +45,10 @@ export function ProjectPage({ overview, busy, run, ask, show }: Props) {
           <h1>{folderName(overview.project ?? "")}</h1>
           <p className="soft path">{overview.project}</p>
         </div>
-        {missing.length > 0 && (
+        {open && (
           <button className="primary" disabled={busy} onClick={() => ask({ kind: "sync", prune: false })}>
             <Icon of={Download04Icon} />
-            Install {count(missing.length, "skill")}
+            Install {open}
           </button>
         )}
       </div>
@@ -41,9 +56,9 @@ export function ProjectPage({ overview, busy, run, ask, show }: Props) {
         <div className="verdict" data-level="warning">
           <Icon of={FileValidationIcon} size={34} />
           <div>
-            <h2>This project has no list of skills yet</h2>
+            <h2>This project has no list of skills and servers yet</h2>
             <p>
-              A <code>prowess.toml</code> in the project lets everyone who works on it install the same skills. It is
+              A <code>prowess.toml</code> in the project lets everyone who works on it install the same skills and MCP servers. It is
               made from what is installed here now, and stays up to date by itself.
             </p>
           </div>
@@ -52,9 +67,10 @@ export function ProjectPage({ overview, busy, run, ask, show }: Props) {
             disabled={busy}
             onClick={() =>
               void run("Writing prowess.toml", async () => {
-                await api.startProjectFile();
+                const leftOut = await api.startProjectFile();
                 setProject(await api.project());
-                return "Wrote prowess.toml. Commit it together with prowess.lock.";
+                const done = "Wrote prowess.toml. Commit it together with prowess.lock.";
+                return leftOut.length > 0 ? `${done} Not in it, because of a key in plain text: ${leftOut.join(", ")}.` : done;
               })
             }
           >
@@ -63,13 +79,11 @@ export function ProjectPage({ overview, busy, run, ask, show }: Props) {
         </div>
       ) : (
         <>
-          <div className="verdict" data-level={missing.length > 0 ? "warning" : "ok"}>
-            <Icon of={missing.length > 0 ? Alert02Icon : CheckmarkCircle02Icon} size={34} />
+          <div className="verdict" data-level={open ? "warning" : "ok"}>
+            <Icon of={open ? Alert02Icon : CheckmarkCircle02Icon} size={34} />
             <div>
               <h2>
-                {missing.length > 0
-                  ? `${count(missing.length, "skill")} not as the file says`
-                  : "Installed just as the file says"}
+                {open ? `${open} not as the file says` : "Installed just as the file says"}
               </h2>
               <p>{project.policy ? "The file also has a policy; Health shows what it finds." : "The file sets no policy."}</p>
             </div>
@@ -94,10 +108,30 @@ export function ProjectPage({ overview, busy, run, ask, show }: Props) {
             ))}
           </ul>
           {project.wanted.length === 0 && <p className="nothing">The file lists no skills yet. Install one and it appears here.</p>}
-          {project.unlisted.length > 0 && (
+          <h2>MCP servers in prowess.toml</h2>
+          <ul className="wanted">
+            {project.servers.map((server) => {
+              const [text, style] = STATES[server.state] ?? STATES.fine!;
+              return (
+                <li key={server.name}>
+                  <Glyph name={server.name} />
+                  <div>
+                    <b>{server.name}</b>
+                    <small className="mono">{server.what}</small>
+                  </div>
+                  <span className={style}>{text}</span>
+                  {server.state !== "missing" && <button onClick={() => showServer(server.name)}>Open</button>}
+                </li>
+              );
+            })}
+          </ul>
+          {project.servers.length === 0 && (
+            <p className="nothing">The file lists no servers yet. Add one under MCP servers and it appears here.</p>
+          )}
+          {unlisted.length > 0 && (
             <>
               <h2>Installed, but not in the file</h2>
-              <p className="soft">{project.unlisted.join(", ")}</p>
+              <p className="soft">{unlisted.join(", ")}</p>
               <button className="danger prune" disabled={busy} onClick={() => ask({ kind: "sync", prune: true })}>
                 Remove what is not listed
               </button>

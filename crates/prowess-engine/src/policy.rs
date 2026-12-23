@@ -1,4 +1,4 @@
-//! Rules about which skills may be installed.
+//! Rules about which skills and MCP servers may be installed.
 //!
 //! There can be two policies: the organisation's, in a file outside the
 //! project, and the project's own, under `[policy]` in `prowess.toml`. Each is
@@ -11,6 +11,7 @@ use crate::lockfile::LockEntry;
 use crate::resolve::tag_version;
 use prowess_audit::{Finding, Severity};
 use prowess_core::is_valid_name;
+use prowess_servers::{Link, is_server_name};
 use prowess_source::Requested;
 use serde::{Deserialize, Serialize};
 use std::fmt;
@@ -30,7 +31,19 @@ pub struct Policy {
     /// Agents that may get skills. All of them if this is absent.
     agents: Option<Vec<String>>,
     mode: Mode,
+    servers: Option<ServerRules>,
     exceptions: Vec<Exception>,
+}
+
+/// The same questions about MCP servers. Without them, any server will do.
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[serde(rename_all = "kebab-case", deny_unknown_fields, default)]
+struct ServerRules {
+    allow: Option<Vec<String>>,
+    block: Vec<String>,
+    /// Only packages with an exact version. Does not concern addresses.
+    pin: bool,
+    fail_on: Option<Level>,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
@@ -53,7 +66,9 @@ enum Level {
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Exception {
-    skill: String,
+    /// Either this or `server`.
+    skill: Option<String>,
+    server: Option<String>,
     /// `source`, `pin`, `agent`, or the name of an audit rule.
     rule: String,
     reason: String,
@@ -65,23 +80,49 @@ struct Exception {
 pub struct Violation {
     /// `organisation` or `project`.
     pub policy: &'static str,
-    pub skill: String,
+    #[serde(flatten)]
+    pub subject: Subject,
     pub rule: String,
     pub reason: String,
     /// False if the policy only warns.
     pub enforced: bool,
 }
 
+/// Whom a rule is about: `"skill": "pdf"` or `"server": "linear"` in JSON.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Subject {
+    Skill(String),
+    Server(String),
+}
+
+impl Subject {
+    pub fn name(&self) -> &str {
+        match self {
+            Self::Skill(name) | Self::Server(name) => name,
+        }
+    }
+}
+
+impl fmt::Display for Subject {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Skill(name) => f.write_str(name),
+            Self::Server(name) => write!(f, "the server {name}"),
+        }
+    }
+}
+
 impl fmt::Display for Violation {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let Self {
             policy,
-            skill,
+            subject,
             rule,
             reason,
             ..
         } = self;
-        write!(f, "{skill}: {reason} [{policy} policy, {rule}]")
+        write!(f, "{subject}: {reason} [{policy} policy, {rule}]")
     }
 }
 
@@ -98,21 +139,36 @@ impl Policy {
                 return Err(format!("`{pattern}` is not a source pattern"));
             }
         }
+        let servers = self.servers.iter();
+        for pattern in servers.flat_map(|s| s.allow.iter().flatten().chain(&s.block)) {
+            let known = SERVER_KINDS.iter().any(|kind| pattern.starts_with(kind));
+            if pattern.trim() != pattern || !(known || pattern == "*") {
+                return Err(format!(
+                    "`{pattern}` is not a server pattern; it starts with one of: {}",
+                    SERVER_KINDS.join(", ")
+                ));
+            }
+        }
         for id in self.agents.iter().flatten() {
             if prowess_agents::find(id).is_none() {
                 return Err(format!("`{id}` is not a supported agent"));
             }
         }
         for exception in &self.exceptions {
-            let Exception { skill, expires, .. } = exception;
-            if !is_valid_name(skill) {
-                return Err(format!("`{skill}` is not a valid skill name"));
-            }
+            let expires = &exception.expires;
+            let name = match (&exception.skill, &exception.server) {
+                (Some(skill), None) if is_valid_name(skill) => skill,
+                (None, Some(server)) if is_server_name(server) => server,
+                (Some(name), None) | (None, Some(name)) => {
+                    return Err(format!("`{name}` is not a valid name"));
+                }
+                _ => return Err("an exception is for one `skill` or one `server`".into()),
+            };
             if !is_date(expires) {
                 return Err(format!("`{expires}` is not a date such as 2027-01-31"));
             }
             if exception.reason.trim().is_empty() {
-                return Err(format!("the exception for `{skill}` needs a reason"));
+                return Err(format!("the exception for `{name}` needs a reason"));
             }
         }
         Ok(self)
@@ -150,10 +206,7 @@ impl Policy {
                 broken.push(("agent", format!("{id} may not get skills")));
             }
         }
-        let fails = |finding: &&Finding| {
-            let level = self.fail_on.map(Level::severity);
-            level.is_some_and(|level| finding.severity >= level)
-        };
+        let fails = |finding: &&Finding| reaches(self.fail_on, finding.severity);
         for finding in findings.iter().filter(fails) {
             let line = finding.line.map(|line| format!(":{line}"));
             let place = format!("{}{}", finding.file, line.unwrap_or_default());
@@ -169,16 +222,20 @@ impl Policy {
     fn violations(
         &self,
         policy: &'static str,
-        entry: &LockEntry,
-        findings: &[Finding],
+        subject: &Subject,
+        broken: Vec<(&'static str, String)>,
         today: &str,
     ) -> Vec<Violation> {
         let mut violations = Vec::new();
-        for (rule, mut reason) in self.broken(entry, findings) {
-            let mut exceptions = self
-                .exceptions
-                .iter()
-                .filter(|exception| exception.skill == entry.name && exception.rule == rule);
+        for (rule, mut reason) in broken {
+            let concerns = |exception: &&Exception| {
+                let name = match subject {
+                    Subject::Skill(_) => &exception.skill,
+                    Subject::Server(_) => &exception.server,
+                };
+                name.as_deref() == Some(subject.name()) && exception.rule == rule
+            };
+            let mut exceptions = self.exceptions.iter().filter(concerns);
             // Dates in this form sort as text.
             if exceptions.clone().any(|e| e.expires.as_str() >= today) {
                 continue;
@@ -188,7 +245,7 @@ impl Policy {
             }
             violations.push(Violation {
                 policy,
-                skill: entry.name.clone(),
+                subject: subject.clone(),
                 rule: rule.into(),
                 reason,
                 enforced: self.mode == Mode::Enforce,
@@ -196,6 +253,39 @@ impl Policy {
         }
         violations
     }
+}
+
+impl ServerRules {
+    fn broken(
+        &self,
+        link: &Link,
+        findings: &[prowess_servers::Finding],
+    ) -> Vec<(&'static str, String)> {
+        let mut broken = Vec::new();
+        let what = link.identity();
+        if let Some(pattern) = self.block.iter().find(|p| names_server(p, &what)) {
+            broken.push(("source", format!("{what} is blocked by `{pattern}`")));
+        }
+        let allowed = |list: &Vec<String>| list.iter().any(|p| names_server(p, &what));
+        if !self.allow.as_ref().is_none_or(allowed) {
+            broken.push(("source", format!("{what} is not an allowed server")));
+        }
+        if self.pin && !link.is_pinned() {
+            let reason = "its version is open; name an exact one";
+            broken.push(("pin", reason.into()));
+        }
+        for finding in findings {
+            if reaches(self.fail_on, finding.severity) {
+                let severity = finding.severity.label();
+                broken.push((finding.rule, format!("{severity}: {}", finding.title)));
+            }
+        }
+        broken
+    }
+}
+
+fn reaches(level: Option<Level>, severity: Severity) -> bool {
+    level.is_some_and(|level| severity >= level.severity())
 }
 
 impl Level {
@@ -217,8 +307,34 @@ impl Policies {
     pub fn check(&self, entry: &LockEntry, findings: &[Finding]) -> Vec<Violation> {
         let today = today();
         let each = self.0.iter();
-        each.flat_map(|(name, policy)| policy.violations(name, entry, findings, &today))
-            .collect()
+        let subject = Subject::Skill(entry.name.clone());
+        each.flat_map(|(name, policy)| {
+            let broken = policy.broken(entry, findings);
+            policy.violations(name, &subject, broken, &today)
+        })
+        .collect()
+    }
+
+    pub fn check_server(
+        &self,
+        name: &str,
+        link: &Link,
+        findings: &[prowess_servers::Finding],
+    ) -> Vec<Violation> {
+        let today = today();
+        let subject = Subject::Server(name.into());
+        let mut violations = Vec::new();
+        for (policy, rules) in &self.0 {
+            let servers = rules.servers.as_ref();
+            let broken = servers.map(|servers| servers.broken(link, findings));
+            violations.extend(rules.violations(
+                policy,
+                &subject,
+                broken.unwrap_or_default(),
+                &today,
+            ));
+        }
+        violations
     }
 }
 
@@ -295,7 +411,7 @@ fn canonical(source: &str) -> String {
     }
 }
 
-/// `*` stands for any text. `owner/repo` means GitHub, as everywhere else.
+/// `owner/repo` means GitHub, as everywhere else.
 fn matches(pattern: &str, source: &str) -> bool {
     let known = ["github:", "gitlab:", "git:", "web:", "path:"];
     let pattern = pattern.to_ascii_lowercase();
@@ -304,6 +420,49 @@ fn matches(pattern: &str, source: &str) -> bool {
     } else {
         format!("github:{pattern}")
     };
+    glob(&pattern, source)
+}
+
+const SERVER_KINDS: &[&str] = &[
+    "https://", "http://", "npm:", "pypi:", "nuget:", "docker:", "command:",
+];
+
+/// Whether `pattern` means the server that `Link::identity` calls `what`.
+///
+/// Host and path are compared on their own, so that `https://*.a.com/*` does
+/// not fit `https://evil.com/.a.com/`.
+fn names_server(pattern: &str, what: &str) -> bool {
+    let pattern = pattern.to_lowercase();
+    if pattern == "*" {
+        return true;
+    }
+    let (Some((kind, wanted)), Some((scheme, address))) =
+        (pattern.split_once("://"), what.split_once("://"))
+    else {
+        return glob(&pattern, what);
+    };
+    if what.starts_with("command:") || pattern.starts_with("command:") {
+        return glob(&pattern, what);
+    }
+    let split = |text: &str| {
+        // Some programs read `\` as `/`.
+        let end = text.find(['/', '\\', '?', '#']).unwrap_or(text.len());
+        let (host, path) = text.split_at(end);
+        // What comes before an `@` is a user, not the host.
+        let host = host.rsplit('@').next().unwrap_or(host);
+        (host.to_string(), path.to_string())
+    };
+    let ((host, path), (real_host, real_path)) = (split(wanted), split(address));
+    let path = if path.is_empty() { "*" } else { &path };
+    // A host with a variable in it can be any host.
+    kind == scheme
+        && !real_host.contains(['$', '{'])
+        && glob(&host, &real_host)
+        && (glob(path, &real_path) || (path == "/*" && real_path.is_empty()))
+}
+
+/// `*` stands for any text.
+fn glob(pattern: &str, source: &str) -> bool {
     let mut parts = pattern.split('*');
     let first = parts.next().unwrap_or_default();
     let Some(mut rest) = source.strip_prefix(first) else {
@@ -382,7 +541,9 @@ mod tests {
 
     fn rules(policy: &str, entry: &LockEntry) -> Vec<String> {
         let policy = read(policy, Path::new("p")).unwrap();
-        let found = policy.violations("project", entry, &[], "2026-06-15");
+        let subject = Subject::Skill(entry.name.clone());
+        let broken = policy.broken(entry, &[]);
+        let found = policy.violations("project", &subject, broken, "2026-06-15");
         found.into_iter().map(|violation| violation.rule).collect()
     }
 
@@ -452,6 +613,60 @@ mod tests {
         }
         assert!(read("blok = []", Path::new("p")).is_err());
         assert!(read("fail-on = \"severe\"", Path::new("p")).is_err());
+    }
+
+    #[test]
+    fn servers_are_told_apart() {
+        for (pattern, what) in [
+            ("*", "command:anything"),
+            ("npm:@Our/*", "npm:@our/tool"),
+            ("https://mcp.a.example", "https://mcp.a.example/mcp"),
+            ("https://*.a.example/*", "https://mcp.a.example/x/y"),
+            ("https://mcp.a.example/*", "https://mcp.a.example"),
+            ("command:node ./tools/*", "command:node ./tools/a.js"),
+        ] {
+            assert!(names_server(pattern, what), "{pattern} {what}");
+        }
+        for (pattern, what) in [
+            ("npm:@our/*", "npm:@ours/tool"),
+            ("npm:tool", "pypi:tool"),
+            ("https://*.a.example/*", "https://evil.example/.a.example/"),
+            ("https://*.a.example/*", "https://evil.example\\.a.example/"),
+            ("https://*.a.example/*", "https://evil.example?.a.example/"),
+            ("https://*.a.example/*", "https://x.a.example@evil.example/"),
+            ("https://*.a.example/*", "https://${host}.a.example/"),
+            ("https://a.example/*", "http://a.example/x"),
+            ("https://a.example/*", "command:curl https://a.example/x"),
+        ] {
+            assert!(!names_server(pattern, what), "{pattern} {what}");
+        }
+    }
+
+    #[test]
+    fn server_rules_and_exceptions() {
+        let text = "[servers]\nallow = [\"npm:@our/*\"]\npin = true\n[[exceptions]]\nserver = \"old\"\nrule = \"pin\"\nreason = \"r\"\nexpires = \"2999-01-01\"";
+        let policies = Policies(vec![("project", read(text, Path::new("p")).unwrap())]);
+        let link = |package: &str| Link::Local {
+            command: "npx".into(),
+            args: vec![package.into()],
+            env: Default::default(),
+            cwd: None,
+        };
+        let rules = |name: &str, package: &str| -> Vec<String> {
+            let found = policies.check_server(name, &link(package), &[]);
+            found.into_iter().map(|violation| violation.rule).collect()
+        };
+        assert!(rules("new", "@our/a@1.0.0").is_empty());
+        assert_eq!(rules("new", "@our/a"), ["pin"]);
+        assert!(rules("old", "@our/a").is_empty());
+        assert_eq!(rules("old", "@other/a"), ["source"]);
+        for bad in [
+            "[servers]\nallow = [\"our/*\"]",
+            "[servers]\nalow = []",
+            "[[exceptions]]\nrule = \"pin\"\nreason = \"r\"\nexpires = \"2999-01-01\"",
+        ] {
+            assert!(read(bad, Path::new("p")).is_err(), "{bad}");
+        }
     }
 
     #[test]

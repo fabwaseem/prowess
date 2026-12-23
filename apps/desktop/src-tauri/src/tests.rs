@@ -265,6 +265,31 @@ fn a_project_has_a_file_and_is_remembered() {
 }
 
 #[test]
+fn a_project_file_brings_its_servers() {
+    let world = World::new();
+    let at = |rel: &str| world.dir.path().join("project").join(rel);
+    let url = "https://mcp.example.com/mcp";
+    let file = format!("agents = [\"claude-code\"]\n[skills]\n[servers]\ndocs = \"{url}\"\n");
+    std::fs::write(at("prowess.toml"), &file).unwrap();
+    let project = || world.desk.project().unwrap().unwrap();
+    assert_eq!(project().servers[0].state, "missing");
+    let sync = || world.desk.plan(Request::Sync { prune: false }).unwrap();
+    let plan = sync();
+    assert_eq!(plan.servers[0].what.as_deref(), Some(url));
+    world.desk.apply(plan.id, false, &[]).unwrap();
+    assert_eq!(project().servers[0].state, "fine");
+    assert!(sync().servers.is_empty());
+
+    let policy = format!("{file}[policy.servers]\nblock = [\"https://mcp.example.com\"]\n");
+    std::fs::write(at("prowess.toml"), policy).unwrap();
+    assert_eq!(world.desk.rules().unwrap().broken.len(), 1);
+    std::fs::remove_file(at(".mcp.json")).unwrap();
+    let plan = sync();
+    assert_eq!(plan.refused.len(), 1);
+    assert!(world.desk.apply(plan.id, true, &[]).is_err());
+}
+
+#[test]
 fn what_the_catalogue_lists_can_be_used() {
     let world = World::new();
     world.desk.look_at(&world.source()).unwrap();

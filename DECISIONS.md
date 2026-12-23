@@ -38,6 +38,8 @@ Newest last. Changing one means adding an entry that replaces it.
 | D-032 | A skill and a server belong together only if a file says so: same name, a program inside the skill, or a tool named in its instructions | Guesses would remove the wrong things | Some pairs are missed |
 | D-033 | The app takes over skills by itself, but only if no file changes, there is no critical finding, and the project uses Prowess already | Nobody should have to press a button for each skill, and a list in Prowess's own folder harms nothing | It fetches from the sources that other tools wrote down, and from popular ones with the same name |
 | D-034 | A version is released when CI passes on `main` with a version number that has no tag yet | No step to forget, and nothing is released that failed a test | Whoever can push to `main` can release |
+| D-035 | Servers in `prowess.toml` have no entry in the lockfile | The line describes a server completely, and D-028 stays true | A package without a version can differ between people; `pin` in a policy forbids that |
+| D-036 | Policies name a server by package or address, and call everything unusual a `command:` | An `allow` list must fail closed | Some harmless ways to start a package have to be allowed by their command |
 
 ## Differences from the original brief
 

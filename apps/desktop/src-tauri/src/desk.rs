@@ -1,6 +1,7 @@
 //! Everything the window can ask for. No decision about skills is made here:
 //! each call goes to the engine, the same one the command line uses.
 
+use crate::servers::ServerPlanView;
 use crate::view::{
     AgentRow, Change, Condition, Offer, Overview, PlanView, Request, SkillRow, Source, Wish,
 };
@@ -8,6 +9,7 @@ use prowess_agents::{Agent, Evidence, detect, find};
 use prowess_core::FileSet;
 use prowess_engine::{
     Catalog, Copies, Engine, EngineError, Plan, ScopeContext, Selection, ServerPlan, TargetState,
+    WantedServers,
 };
 use prowess_source::{Candidate, Origin, Requested, SourceSpec};
 use std::collections::{BTreeMap, BTreeSet};
@@ -30,6 +32,8 @@ pub(crate) struct State {
     /// At most one, and only until it is applied or replaced. It keeps the
     /// place it was made for, in case another project is opened meanwhile.
     pub pending: Option<(u32, Plan, ScopeContext)>,
+    /// Servers that are installed with it.
+    pub wanted_servers: Vec<ServerPlan>,
     /// The same for a change to servers.
     pub pending_server: Option<(u32, ServerPlan, ScopeContext)>,
     /// What the last search of the MCP registry found.
@@ -227,6 +231,7 @@ impl Desk {
     pub fn plan(&self, request: Request) -> Answer<PlanView> {
         let context = self.context()?;
         let engine = &self.engine;
+        let mut servers = WantedServers::default();
         let plan = match request {
             Request::Install {
                 source,
@@ -283,6 +288,9 @@ impl Desk {
             Request::Sync { prune } => {
                 let manifest = context.manifest().map_err(say)?;
                 let manifest = manifest.ok_or("this project has no prowess.toml")?;
+                servers = engine
+                    .plan_wanted_servers(&context, &manifest, prune)
+                    .map_err(say)?;
                 engine.plan_sync(&context, &manifest, prune, false)
             }
             Request::Adopt { names } => engine.plan_adopt(&context, &names, false, false),
@@ -300,17 +308,42 @@ impl Desk {
         state.last_id += 1;
         let mut view = PlanView::new(state.last_id, &plan);
         view.related = related;
+        view.skipped.extend(servers.left_out);
+        for server in &servers.plans {
+            let mut server = ServerPlanView::new(view.id, server);
+            // Like the folders of the skills next to it.
+            for step in &mut server.steps {
+                let inside = step.path.strip_prefix(&display(&context.base));
+                let inside =
+                    inside.map(|path| path.trim_start_matches(['/', '\\']).replace('\\', "/"));
+                step.path = inside.unwrap_or(std::mem::take(&mut step.path));
+            }
+            view.refused.extend(server.refused.clone());
+            view.critical
+                .extend(server.critical.then(|| server.name.clone()));
+            view.servers.push(server);
+        }
+        state.wanted_servers = servers.plans;
         state.pending = Some((state.last_id, plan, context));
         Ok(view)
     }
 
     /// `also` are servers to remove as well.
     pub fn apply(&self, id: u32, allow_critical: bool, also: &[String]) -> Answer<()> {
-        let pending = self.state().pending.take_if(|(pending, ..)| *pending == id);
+        let mut state = self.state();
+        let pending = state.pending.take_if(|(pending, ..)| *pending == id);
         let (_, plan, context) = pending.ok_or("this plan is no longer current; make a new one")?;
+        let servers = std::mem::take(&mut state.wanted_servers);
+        drop(state);
         let _changing = self.no_changes();
         if !also.is_empty() {
             let done = self.engine.remove_together(&context, Some(plan), also);
+            return done.map(drop).map_err(say);
+        }
+        if !servers.is_empty() {
+            let done = self
+                .engine
+                .install_together(&context, Some(plan), &servers, allow_critical);
             return done.map(drop).map_err(say);
         }
         let undoes = plan.undoes();

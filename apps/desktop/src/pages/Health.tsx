@@ -11,6 +11,7 @@ import {
 import { useCallback, useEffect, useState } from "react";
 import { api, count, type Run } from "../api";
 import type { Health, Rules } from "../bindings";
+import { Words } from "../parts/Findings";
 import { Icon } from "../parts/Icon";
 
 const LEVELS = {
@@ -63,9 +64,9 @@ export function HealthPage({ run, busy }: { run: Run; busy: boolean }) {
               <p>
                 {found.rules.active
                   ? broken.length > 0
-                    ? "Some installed skills break your policy."
-                    : "Every installed skill follows your policy."
-                  : "No policy is set, so any source is allowed."}
+                    ? "Something installed breaks your policy."
+                    : "Every installed skill and MCP server follows your policy."
+                  : "No policy is set, so any source and server is allowed."}
               </p>
             </div>
             <Icon of={found.rules.active && broken.length > 0 ? ShieldBanIcon : ShieldCheckIcon} size={34} />
@@ -94,8 +95,12 @@ export function HealthPage({ run, busy }: { run: Run; busy: boolean }) {
                     <li key={index}>
                       <Icon of={LEVELS[level].icon} size={20} />
                       <p>
-                        {one.message}
-                        {one.fix && <small>{one.fix}</small>}
+                        <Words of={one.message} />
+                        {one.fix && (
+                          <small>
+                            <Words of={one.fix} />
+                          </small>
+                        )}
                       </p>
                       {one.deadLink && (
                         <button disabled={busy} onClick={() => remove(one.deadLink!)}>

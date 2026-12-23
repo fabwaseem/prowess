@@ -145,6 +145,8 @@ impl Desk {
                 broken.extend(found.iter().map(ToString::to_string));
             }
         }
+        let servers = self.engine.server_violations(&context).map_err(say)?;
+        broken.extend(servers.iter().map(ToString::to_string));
         Ok(Rules {
             active: !policies.is_empty(),
             broken,

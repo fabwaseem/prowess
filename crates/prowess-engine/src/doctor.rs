@@ -5,11 +5,12 @@ use crate::context::{Engine, ScopeContext};
 use crate::inventory::{TargetState, all_dirs};
 use crate::links::is_dead;
 use crate::plan::{Folder, display_path, read_folder};
-use prowess_agents::{Agent, Precedence, Scope, detect};
+use prowess_agents::{Agent, Precedence, Scope, detect, find_program};
 use prowess_core::{SKILL_FILE, Skill};
+use prowess_servers::Link;
 use serde::Serialize;
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -40,6 +41,80 @@ fn check(level: CheckLevel, code: &'static str, message: String, fix: Option<&st
     }
 }
 
+fn check_server_copies(engine: &Engine, context: &ScopeContext, checks: &mut Vec<Check>) {
+    let list = engine.servers(context);
+    let label = context.label();
+    let mut add = |level, code, message, fix| checks.push(check(level, code, message, fix));
+    for (path, reason) in &list.unreadable {
+        let message = format!("{}: {reason}", display_path(path));
+        add(CheckLevel::Warning, "server-file", message, None);
+    }
+    let mut seen: Vec<(&str, &Link)> = Vec::new();
+    for copy in list.servers.iter().filter(|copy| copy.entry.enabled) {
+        let (name, Ok(link)) = (copy.entry.name.as_str(), &copy.entry.link) else {
+            continue;
+        };
+        if seen.contains(&(name, link)) {
+            continue;
+        }
+        if seen.iter().any(|(other, _)| *other == name) {
+            let message = format!("agents have different MCP servers called `{name}` ({label})");
+            let fix = "`prowess server share` gives all of them the same";
+            add(CheckLevel::Info, "server-differs", message, Some(fix));
+        }
+        seen.push((name, link));
+        if let Link::Local { command, .. } = link
+            && !is_there(engine, command)
+        {
+            let message = format!(
+                "the MCP server `{name}` needs the program `{command}`, which was not found"
+            );
+            let fix = "install it, then start the agent again";
+            add(CheckLevel::Warning, "server-program", message, Some(fix));
+        }
+        let missing = |name: &&str| std::env::var_os(name).is_none();
+        let unset: Vec<_> = link.variables().into_iter().filter(missing).collect();
+        if !unset.is_empty() {
+            let message = format!(
+                "the MCP server `{name}` needs {}, not set here",
+                unset.join(", ")
+            );
+            let fix = "set it before you start the agent, unless the agent knows it";
+            add(CheckLevel::Info, "server-variable", message, Some(fix));
+        }
+    }
+    if !seen.is_empty() {
+        let message = format!("{label}: {} MCP servers", seen.len());
+        add(CheckLevel::Ok, "servers", message, None);
+    }
+    // A file that cannot be read is reported by whoever needs it.
+    if let Ok(Some(manifest)) = context.manifest() {
+        let drift = engine.server_drift(context, &manifest);
+        let wrong = [drift.missing, drift.changed].concat();
+        if !wrong.is_empty() {
+            let message = format!(
+                "not as prowess.toml says: the MCP servers {}",
+                wrong.join(", ")
+            );
+            let fix = "run `prowess install`";
+            add(CheckLevel::Warning, "server-drift", message, Some(fix));
+        }
+    }
+}
+
+/// Paths that depend on a variable or the project's folder are not judged.
+fn is_there(engine: &Engine, command: &str) -> bool {
+    if command.contains(['$', '%', '~']) {
+        return true;
+    }
+    let path = Path::new(command);
+    if command.contains(['/', '\\']) {
+        return !path.is_absolute() || path.exists();
+    }
+    let named = |name: &str| engine.env.path.iter().any(|dir| dir.join(name).is_file());
+    named(command) || find_program(&engine.env, command).is_some()
+}
+
 struct Copy {
     scope: Scope,
     path: PathBuf,
@@ -60,6 +135,7 @@ impl Engine {
         }];
         for context in contexts {
             self.check_scope(context, &mut checks);
+            check_server_copies(self, context, &mut checks);
         }
 
         let found: Vec<_> = detect(&self.env)

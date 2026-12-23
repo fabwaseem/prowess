@@ -1,13 +1,14 @@
 import { Alert02Icon, ShieldBanIcon } from "@hugeicons/core-free-icons";
 import { useState } from "react";
 import { count, plainSource } from "../api";
-import type { AgentRow, ItemView, PlanView } from "../bindings";
+import type { AgentRow, ItemView, PlanView, ServerPlanView } from "../bindings";
 import { Compare } from "./Compare";
 import { Dialog } from "./Dialog";
 import { Findings } from "./Findings";
 import { Glyph } from "./Glyph";
 import { AgentIcon } from "./Icon";
 import { Notice } from "./Notice";
+import { VERBS as SERVER_VERBS, WhatRuns } from "./ServerPlan";
 import { suggested, Together } from "./Together";
 
 const VERBS: Record<string, string> = {
@@ -31,9 +32,16 @@ interface Props {
 export function PlanReview({ plan, agents, apply, cancel }: Props) {
   const [accepted, setAccepted] = useState(false);
   const [also, setAlso] = useState<ReadonlySet<string>>(() => suggested(plan.related));
-  const actions = new Set(plan.items.map((item) => item.action));
-  const verb = actions.size === 1 ? (VERBS[[...actions][0]!] ?? "Change") : "Change";
-  const allowed = plan.items.length > 0 && plan.refused.length === 0;
+  const verbs = new Set([
+    ...plan.items.map((item) => VERBS[item.action] ?? "Change"),
+    ...plan.servers.flatMap((server) => server.steps.map((step) => (step.kind === "add" ? "Install" : SERVER_VERBS[step.kind]!))),
+  ]);
+  const verb = verbs.size === 1 ? [...verbs][0]! : "Change";
+  const what = [
+    plan.items.length > 0 && count(plan.items.length, "skill"),
+    plan.servers.length > 0 && count(plan.servers.length, "server"),
+  ].filter(Boolean);
+  const allowed = what.length > 0 && plan.refused.length === 0;
   const removes = verb === "Remove";
 
   return (
@@ -45,6 +53,9 @@ export function PlanReview({ plan, agents, apply, cancel }: Props) {
             <Notice icon={Alert02Icon} title={`Left alone: ${plan.skipped.length}`} lines={plan.skipped} />
             {plan.items.map((item) => (
               <Item key={item.name} plan={plan.id} item={item} agents={agents} />
+            ))}
+            {plan.servers.map((server) => (
+              <Server key={server.name + server.steps[0]?.kind} plan={server} agents={agents} />
             ))}
             {allowed && <Together of={plan.related} what="server" agents={agents} chosen={also} choose={removes ? setAlso : undefined} />}
           </div>
@@ -63,13 +74,41 @@ export function PlanReview({ plan, agents, apply, cancel }: Props) {
                 disabled={plan.critical.length > 0 && !accepted}
                 onClick={() => apply(accepted, removes ? [...also] : [])}
               >
-                {verb} {count(plan.items.length, "skill")}
+                {verb} {what.join(" and ")}
               </button>
             )}
           </footer>
         </>
       )}
     </Dialog>
+  );
+}
+
+function Server({ plan, agents }: { plan: ServerPlanView; agents: AgentRow[] }) {
+  const ids = [...new Set(plan.steps.flatMap((step) => step.agents))];
+  return (
+    <section className="plan-item">
+      <Glyph name={plan.name} size={40} />
+      <div className="server-plan">
+        <h3>
+          {SERVER_VERBS[plan.steps[0]?.kind ?? "add"]} {plan.name} <span className="tag">MCP server</span>
+        </h3>
+        <ul className="agent-tags" aria-label="For">
+          {ids.map((id) => (
+            <li key={id}>
+              <AgentIcon id={id} size={15} />
+              {agents.find((agent) => agent.id === id)?.name ?? id}
+            </li>
+          ))}
+        </ul>
+        {plan.steps.map((step) => (
+          <code className="path" key={step.path}>
+            {step.path}
+          </code>
+        ))}
+        <WhatRuns of={plan} />
+      </div>
+    </section>
   );
 }
 

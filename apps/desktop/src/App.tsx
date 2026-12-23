@@ -150,7 +150,7 @@ export function App() {
   const ask = useCallback((wanted: Request) =>
     void run("Working out what would change", async () => {
       const found = await api.plan(wanted);
-      if (found.items.length === 0 && found.skipped.length === 0) {
+      if (found.items.length + found.servers.length + found.skipped.length === 0) {
         return wanted.kind === "adopt"
           ? "No tool noted where these skills came from, so Prowess cannot take them over. They keep working as they are."
           : "Nothing to change.";
@@ -295,9 +295,9 @@ export function App() {
             />
           )}
           {project && overview && page === "Project" && (
-            <ProjectPage overview={overview} busy={!!busy} run={run} ask={ask} show={visit} />
+            <ProjectPage overview={overview} busy={!!busy} run={run} ask={ask} show={visit} showServer={showServer} />
           )}
-          {overview && page === "Safety" && <Safety scan={scan} show={visit} />}
+          {overview && page === "Safety" && <Safety scan={scan} reads={reads} show={visit} showServer={showServer} />}
           {overview && page === "Discover" && (
             <Discover key={overview.project} overview={overview} busy={!!busy} run={run} ask={ask} />
           )}

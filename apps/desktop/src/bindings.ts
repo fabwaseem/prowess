@@ -56,13 +56,27 @@ export type ProjectView = { file: string, exists: boolean, policy: boolean, want
 /**
  * Installed, but not in the file.
  */
-unlisted: Array<string>, };
+unlisted: Array<string>, servers: Array<WantedServer>, 
+/**
+ * Shared with the project, but not in the file.
+ */
+unlistedServers: Array<string>, };
 
 export type WantedRow = { name: string, source: string, follows: string | null, 
 /**
  * Installed just as the file says.
  */
 inStep: boolean, };
+
+export type WantedServer = { name: string, 
+/**
+ * The command or address, without keys.
+ */
+what: string, 
+/**
+ * `fine`, `missing` or `changed`.
+ */
+state: string, };
 
 export type Update = { name: string, 
 /**
@@ -72,7 +86,7 @@ ready: boolean, message: string, };
 
 export type Rules = { active: boolean, 
 /**
- * Installed skills that break them.
+ * Installed skills and servers that break them.
  */
 broken: Array<string>, };
 
@@ -133,7 +147,11 @@ critical: Array<string>,
  * Servers that belong to skills that are removed, or that come back when
  * that is undone.
  */
-related: Array<Companion>, };
+related: Array<Companion>, 
+/**
+ * Servers that the project file asks for.
+ */
+servers: Array<ServerPlanView>, };
 
 export type Companion = { name: string, why: string, 
 /**
@@ -252,6 +270,10 @@ what: string | null, local: boolean, values: Array<[string, string]>, steps: Arr
  * Environment variables that it needs and that are not set.
  */
 unset: Array<string>, findings: Array<FindingView>, 
+/**
+ * Rules that forbid it.
+ */
+refused: Array<string>, 
 /**
  * Needs a second confirmation.
  */

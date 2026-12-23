@@ -10,10 +10,17 @@ use prowess_audit::{Finding, Severity};
 use prowess_core::IssueLevel;
 use prowess_engine::{
     Action, Copies, EngineError, Fetched, Plan, PlanItem, Problem, ProblemKind, ScopeContext,
-    Selection, UpdateState,
+    Selection, ServerPlan, UpdateState,
 };
 use prowess_source::SourceSpec;
 use serde_json::json;
+
+/// The MCP servers that change together with the skills.
+#[derive(Clone, Copy)]
+pub enum Also<'a> {
+    Remove(&'a [String]),
+    Install(&'a [ServerPlan]),
+}
 
 impl App<'_> {
     pub fn install(&self, args: InstallArgs) -> Result<Outcome, Failure> {
@@ -197,7 +204,14 @@ impl App<'_> {
                 ));
             }
         }
-        self.carry_out_with(&context, plan, &servers, args, args.yes, false)
+        self.carry_out_with(
+            &context,
+            plan,
+            Also::Remove(&servers),
+            args,
+            args.yes,
+            false,
+        )
     }
 
     pub fn disable(&self, names: &[String], args: &ChangeArgs) -> Result<Outcome, Failure> {
@@ -278,37 +292,50 @@ impl App<'_> {
         approved: bool,
         allow_critical: bool,
     ) -> Result<Outcome, Failure> {
-        self.carry_out_with(context, plan, &[], args, approved, allow_critical)
+        let also = Also::Remove(&[]);
+        self.carry_out_with(context, plan, also, args, approved, allow_critical)
     }
 
-    /// `servers` are removed together with the skills.
     pub fn carry_out_with(
         &self,
         context: &ScopeContext,
         plan: Plan,
-        servers: &[String],
+        also: Also<'_>,
         args: &ChangeArgs,
         approved: bool,
         allow_critical: bool,
     ) -> Result<Outcome, Failure> {
-        if plan.is_empty() {
+        let servers = match also {
+            Also::Install(plans) => plans,
+            Also::Remove(_) => &[],
+        };
+        let data = |plan: &Plan, id: Option<u64>, applied: bool| json!({ "plan": plan, "servers": servers, "change": id, "applied": applied });
+        if plan.is_empty() && servers.is_empty() {
             self.ui.say("Nothing to do.");
-            return Outcome::ok(json!({ "plan": plan, "change": null, "applied": false }));
+            return Outcome::ok(data(&plan, None, false));
         }
-        self.show(context, &plan);
-        let refused = plan.refused();
+        if !plan.is_empty() {
+            self.show(context, &plan);
+        }
+        for server in servers {
+            self.show_server_plan(server);
+        }
+        let mut refused = plan.refused();
+        refused.extend(servers.iter().flat_map(ServerPlan::refused));
         if args.dry_run || refused.is_empty() {
             self.show_violations(&plan.violations);
+            for server in servers {
+                self.show_violations(&server.violations);
+            }
         }
-        let critical = plan.critical();
+        let mut critical = plan.critical();
+        let dangerous = servers.iter().filter(|server| server.is_critical());
+        critical.extend(dangerous.map(|server| server.name.clone()));
         if args.dry_run {
             self.ui.say("Dry run: nothing was changed.");
             let fine = refused.is_empty() && (critical.is_empty() || allow_critical);
             let exit = if fine { 0 } else { exit::BLOCKED };
-            return Outcome::with(
-                json!({ "plan": plan, "change": null, "applied": false }),
-                exit,
-            );
+            return Outcome::with(data(&plan, None, false), exit);
         }
         if !allow_critical && !critical.is_empty() {
             return Err(EngineError::Blocked(critical).into());
@@ -317,27 +344,28 @@ impl App<'_> {
             return Err(EngineError::NotAllowed(refused).into());
         }
         self.ui.confirm("Go ahead?", approved)?;
-        let data = json!({ "plan": plan, "applied": true });
+        let mut data = data(&plan, None, true);
         let undoes = plan.undoes();
-        let id = if servers.is_empty() {
-            Some(plan.apply(context, allow_critical)?)
-        } else {
-            self.engine.remove_together(context, Some(plan), servers)?
+        let id = match also {
+            Also::Remove([]) => Some(plan.apply(context, allow_critical)?),
+            Also::Remove(names) => self.engine.remove_together(context, Some(plan), names)?,
+            Also::Install(plans) => {
+                self.engine
+                    .install_together(context, Some(plan), plans, allow_critical)?
+            }
         };
+        data["change"] = json!(id);
         if let Some(change) = undoes {
             self.engine.put_back_servers(context, change)?;
         }
-        self.ui.say(format!(
-            "{} {}",
-            paint(GREEN, "Done."),
-            paint(
-                DIM,
-                format!("Undo with `prowess rollback{}`.", global_flag(context))
-            )
-        ));
-        let mut outcome = Outcome::ok(data)?;
-        outcome.data["change"] = json!(id);
-        Ok(outcome)
+        let undo = match (id, servers.len()) {
+            (Some(_), _) => format!("Undo with `prowess rollback{}`.", global_flag(context)),
+            (None, 1) => "Undo with `prowess server undo`.".into(),
+            (None, _) => "`prowess server undo` takes them back one at a time.".into(),
+        };
+        self.ui
+            .say(format!("{} {}", paint(GREEN, "Done."), paint(DIM, undo)));
+        Outcome::ok(data)
     }
 
     fn show(&self, context: &ScopeContext, plan: &Plan) {

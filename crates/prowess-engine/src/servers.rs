@@ -8,9 +8,12 @@
 use crate::context::{Engine, ScopeContext};
 use crate::error::{EngineError, IoContext};
 use crate::fsx::{private, write_as};
+use crate::policy::Violation;
 use prowess_agents::{Agent, Scope};
 use prowess_audit::Severity;
-use prowess_servers::{Entry, File, Finding, Link, Raw, STORES, ServerError, Store, check, store};
+use prowess_servers::{
+    Entry, File, Finding, Link, Raw, STORES, ServerError, Store, check, is_server_name, store,
+};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 use std::fs;
@@ -94,6 +97,8 @@ pub struct ServerPlan {
     /// agent may still know them.
     pub unset: Vec<String>,
     pub findings: Vec<Finding>,
+    /// What a policy says about it.
+    pub violations: Vec<Violation>,
     #[serde(skip)]
     action: ServerAction,
 }
@@ -324,9 +329,8 @@ impl Engine {
         action: ServerAction,
         agents: &[&'static Agent],
     ) -> Result<ServerPlan, EngineError> {
-        let usable = |c: char| c.is_ascii_alphanumeric() || "-_.".contains(c);
         let is_new = matches!(action, ServerAction::Put { .. });
-        if is_new && (name.is_empty() || name.len() > 64 || !name.chars().all(usable)) {
+        if is_new && !is_server_name(name) {
             return Err(EngineError::BadServerName(name.into()));
         }
         let mut plan = ServerPlan {
@@ -337,8 +341,10 @@ impl Engine {
             notes: Vec::new(),
             unset: Vec::new(),
             findings: Vec::new(),
+            violations: Vec::new(),
             action,
         };
+        let policies = context.policies()?;
         let mut known = false;
         // Whoever has fewer files to choose from decides first.
         let mut agents = agents.to_vec();
@@ -392,7 +398,17 @@ impl Engine {
                 known |= before.is_some();
                 match step(&plan.action, &file, name, before.is_some()) {
                     Ok(None) => {}
-                    Ok(Some(kind)) => plan.add(agent.id, place, kind, before),
+                    Ok(Some(kind)) => {
+                        if kind == StepKind::Enable {
+                            let entry = file.entries().into_iter().find(|e| e.name == name);
+                            if let Some(Ok(link)) = entry.as_ref().map(|entry| &entry.link) {
+                                let findings = check(&Entry::of(name, link));
+                                let new = policies.check_server(name, link, &findings);
+                                plan.violations = new;
+                            }
+                        }
+                        plan.add(agent.id, place, kind, before);
+                    }
                     Err(reason) => plan.skipped.push(skip(reason)),
                 }
             }
@@ -410,13 +426,13 @@ impl Engine {
             return Err(EngineError::NoSuchServer(name.into()));
         }
         if let ServerAction::Put { link, .. } = &plan.action {
-            plan.findings = check(&Entry {
-                name: name.into(),
-                link: Ok(link.clone()),
-                enabled: true,
-                unasked: false,
-                other: Vec::new(),
-            });
+            plan.findings = check(&Entry::of(name, link));
+            plan.violations = policies.check_server(name, link, &plan.findings);
+            let shared = plan.steps.iter().any(|step| step.place.private.is_none());
+            if shared && link.has_plain_key() && context.manifest()?.is_some() {
+                let note = "It is not added to prowess.toml: that file is shared, and the server has a key in plain text";
+                plan.notes.push(note.into());
+            }
             let unset = |name: &&str| std::env::var_os(name).is_none();
             let unset = link.variables().into_iter().filter(unset);
             plan.unset = unset.map(String::from).collect();
@@ -447,10 +463,7 @@ impl Engine {
         allow_critical: bool,
         with: Option<u64>,
     ) -> Result<u64, EngineError> {
-        let critical = |finding: &Finding| finding.severity == Severity::Critical;
-        if !allow_critical && plan.findings.iter().any(critical) {
-            return Err(EngineError::Blocked(vec![plan.name.clone()]));
-        }
+        plan.permit(allow_critical)?;
         let _guard = context.acquire()?;
         let name = plan.name.as_str();
         let steps = plan.steps.iter().map(|step| {
@@ -478,7 +491,11 @@ impl Engine {
             with,
         };
         let id = record.id;
+        let switched = matches!(record.kind, StepKind::Enable | StepKind::Disable);
         keep(context, &Kept { record, changes })?;
+        if !switched {
+            self.note_server(context, name)?;
+        }
         Ok(id)
     }
 
@@ -504,9 +521,22 @@ impl Engine {
         };
         let Kept { record, changes } = kept(context, id)?;
         let name = record.name.as_str();
+        let policies = context.policies()?;
+        let mut refused = Vec::new();
         let mut now = Vec::new();
         for change in &changes {
-            let raw = change.place.read()?.and_then(|file| file.raw(name));
+            let file = change.place.read()?;
+            if let (Some(file), Some(before)) = (&file, &change.before) {
+                let back = file.put_back(name, before);
+                let back = back.map_err(|source| change.place.error(source))?;
+                let entry = back.entries().into_iter().find(|entry| entry.name == name);
+                if let Some(entry) = entry.filter(|entry| entry.enabled)
+                    && let Ok(link) = &entry.link
+                {
+                    refused.extend(policies.check_server(name, link, &check(&entry)));
+                }
+            }
+            let raw = file.and_then(|file| file.raw(name));
             if raw.as_ref().map(digest) != change.after {
                 return Err(EngineError::ChangedSince {
                     id: record.id,
@@ -514,6 +544,11 @@ impl Engine {
                 });
             }
             now.push(raw);
+        }
+        refused.retain(|violation| violation.enforced);
+        refused.dedup();
+        if !refused.is_empty() {
+            return Err(EngineError::NotAllowed(refused));
         }
         let steps = changes.iter().zip(&now).map(|(change, now)| {
             let edit = move |file: &File| match &change.before {
@@ -525,6 +560,9 @@ impl Engine {
         change_all(context, name, steps)?;
         let path = record_path(context, record.id);
         fs::remove_file(&path).at("delete", &path)?;
+        if !matches!(record.kind, StepKind::Enable | StepKind::Disable) {
+            self.note_server(context, name)?;
+        }
         Ok(record)
     }
 }
@@ -589,6 +627,33 @@ impl ServerPlan {
 
     pub fn is_empty(&self) -> bool {
         self.steps.is_empty()
+    }
+
+    /// Leaves out what only the user has in this project.
+    pub(crate) fn keep_private(&mut self) {
+        self.steps.retain(|step| step.place.private.is_none());
+    }
+
+    pub fn is_critical(&self) -> bool {
+        let mut levels = self.findings.iter().map(|finding| finding.severity);
+        levels.any(|level| level == Severity::Critical)
+    }
+
+    /// What a policy forbids. Nothing overrides this.
+    pub fn refused(&self) -> Vec<Violation> {
+        let all = self.violations.iter().cloned();
+        all.filter(|violation| violation.enforced).collect()
+    }
+
+    pub(crate) fn permit(&self, allow_critical: bool) -> Result<(), EngineError> {
+        if !allow_critical && self.is_critical() {
+            return Err(EngineError::Blocked(vec![self.name.clone()]));
+        }
+        let refused = self.refused();
+        if !refused.is_empty() {
+            return Err(EngineError::NotAllowed(refused));
+        }
+        Ok(())
     }
 }
 

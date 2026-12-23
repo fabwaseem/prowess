@@ -58,7 +58,8 @@
 - [x] From the official registry, a command, an address, or pasted settings of any agent
 - [x] Keys as environment variables; warnings about open versions, shells, plain keys and unencrypted addresses
 - [x] Skills and servers that belong together, removed and restored as one
-- [ ] Servers in `prowess.toml`, in policies and in `audit`
+- [x] In `prowess.toml`, for everyone on a project; in `status`, `doctor`, `audit` and SARIF
+- [x] Policies for servers: allowed sources, exact versions, risk, exceptions
 
 ## Agents
 

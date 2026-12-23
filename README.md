@@ -35,10 +35,10 @@ Prowess does. It installs skills from GitHub repositories, websites and local fo
 - **What belongs together stays together.** Prowess shows which skills and MCP servers work together, and removes or restores them as one.
 - **Safety check before installing.** Prowess reads instructions as well as scripts, shows the file and line of anything suspicious, and blocks the few patterns that have no innocent use. It never runs code from a skill.
 - **Undo for everything.** Skills you edited are not overwritten unless you say so, and then a backup is kept. If a change is interrupted, the next command repairs it.
-- **Reproducible projects.** `prowess.toml` lists the skills a project needs. `prowess.lock` records the commit and checksum, so everyone on a team gets the same ones.
+- **Reproducible projects.** `prowess.toml` lists the skills and MCP servers a project needs. `prowess.lock` records the commit and checksum, so everyone on a team gets the same ones.
 - **Versions and dependencies.** Ask for a version range, update when you want to, and let skills require other skills.
 - **Conflict detection.** Claude Code prefers your personal copy of a skill, OpenCode the project's. `prowess doctor` tells you which one each agent uses.
-- **Policies for teams.** [Rules](docs/PROJECT-FILE.md#policies) limit sources, versions and risk, on your computer and in CI.
+- **Policies for teams.** [Rules](docs/PROJECT-FILE.md#policies) limit sources, versions and risk of skills and MCP servers, on your computer and in CI.
 - **Works with your agent.** Over MCP, agents can search for skills and suggest them. Only you can install them.
 - **Private.** No account and no telemetry.
 
@@ -168,11 +168,11 @@ prowess init       # write prowess.toml
 prowess install    # install what it lists, and write prowess.lock
 ```
 
-Commit both files. The format is described in [Project file and policies](docs/PROJECT-FILE.md).
+Commit both files. MCP servers can be listed there too, so everyone gets the same ones for every agent. The format is described in [Project file and policies](docs/PROJECT-FILE.md).
 
 ### Use it in CI
 
-On GitHub, one step checks that the skills match `prowess.lock`, follow your policy and show no serious danger signs:
+On GitHub, one step checks that skills and MCP servers match your project files, follow your policy and show no serious danger signs:
 
 ```yaml
 - uses: fabwaseem/prowess@main
