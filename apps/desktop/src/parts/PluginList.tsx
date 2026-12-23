@@ -8,6 +8,7 @@ import type { FindingView, PluginParts, PluginRow } from "../bindings";
 import { type AskPlugin as Ask, keyOf } from "../usePluginPlan";
 import { Glyph } from "./Glyph";
 import { AgentIcon, Icon } from "./Icon";
+import type { Choice } from "./ServerList";
 
 interface Props {
   plugins: PluginRow[];
@@ -17,6 +18,7 @@ interface Props {
   busy: boolean;
   ask: Ask;
   show: (plugin: string) => void;
+  choice: Choice;
 }
 
 /** `3 skills, 1 hook` */
@@ -37,7 +39,7 @@ function summary(parts: PluginParts) {
 /** Whose choice it is, where that is not the user's own. */
 export const ORIGIN: Record<string, string> = { account: "Your account", agent: "Comes with it", hand: "By hand" };
 
-export function PluginList({ plugins, agents, signs, selected, busy, ask, show }: Props) {
+export function PluginList({ plugins, agents, signs, selected, busy, ask, show, choice }: Props) {
   // In the order in which they are on the screen.
   const listed = agents.flatMap(({ id }) => plugins.filter((plugin) => plugin.agent === id));
   const keys = (event: KeyboardEvent) => {
@@ -50,7 +52,7 @@ export function PluginList({ plugins, agents, signs, selected, busy, ask, show }
     document.getElementById(`plugin ${next}`)?.scrollIntoView({ block: "nearest" });
   };
   return (
-    <div className="plugins" tabIndex={0} role="group" aria-label="Plugins" onKeyDown={keys}>
+    <div className="plugins" tabIndex={0} role="group" aria-label="Plugins" data-choosing={choice.chosen.size > 0 || undefined} onKeyDown={keys}>
       {agents.map(({ id, name }) => {
         const mine = plugins.filter((plugin) => plugin.agent === id);
         if (mine.length === 0) return null;
@@ -67,7 +69,7 @@ export function PluginList({ plugins, agents, signs, selected, busy, ask, show }
                   plugin={plugin}
                   serious={signs?.get(keyOf(plugin))?.filter(isSerious).length ?? 0}
                   here={keyOf(plugin) === selected}
-                  {...{ busy, ask, show }}
+                  {...{ busy, ask, choice }}
                 />
               ))}
             </ul>
@@ -78,17 +80,21 @@ export function PluginList({ plugins, agents, signs, selected, busy, ask, show }
   );
 }
 
-interface RowProps extends Pick<Props, "busy" | "ask" | "show"> {
+interface RowProps extends Pick<Props, "busy" | "ask" | "choice"> {
   plugin: PluginRow;
   serious: number;
   here: boolean;
 }
 
-function Row({ plugin, serious, here, busy, ask, show }: RowProps) {
+function Row({ plugin, serious, here, busy, ask, choice }: RowProps) {
   const { id, name, enabled } = plugin;
   const origin = ORIGIN[plugin.keeper];
+  const key = keyOf(plugin);
   return (
-    <li id={`plugin ${keyOf(plugin)}`} data-selected={here || undefined} data-off={!enabled || undefined} onClick={() => show(keyOf(plugin))}>
+    <li id={`plugin ${keyOf(plugin)}`} data-selected={here || undefined} data-chosen={choice.chosen.has(key) || undefined} data-off={!enabled || undefined} onClick={(event) => choice.pick(key, event)}>
+      <span className="choose">
+        <input type="checkbox" aria-label={`Choose ${name}`} checked={choice.chosen.has(key)} onClick={(event) => event.stopPropagation()} onChange={() => choice.toggle(key)} />
+      </span>
       <Glyph name={name} size={34} />
       <div>
         <p className="skill-line">

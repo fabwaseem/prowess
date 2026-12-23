@@ -57,6 +57,7 @@
 ## MCP servers
 
 - [x] List, add, share, replace, remove, switch on and off, and undo, for 30 agents. Not every agent can switch a server off
+- [x] Change, share or remove several skills, servers or plugins at once
 - [x] Find servers whose package or source is deprecated, archived or blocked, for npm and PyPI. Age alone is not taken as a sign. Containers, websites and NuGet are not covered
 - [x] From the official registry, a command, an address, or pasted settings of any agent
 - [x] The registry as a list, by GitHub stars where the publisher owns the repository

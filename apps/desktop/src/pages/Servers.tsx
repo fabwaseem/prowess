@@ -1,10 +1,11 @@
 // Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { Add01Icon, Alert02Icon, ArrowTurnBackwardIcon, FilePasteIcon, Refresh01Icon } from "@hugeicons/core-free-icons";
+import { Add01Icon, Alert02Icon, ArrowTurnBackwardIcon, Delete02Icon, FilePasteIcon, PauseIcon, PlayIcon, Refresh01Icon } from "@hugeicons/core-free-icons";
 import { useEffect, useState } from "react";
 import { api, count, type Mark, type Run } from "../api";
-import type { Overview, Relation, Servers } from "../bindings";
+import type { Overview, Relation, ServerRow, Servers } from "../bindings";
+import { Bulk, GiveTo } from "../parts/Bulk";
 import { Empty } from "../parts/Empty";
 import { Icon } from "../parts/Icon";
 import { Notice } from "../parts/Notice";
@@ -13,6 +14,7 @@ import { ServerPanel } from "../parts/ServerPanel";
 import { ServerPaste } from "../parts/ServerPaste";
 import { Splitter } from "../parts/Splitter";
 import { serverAgents, useServerPlan } from "../useServerPlan";
+import { useChoice } from "../useChoice";
 import { useTrials } from "../useTrials";
 
 interface Props {
@@ -33,7 +35,7 @@ interface Props {
 export function ServersPage({ overview, found, busy, run, relations, mark, start, showSkill, discover, changed }: Props) {
   const [selected, setSelected] = useState(start);
   const [pasting, setPasting] = useState(false);
-  const { ask, choose, dialogs } = useServerPlan({
+  const { ask, askAll, choose, dialogs } = useServerPlan({
     overview, servers: found, run, changed,
     done: (plan) => plan.what && setSelected(plan.name),
   });
@@ -66,6 +68,26 @@ export function ServersPage({ overview, found, busy, run, relations, mark, start
 
   const able = new Set(found.agents.map((agent) => agent.id));
   const agents = serverAgents(overview, found);
+  const choice = useChoice(found.servers.map((one) => one.name), selected, setSelected);
+  const picked = found.servers.filter((one) => choice.chosen.has(one.name));
+  const switches = new Set(found.agents.filter((agent) => agent.canSwitch).map((agent) => agent.id));
+  /** For those that have a copy of this kind. */
+  const each = (kind: "remove" | "enable" | "disable", fits: (copy: ServerRow["copies"][number]) => boolean) =>
+    picked.flatMap(({ name, copies }) => {
+      const holders = [...new Set(copies.filter(fits).map((copy) => copy.agent))];
+      return holders.length > 0 ? [{ kind, name, agents: holders }] : [];
+    });
+  const off = each("enable", (copy) => switches.has(copy.agent) && !copy.enabled);
+  const on = each("disable", (copy) => switches.has(copy.agent) && copy.enabled);
+  const share = (agent: string) =>
+    picked.flatMap(({ name, copies }) => {
+      const source = copies.find((copy) => copy.understood);
+      return source && !copies.some((copy) => copy.agent === agent) ? [{ kind: "share" as const, name, from: source.agent, agents: [agent] }] : [];
+    });
+  const takers = agents
+    .filter((agent) => able.has(agent.id))
+    .map((agent) => ({ agent, size: share(agent.id).length }))
+    .filter(({ size }) => size > 0);
   const server = found.servers.find((one) => one.name === selected);
 
   return (
@@ -130,8 +152,28 @@ export function ServersPage({ overview, found, busy, run, relations, mark, start
             busy={busy}
             ask={ask}
             show={setSelected}
+            choice={choice}
           />
         )}
+        <Bulk size={picked.length} what="MCP server" clear={choice.clear}>
+          <GiveTo takers={takers} busy={busy} give={(agent) => askAll(share(agent))} />
+          {on.length > 0 && (
+            <button disabled={busy} onClick={() => askAll(on)}>
+              <Icon of={PauseIcon} size={16} />
+              Turn off
+            </button>
+          )}
+          {off.length > 0 && (
+            <button disabled={busy} onClick={() => askAll(off)}>
+              <Icon of={PlayIcon} size={16} />
+              Turn on
+            </button>
+          )}
+          <button className="danger" disabled={busy} onClick={() => askAll(each("remove", () => true))}>
+            <Icon of={Delete02Icon} size={16} />
+            Remove
+          </button>
+        </Bulk>
       </div>
       {server && (
         <>

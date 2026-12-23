@@ -139,7 +139,7 @@ export function SkillPanel({ skill, agents, update, busy, ask, menu, relations, 
         ))}
         {couldUse(skill, agents).map((agent) => (
           <li key={agent.id} className="give">
-            <button disabled={busy} title={`Give it to ${agent.name}`} onClick={() => ask({ kind: "extend", name, agents: [agent.id] })}>
+            <button disabled={busy} title={`Give it to ${agent.name}`} onClick={() => ask({ kind: "extend", names: [name], agents: [agent.id] })}>
               <Icon of={Add01Icon} size={13} />
               {agent.name}
             </button>

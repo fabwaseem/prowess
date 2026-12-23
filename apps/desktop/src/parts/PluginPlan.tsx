@@ -12,7 +12,7 @@ import { Notice } from "./Notice";
 import { PluginInside } from "./PluginInside";
 import { HAS_CONNECTORS } from "./PluginPanel";
 
-const VERBS: Record<string, string> = {
+export const VERBS: Record<string, string> = {
   install: "Install",
   enable: "Turn on",
   disable: "Turn off",

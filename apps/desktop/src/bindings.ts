@@ -135,7 +135,7 @@ path: string, };
 
 export type Source = { source: string, skills: number, };
 
-export type Request = { "kind": "install", source: string, skills: Array<string>, agents: Array<string>, } | { "kind": "update", names: Array<string>, } | { "kind": "adopt", names: Array<string>, } | { "kind": "extend", name: string, agents: Array<string>, } | { "kind": "migrate", from: string, to: string, } | { "kind": "sync", prune: boolean, } | { "kind": "remove", names: Array<string>, } | { "kind": "enable", names: Array<string>, } | { "kind": "disable", names: Array<string>, } | { "kind": "undo" };
+export type Request = { "kind": "install", source: string, skills: Array<string>, agents: Array<string>, } | { "kind": "update", names: Array<string>, } | { "kind": "adopt", names: Array<string>, } | { "kind": "extend", names: Array<string>, agents: Array<string>, } | { "kind": "migrate", from: string, to: string, } | { "kind": "sync", prune: boolean, } | { "kind": "remove", names: Array<string>, } | { "kind": "enable", names: Array<string>, } | { "kind": "disable", names: Array<string>, } | { "kind": "undo" };
 
 export type PlanView = { id: number, items: Array<ItemView>, 
 /**

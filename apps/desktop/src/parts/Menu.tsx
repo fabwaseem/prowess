@@ -27,6 +27,8 @@ interface Props {
   label: string;
   x: number;
   y: number;
+  /** Opens upwards from `y`. */
+  above?: boolean;
   items: MenuItem[];
   close: () => void;
 }
@@ -34,15 +36,15 @@ interface Props {
 const EDGE = 8;
 
 /** The menu that a right click or a button opens. */
-export function Menu({ label, x, y, items, close }: Props) {
+export function Menu({ label, x, y, above, items, close }: Props) {
   const box = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const element = box.current;
     if (!element) return;
     const { width, height } = element.getBoundingClientRect();
     element.style.left = `${Math.max(EDGE, Math.min(x, window.innerWidth - width - EDGE))}px`;
-    element.style.top = `${Math.max(EDGE, Math.min(y, window.innerHeight - height - EDGE))}px`;
-  }, [x, y]);
+    element.style.top = `${Math.max(EDGE, Math.min(above ? y - height : y, window.innerHeight - height - EDGE))}px`;
+  }, [x, y, above]);
   useEffect(() => {
     const before = document.activeElement;
     const first = box.current?.querySelector<HTMLElement>("[aria-checked=true]:not(:disabled)");

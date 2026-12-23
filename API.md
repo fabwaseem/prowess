@@ -31,6 +31,8 @@ Within schema 1, fields may be added but not removed or changed. `ok` is true wh
 
 `discover` answers with `skills`, `servers` and `plugins`, each `{ "total", "results" }`, and with `failed` for the lists that could not be had. It then exits with 1, and the others are there anyway.
 
+`server share`, `remove`, `enable` and `disable`, and `plugin update`, `remove`, `enable` and `disable`, answer for one name as they always did, and for several with `changes`, a list of the same.
+
 `server try` answers with `plan` (what was started), `works`, `advice` and `report`: `tools`, `skills` (`null` if it offers none), `gone`, `findings`, and `trouble` with a `kind` if it does not work. It then exits with 1, although `ok` is true: the test was done.
 
 ## MCP

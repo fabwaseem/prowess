@@ -111,6 +111,19 @@ pub enum Command {
         #[arg(long)]
         allow_critical: bool,
     },
+    /// Give installed skills to more agents, as they are now
+    Give {
+        #[arg(required = true)]
+        names: Vec<String>,
+        /// The agents that get them
+        #[arg(short, long, required = true, value_delimiter = ',')]
+        agent: Vec<String>,
+        #[command(flatten)]
+        change: ChangeArgs,
+        /// Go ahead despite critical security findings
+        #[arg(long)]
+        allow_critical: bool,
+    },
     /// Take skills away from the agents without forgetting them
     Disable {
         #[arg(required = true)]
@@ -489,9 +502,10 @@ unless you give them with --set, --env or --header.")]
         #[command(flatten)]
         scope: ScopeArg,
     },
-    /// Give a server that one agent has to other agents
+    /// Give servers that one agent has to other agents
     Share {
-        name: String,
+        #[arg(required = true)]
+        names: Vec<String>,
         /// The agents that get it
         #[arg(short, long, required = true, value_delimiter = ',')]
         agent: Vec<String>,
@@ -504,28 +518,31 @@ unless you give them with --set, --env or --header.")]
         #[arg(long)]
         allow_critical: bool,
     },
-    /// Remove a server from the agents that have it
+    /// Remove servers from the agents that have it
     #[command(visible_alias = "rm")]
     Remove {
-        name: String,
+        #[arg(required = true)]
+        names: Vec<String>,
         /// Only from these agents
         #[arg(short, long, value_delimiter = ',')]
         agent: Vec<String>,
         #[command(flatten)]
         change: ChangeArgs,
     },
-    /// Turn a server off without removing it, for agents that have a setting for it
+    /// Turn servers off without removing them, for agents that have a setting for that
     Disable {
-        name: String,
+        #[arg(required = true)]
+        names: Vec<String>,
         /// Only for these agents
         #[arg(short, long, value_delimiter = ',')]
         agent: Vec<String>,
         #[command(flatten)]
         change: ChangeArgs,
     },
-    /// Turn a server on again
+    /// Turn servers on again
     Enable {
-        name: String,
+        #[arg(required = true)]
+        names: Vec<String>,
         /// Only for these agents
         #[arg(short, long, value_delimiter = ',')]
         agent: Vec<String>,
@@ -587,20 +604,21 @@ pub enum PluginCommand {
         #[command(flatten)]
         approval: ApprovalArgs,
     },
-    /// Turn a plugin on
+    /// Turn plugins on
     Enable(PluginArgs),
-    /// Turn a plugin off without removing it
+    /// Turn plugins off without removing them
     Disable(PluginArgs),
-    /// Let the agent remove a plugin
+    /// Let the agent remove plugins
     Remove(PluginArgs),
-    /// Let the agent update a plugin
+    /// Let the agent update plugins
     Update(PluginArgs),
 }
 
 #[derive(Debug, Args)]
 pub struct PluginArgs {
     /// As in `plugin list`
-    pub id: String,
+    #[arg(required = true)]
+    pub ids: Vec<String>,
     /// Whose, if several agents have it
     #[arg(short, long)]
     pub agent: Option<String>,
@@ -701,6 +719,7 @@ impl Command {
             Self::Install(_) => "install",
             Self::Adopt { .. } => "adopt",
             Self::Migrate { .. } => "migrate",
+            Self::Give { .. } => "give",
             Self::Disable { .. } => "disable",
             Self::Enable { .. } => "enable",
             Self::Remove { .. } => "remove",

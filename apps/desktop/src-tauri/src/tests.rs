@@ -235,7 +235,7 @@ fn a_skill_can_go_to_more_agents() {
     let plan = world.install("a").unwrap();
     world.desk.apply(plan.id, false, &[]).unwrap();
     let plan = world.desk.plan(Request::Extend {
-        name: "a".into(),
+        names: vec!["a".into()],
         agents: vec!["codex".into()],
     });
     world.desk.apply(plan.unwrap().id, false, &[]).unwrap();
@@ -426,6 +426,25 @@ fn a_server_goes_from_pasted_text_to_two_agents_and_back() {
     assert_eq!(servers.last.as_deref(), Some("add notes"));
     desk.undo_server().unwrap();
     assert_eq!(desk.servers().unwrap().servers[0].copies.len(), 1);
+
+    // Two at once in one file, and one that is not there.
+    let named = |name: &str| ServerRequest::Pasted {
+        text: text.into(),
+        index: 0,
+        name: name.into(),
+        agents: vec!["cursor".into()],
+    };
+    let gone = ServerRequest::Share {
+        name: "gone".into(),
+        from: "codex".into(),
+        agents: vec!["cursor".into()],
+    };
+    let (plans, failed) = desk.plan_servers(vec![named("one"), gone, named("two")]);
+    assert_eq!(failed, ["gone: codex no longer has gone"]);
+    for plan in &plans {
+        desk.apply_server(plan.id, false, &[]).unwrap();
+    }
+    assert_eq!(desk.servers().unwrap().servers.len(), 3);
 
     let plan = desk.plan_server(paste(&["codex"])).unwrap();
     desk.open(Some(world.dir.path().join("project"))).unwrap();

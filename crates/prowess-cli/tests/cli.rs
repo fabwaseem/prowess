@@ -1468,6 +1468,22 @@ fn plugins_are_listed_and_switched() {
         world.json(&["plugin", "remove", "other", "--yes"], 1)["code"],
         "not-installed"
     );
+    // Several at once, and one that is named twice only once.
+    let second = plugin.replace("tool", "more");
+    write(
+        &format!("{second}/.codex-plugin/plugin.json"),
+        &manifest.replace("tool", "more"),
+    );
+    write(
+        "home/.codex/config.toml",
+        "[plugins.\"tool@m\"]\nenabled = true\n[plugins.\"more@m\"]\nenabled = true\n",
+    );
+    let both = ["plugin", "disable", "tool", "more", "tool@m", "--yes"];
+    let done = world.json(&both, 0);
+    assert_eq!(done["changes"].as_array().unwrap().len(), 2);
+    let list = world.json(&["plugin", "list"], 0);
+    let mut plugins = list["plugins"].as_array().unwrap().iter();
+    assert!(plugins.all(|plugin| plugin["enabled"] == false));
 }
 
 #[test]
@@ -1616,4 +1632,76 @@ fn servers_that_nobody_looks_after_are_found() {
     let checks = world.run(&["doctor"]).out;
     assert_eq!(checks.matches("no longer supports").count(), 2, "{checks}");
     assert_eq!(checks.matches("archived").count(), 2, "{checks}");
+}
+
+#[test]
+fn many_servers_are_changed_with_one_yes() {
+    let world = World::new();
+    let file = "project/.mcp.json";
+    world.write(
+        file,
+        r#"{"mcpServers": {
+            "a": {"command": "npx", "args": ["-y", "a@1.0.0"]},
+            "b": {"command": "npx", "args": ["-y", "b@1.0.0"]},
+            "c": {"command": "npx", "args": ["-y", "c@1.0.0"]}
+        }}"#,
+    );
+    let before = read(&world.path(file));
+    let share = ["server", "share", "a", "b", "a", "--agent", "cursor"];
+    assert_ne!(world.run(&share).code, 0, "not without a yes");
+    let done = world.json(&[&share[..], &["--yes"]].concat(), 0);
+    assert_eq!(done["changes"].as_array().unwrap().len(), 2);
+    let cursor = read(&world.path("project/.cursor/mcp.json"));
+    assert!(cursor.contains("a@1.0.0") && cursor.contains("b@1.0.0"));
+
+    // One wrong name, and nothing happens to the others.
+    let wrong = ["server", "remove", "a", "nope", "--yes"];
+    assert_ne!(world.run(&wrong).code, 0);
+    assert_eq!(read(&world.path(file)), before);
+
+    let remove = ["server", "remove", "a", "b", "--agent", "claude", "--yes"];
+    let run = world.run(&remove);
+    assert_eq!(run.code, 0, "{}", run.err);
+    let left = read(&world.path(file));
+    assert!(!left.contains("a@1.0.0") && !left.contains("b@1.0.0") && left.contains("c@1.0.0"));
+    // Each is a change of its own.
+    assert_eq!(world.run(&["server", "undo"]).code, 0);
+    let left = read(&world.path(file));
+    assert!(!left.contains("a@1.0.0") && left.contains("b@1.0.0"));
+}
+
+#[test]
+fn many_skills_are_given_to_an_agent_as_they_are() {
+    let world = World::new();
+    for name in ["one", "two", "mine"] {
+        let text = format!("---\nname: {name}\n{HEAD}First.\n");
+        world.write(&format!("repo/{name}/SKILL.md"), &text);
+    }
+    let install = ["install", "../repo", "--all", "--agent", "claude", "--yes"];
+    let run = world.run(&install);
+    assert_eq!(run.code, 0, "{}", run.err);
+    // A newer version must not come along, and an edit is not spread.
+    world.write(
+        "repo/one/SKILL.md",
+        &format!("---\nname: one\n{HEAD}New.\n"),
+    );
+    world.write(
+        "project/.claude/skills/mine/SKILL.md",
+        &format!("---\nname: mine\n{HEAD}Edited.\n"),
+    );
+    let give = ["give", "one", "two", "mine", "--agent", "codex", "--yes"];
+    let done = world.json(&give, 0);
+    let left: Vec<_> = done["left_out"].as_array().unwrap().iter().collect();
+    assert_eq!(left.len(), 1);
+    assert!(
+        left[0]
+            .as_str()
+            .unwrap()
+            .starts_with("mine: its files were edited")
+    );
+    let codex = |name: &str| world.path(&format!("project/.agents/skills/{name}/SKILL.md"));
+    assert!(read(&codex("one")).contains("First."));
+    assert!(codex("two").is_file() && !codex("mine").exists());
+    assert_eq!(world.run(&["rollback", "--yes"]).code, 0);
+    assert!(!codex("one").exists() && !codex("two").exists());
 }

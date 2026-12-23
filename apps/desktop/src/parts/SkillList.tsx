@@ -5,7 +5,8 @@ import { Alert02Icon, ArrowDown01Icon, ArrowUp01Icon, Plug01Icon } from "@hugeic
 import { type KeyboardEvent, memo, type MouseEvent, useEffect } from "react";
 import { type Ask, count, isSerious, plainSource } from "../api";
 import type { AgentRow, Condition, Scanned, SkillRow, Update } from "../bindings";
-import type { OpenMenu, Pick } from "../pages/Skills";
+import type { OpenMenu } from "../pages/Skills";
+import type { Pick } from "../useChoice";
 import { couldUse } from "../skillMenu";
 import { useWindow } from "../useWindow";
 import { Glyph } from "./Glyph";
@@ -214,7 +215,7 @@ const Row = memo(function Row({ skill, at, agents, scanned, update, connected, c
                 title={`Give it to ${agent.name}`}
                 onClick={(event) => {
                   still(event);
-                  ask({ kind: "extend", name, agents: [agent.id] });
+                  ask({ kind: "extend", names: [name], agents: [agent.id] });
                 }}
               />
             </span>

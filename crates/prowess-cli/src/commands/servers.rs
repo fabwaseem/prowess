@@ -40,27 +40,27 @@ impl App<'_> {
                 self.try_server(&context, &name, agent, limit, yes, allow_critical)
             }
             ServerCommand::Share {
-                name,
+                names,
                 agent,
                 from,
                 change,
                 allow_critical,
-            } => self.share_server(&name, &agent, from.as_deref(), &change, allow_critical),
+            } => self.share_servers(&names, &agent, from.as_deref(), &change, allow_critical),
             ServerCommand::Remove {
-                name,
+                names,
                 agent,
                 change,
-            } => self.change_server(&name, ServerAction::Remove, &agent, &change),
+            } => self.change_servers(&names, &ServerAction::Remove, &agent, &change),
             ServerCommand::Disable {
-                name,
+                names,
                 agent,
                 change,
-            } => self.change_server(&name, ServerAction::Disable, &agent, &change),
+            } => self.change_servers(&names, &ServerAction::Disable, &agent, &change),
             ServerCommand::Enable {
-                name,
+                names,
                 agent,
                 change,
-            } => self.change_server(&name, ServerAction::Enable, &agent, &change),
+            } => self.change_servers(&names, &ServerAction::Enable, &agent, &change),
             ServerCommand::History { scope } => {
                 let records = self.engine.server_history(&self.scope(scope.global)?)?;
                 if records.is_empty() {
@@ -344,7 +344,7 @@ impl App<'_> {
             replace: args.change.force,
         };
         let plan = self.engine.plan_server(&context, &name, action, &agents)?;
-        self.carry_out_server(&context, &plan, &args.change, args.allow_critical)
+        self.carry_out_servers(&context, &[plan], &args.change, args.allow_critical)
     }
 
     /// What was given with `--set`. Secrets that were not are read from the
@@ -380,9 +380,9 @@ impl App<'_> {
         Ok(answers)
     }
 
-    fn share_server(
+    fn share_servers(
         &self,
-        name: &str,
+        names: &[String],
         wanted: &[String],
         from: Option<&str>,
         change: &ChangeArgs,
@@ -394,44 +394,22 @@ impl App<'_> {
             Some(id) => Some(self.choose_agents(&[id.into()], &context)?[0].id),
             None => None,
         };
-        let list = self.engine.servers(&context);
-        let copies = list.servers.iter().filter(|copy| copy.entry.name == name);
-        let copies: Vec<_> = copies
-            .filter(|copy| from.is_none_or(|from| copy.agent == from))
-            .collect();
-        let first = copies
-            .first()
-            .ok_or_else(|| EngineError::NoSuchServer(name.into()))?;
-        if let Some(other) = copies
-            .iter()
-            .find(|copy| copy.entry.link != first.entry.link)
-        {
-            return Err(Failure::usage(format!(
-                "{} and {} have different servers called `{}`",
-                first.agent,
-                other.agent,
-                clean(name)
-            ))
-            .hint("say whose counts with --from"));
+        let copies = self.engine.servers(&context).servers;
+        let mut plans = Vec::new();
+        for name in once(names) {
+            let action = ServerAction::Put {
+                link: link_to_share(&copies, name, from)?,
+                replace: change.force,
+            };
+            plans.push(self.engine.plan_server(&context, name, action, &agents)?);
         }
-        let link = first.entry.link.clone().map_err(|reason| {
-            Failure::new(
-                "server-file",
-                format!("cannot share `{}`: {reason}", clean(name)),
-            )
-        })?;
-        let action = ServerAction::Put {
-            link,
-            replace: change.force,
-        };
-        let plan = self.engine.plan_server(&context, name, action, &agents)?;
-        self.carry_out_server(&context, &plan, change, allow_critical)
+        self.carry_out_servers(&context, &plans, change, allow_critical)
     }
 
-    fn change_server(
+    fn change_servers(
         &self,
-        name: &str,
-        action: ServerAction,
+        names: &[String],
+        action: &ServerAction,
         wanted: &[String],
         change: &ChangeArgs,
     ) -> Result<Outcome, Failure> {
@@ -441,11 +419,16 @@ impl App<'_> {
         } else {
             self.choose_agents(wanted, &context)?
         };
-        let removes = matches!(action, ServerAction::Remove);
-        let plan = self.engine.plan_server(&context, name, action, &agents)?;
-        if removes && wanted.is_empty() {
+        let mut plans = Vec::new();
+        for name in once(names) {
+            let plan = self
+                .engine
+                .plan_server(&context, name, action.clone(), &agents);
+            plans.push(plan?);
+        }
+        if matches!(action, ServerAction::Remove) && wanted.is_empty() {
             for relation in self.engine.relations(&context)? {
-                if relation.server == name {
+                if names.contains(&relation.server) {
                     self.ui.say(format!(
                         "The skill {skill} goes with it. To remove both: `prowess remove {skill} --all-copies --with-servers{}`",
                         global_flag(&context),
@@ -454,7 +437,7 @@ impl App<'_> {
                 }
             }
         }
-        self.carry_out_server(&context, &plan, change, false)
+        self.carry_out_servers(&context, &plans, change, false)
     }
 
     pub fn show_server_plan(&self, plan: &ServerPlan) {
@@ -491,50 +474,123 @@ impl App<'_> {
         }
     }
 
-    fn carry_out_server(
+    /// Asks once for all of them. Each can be undone by itself.
+    fn carry_out_servers(
         &self,
         context: &ScopeContext,
-        plan: &ServerPlan,
+        plans: &[ServerPlan],
         args: &ChangeArgs,
         allow_critical: bool,
     ) -> Result<Outcome, Failure> {
-        self.show_server_plan(plan);
-        let done = |change: Option<u64>| json!({ "plan": plan, "change": change, "applied": change.is_some() });
-        if plan.is_empty() {
-            self.ui.say("Nothing to do.");
-            return Outcome::ok(done(None));
+        for plan in plans {
+            self.show_server_plan(plan);
         }
-        let blocked = plan.is_critical() && !allow_critical;
-        let refused = plan.refused();
+        let documents = |changes: &[Option<u64>]| {
+            let document = |(plan, change): (&ServerPlan, &Option<u64>)| json!({ "plan": plan, "change": change, "applied": change.is_some() });
+            one_or_all(plans.iter().zip(changes).map(document).collect())
+        };
+        let mut changes = vec![None; plans.len()];
+        if plans.iter().all(ServerPlan::is_empty) {
+            self.ui.say("Nothing to do.");
+            return Outcome::ok(documents(&changes));
+        }
+        let critical = plans.iter().filter(|plan| plan.is_critical());
+        let blocked: Vec<String> = critical.map(|plan| plan.name.clone()).collect();
+        let blocked = if allow_critical { Vec::new() } else { blocked };
+        let refused: Vec<_> = plans.iter().flat_map(ServerPlan::refused).collect();
         if args.dry_run || refused.is_empty() {
-            self.show_violations(&plan.violations);
+            for plan in plans {
+                self.show_violations(&plan.violations);
+            }
         }
         if args.dry_run {
             self.ui.say("Dry run: nothing was changed.");
-            let fine = !blocked && refused.is_empty();
-            return Outcome::with(done(None), if fine { 0 } else { exit::BLOCKED });
+            let fine = blocked.is_empty() && refused.is_empty();
+            return Outcome::with(documents(&changes), if fine { 0 } else { exit::BLOCKED });
         }
-        if blocked {
-            return Err(EngineError::Blocked(vec![plan.name.clone()]).into());
+        if !blocked.is_empty() {
+            return Err(EngineError::Blocked(blocked).into());
         }
         if !refused.is_empty() {
             return Err(EngineError::NotAllowed(refused).into());
         }
         self.ui.confirm("Go ahead?", args.yes)?;
-        let id = self.engine.apply_server(context, plan, allow_critical)?;
-        self.ui.say(format!(
-            "{} {}",
-            paint(GREEN, "Done."),
-            paint(
-                DIM,
-                format!(
-                    "Agents notice it at their next start. Undo with `prowess server undo{}`.",
-                    global_flag(context)
-                )
-            )
-        ));
-        Outcome::ok(done(Some(id)))
+        let todo = plans.iter().zip(&mut changes);
+        let mut done: Vec<&str> = Vec::new();
+        for (plan, change) in todo.filter(|(plan, _)| !plan.is_empty()) {
+            match self.engine.apply_server(context, plan, allow_critical) {
+                Ok(id) => *change = Some(id),
+                Err(error) => return Err(self.stopped(&plan.name, &done, error)),
+            }
+            done.push(&plan.name);
+        }
+        let undo = if done.len() > 1 {
+            "Undo one of them with a number from `prowess server history"
+        } else {
+            "Undo with `prowess server undo"
+        };
+        let hint = format!(
+            "Agents notice it at their next start. {undo}{}`.",
+            global_flag(context)
+        );
+        self.ui
+            .say(format!("{} {}", paint(GREEN, "Done."), paint(DIM, hint)));
+        Outcome::ok(documents(&changes))
     }
+
+    /// Says what was done before something went wrong.
+    pub fn stopped(&self, name: &str, done: &[&str], error: EngineError) -> Failure {
+        if !done.is_empty() {
+            self.ui.warn(format!(
+                "stopped at {}; already done: {}",
+                clean(name),
+                clean(&done.join(", "))
+            ));
+        }
+        error.into()
+    }
+}
+
+/// Each name once, in the order given.
+pub fn once(names: &[String]) -> impl Iterator<Item = &String> {
+    let is_first = |(at, name): &(usize, &String)| !names[..*at].contains(name);
+    names
+        .iter()
+        .enumerate()
+        .filter(is_first)
+        .map(|(_, name)| name)
+}
+
+/// What a command about one thing has always answered, or a list.
+pub fn one_or_all(mut documents: Vec<serde_json::Value>) -> serde_json::Value {
+    match documents.len() {
+        1 => documents.swap_remove(0),
+        _ => json!({ "changes": documents }),
+    }
+}
+
+fn link_to_share(copies: &[ServerCopy], name: &str, from: Option<&str>) -> Result<Link, Failure> {
+    let mut copies = copies
+        .iter()
+        .filter(|copy| copy.entry.name == name && from.is_none_or(|from| copy.agent == from));
+    let first = copies
+        .next()
+        .ok_or_else(|| EngineError::NoSuchServer(name.into()))?;
+    if let Some(other) = copies.find(|copy| copy.entry.link != first.entry.link) {
+        return Err(Failure::usage(format!(
+            "{} and {} have different servers called `{}`",
+            first.agent,
+            other.agent,
+            clean(name)
+        ))
+        .hint("say whose counts with --from"));
+    }
+    first.entry.link.clone().map_err(|reason| {
+        Failure::new(
+            "server-file",
+            format!("cannot share `{}`: {reason}", clean(name)),
+        )
+    })
 }
 
 fn verb(kind: StepKind) -> String {

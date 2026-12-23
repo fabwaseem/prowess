@@ -1,18 +1,27 @@
 // Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { Add01Icon, Alert02Icon, Search01Icon } from "@hugeicons/core-free-icons";
+import { Add01Icon, Alert02Icon, Delete02Icon, PauseIcon, PlayIcon, Refresh01Icon, Search01Icon } from "@hugeicons/core-free-icons";
 import { useEffect, useMemo, useState } from "react";
 import { count, type Mark, type Run } from "../api";
-import type { Overview, PluginSigns, Plugins } from "../bindings";
+import type { Overview, PluginRow, PluginSigns, Plugins } from "../bindings";
 import { AgentPick } from "../parts/AgentPick";
+import { Bulk } from "../parts/Bulk";
 import { Empty } from "../parts/Empty";
 import { Icon } from "../parts/Icon";
 import { Notice } from "../parts/Notice";
 import { PluginList } from "../parts/PluginList";
 import { PluginPanel } from "../parts/PluginPanel";
 import { Splitter } from "../parts/Splitter";
+import { useChoice } from "../useChoice";
 import { keyOf, usePluginPlan } from "../usePluginPlan";
+
+const ACTIONS = [
+  { kind: "update", label: "Update", icon: Refresh01Icon, fits: (one: PluginRow) => one.canRemove },
+  { kind: "disable", label: "Turn off", icon: PauseIcon, fits: (one: PluginRow) => one.canSwitch && one.enabled },
+  { kind: "enable", label: "Turn on", icon: PlayIcon, fits: (one: PluginRow) => one.canSwitch && !one.enabled },
+  { kind: "remove", label: "Remove", icon: Delete02Icon, fits: (one: PluginRow) => one.canRemove },
+] as const;
 
 interface Props {
   overview: Overview;
@@ -32,7 +41,7 @@ export function PluginsPage({ overview, found, allSigns, busy, run, mark, start,
   const [words, setWords] = useState("");
   const [agent, setAgent] = useState<string>();
   const [selected, setSelected] = useState(start);
-  const { ask, nameOf, dialogs } = usePluginPlan({ overview, busy, run, changed });
+  const { ask, askAll, nameOf, dialogs } = usePluginPlan({ overview, busy, run, changed });
   const signs = useMemo(() => allSigns && new Map(allSigns.map((plugin) => [keyOf(plugin), plugin.findings])), [allSigns]);
   useEffect(() => {
     const press = (event: KeyboardEvent) => {
@@ -51,10 +60,14 @@ export function PluginsPage({ overview, found, allSigns, busy, run, mark, start,
     );
   }, [found, agent, words]);
 
-  const plugin = found.plugins.find((one) => keyOf(one) === selected);
   const sizes = found.agents
     .map(([id]) => ({ id, name: nameOf(id), size: found.plugins.filter((one) => one.agent === id).length }))
     .filter(({ size }) => size > 0);
+  const inOrder = sizes.flatMap(({ id }) => shown.filter((one) => one.agent === id));
+  const choice = useChoice([...new Set(inOrder.map(keyOf))], selected, setSelected);
+  // One that is there twice is changed once.
+  const picked = [...new Map(found.plugins.map((one) => [keyOf(one), one])).values()].filter((one) => choice.chosen.has(keyOf(one)));
+  const plugin = found.plugins.find((one) => keyOf(one) === selected);
   return (
     <div className="split">
       <div className="page library">
@@ -110,9 +123,29 @@ export function PluginsPage({ overview, found, allSigns, busy, run, mark, start,
               busy={busy}
               ask={ask}
               show={setSelected}
+              choice={choice}
             />
           </>
         )}
+        <Bulk size={picked.length} what="plugin" clear={choice.clear}>
+          {ACTIONS.map(({ kind, label, icon, fits }) => {
+            const fitting = picked.filter(fits);
+            return (
+              fitting.length > 0 && (
+                <button
+                  key={kind}
+                  className={kind === "remove" ? "danger" : undefined}
+                  disabled={busy}
+                  onClick={() => askAll(fitting.map(({ agent, id }) => ({ kind, agent, id })))}
+                >
+                  <Icon of={icon} size={16} />
+                  {label}
+                </button>
+              )
+            );
+          })}
+          {picked.every((one) => !one.canSwitch && !one.canRemove) && <span className="soft">They are changed in your account or the agent</span>}
+        </Bulk>
       </div>
       {plugin && (
         <>

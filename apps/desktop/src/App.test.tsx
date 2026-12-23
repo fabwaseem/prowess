@@ -257,7 +257,41 @@ test("gives a skill to one more agent by its ring", async () => {
   const user = userEvent.setup();
   render(<App start="Skills" />);
   await user.click(await screen.findByRole("button", { name: "Give pdf to Codex" }));
-  expect(asked("plan")).toEqual([{ request: { kind: "extend", name: "pdf", agents: ["codex"] } }]);
+  expect(asked("plan")).toEqual([{ request: { kind: "extend", names: ["pdf"], agents: ["codex"] } }]);
+});
+
+test("gives what is chosen to an agent, without those it cannot give", async () => {
+  const user = userEvent.setup();
+  render(<App start="Skills" />);
+  await user.click(await screen.findByLabelText("Choose all that are shown"));
+  await user.click(screen.getByRole("button", { name: "Give to" }));
+  await user.click(await screen.findByRole("menuitem", { name: /Codex/ }));
+  expect(asked("plan")).toEqual([{ request: { kind: "extend", names: ["pdf"], agents: ["codex"] } }]);
+});
+
+test("many servers are changed with one yes, and one that fails does not stop the others", async () => {
+  const user = userEvent.setup();
+  const row = servers.servers[0]!;
+  answers.servers = { ...servers, servers: ["a", "b", "c"].map((name) => ({ ...row, name })) };
+  answers.plan_servers = [[{ ...serverPlan, id: 5, name: "a" }, { ...serverPlan, id: 6, name: "b" }, { ...serverPlan, id: 7, name: "c", refused: ["not here"] }], []];
+  answers.apply_server = ({ id }: { id: number }) => (id === 5 ? Promise.reject("the file changed") : null);
+  render(<App start="MCP servers" />);
+  await user.click(await screen.findByLabelText("Choose a"));
+  await user.keyboard("{Shift>}");
+  await user.click(screen.getByRole("button", { name: "c" }));
+  await user.keyboard("{/Shift}");
+  const bar = screen.getByRole("group", { name: "For 3 chosen MCP servers" });
+  await user.click(within(bar).getByRole("button", { name: "Remove" }));
+  const dialog = await screen.findByRole("dialog");
+  expect(asked("plan_servers")).toEqual([
+    { requests: ["a", "b", "c"].map((name) => ({ kind: "remove", name, agents: ["codex"] })) },
+  ]);
+  expect(asked("apply_server")).toEqual([]);
+  expect(dialog.textContent).toContain("Remove 2 MCP servers");
+  expect(dialog.textContent).toContain("c: not here");
+  await user.click(within(dialog).getByRole("button", { name: "Remove" }));
+  expect(await screen.findByText(/1 of 2 done\. a: the file changed/)).toBeTruthy();
+  expect(asked("apply_server")).toEqual([5, 6].map((id) => ({ id, allowCritical: false, also: [] })));
 });
 
 test("removes what is chosen, whoever installed it", async () => {
@@ -796,7 +830,7 @@ test("a right click offers what can be done with a skill", async () => {
   const menu = screen.getByRole("menu", { name: "pdf" });
   await user.click(within(menu).getByRole("menuitem", { name: "Give to Codex" }));
   expect(screen.queryByRole("menu")).toBeNull();
-  expect(asked("plan")).toEqual([{ request: { kind: "extend", name: "pdf", agents: ["codex"] } }]);
+  expect(asked("plan")).toEqual([{ request: { kind: "extend", names: ["pdf"], agents: ["codex"] } }]);
 });
 
 test("the list works from the keyboard, and Delete only asks", async () => {
@@ -1043,6 +1077,25 @@ test("plugins are switched at once, but not those of an online account", async (
   expect(within(panel).queryByRole("button", { name: "Remove" })).toBeNull();
   await user.click(within(panel).getByRole("button", { name: "Manage them in your account" }));
   expect(asked("open_connectors")).toEqual([{ agent: "claude-code" }]);
+});
+
+test("many plugins are changed together, each only in ways it can be", async () => {
+  answers.plugins = {
+    plugins: [pluginRow("tool"), pluginRow("other", { enabled: false }), pluginRow("synced", { keeper: "account", canSwitch: false, canRemove: false })],
+    agents: [["claude-code", true]], unreadable: [],
+  };
+  answers.plan_plugins = [[{ ...pluginPlan, id: 1, kind: "update", findings: [] }], ["other@m: no luck"]];
+  answers.apply_plugin = [];
+  const user = await openPlugins();
+  for (const name of ["tool", "other", "synced"]) await user.click(await screen.findByLabelText(`Choose ${name}`));
+  const bar = screen.getByRole("group", { name: "For 3 chosen plugins" });
+  expect(within(bar).getByRole("button", { name: "Turn on" })).toBeTruthy();
+  await user.click(within(bar).getByRole("button", { name: "Update" }));
+  const dialog = await screen.findByRole("dialog");
+  expect(asked("plan_plugins")).toEqual([{ requests: ["tool@m", "other@m"].map((id) => ({ kind: "update", agent: "claude-code", id })) }]);
+  expect(dialog.textContent).toContain("other@m: no luck");
+  await user.click(within(dialog).getByRole("button", { name: "Update" }));
+  expect(asked("apply_plugin")).toEqual([{ id: 1, allowCritical: false }]);
 });
 
 test("a plugin is shown before the agent installs it, and what differs is said", async () => {

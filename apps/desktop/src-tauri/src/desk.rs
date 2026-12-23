@@ -18,7 +18,7 @@ use prowess_engine::{
     Catalog, Copies, Engine, EngineError, Plan, PluginPlan, ScopeContext, Selection, ServerPlan,
     TargetState, TrialPlan, WantedServers,
 };
-use prowess_source::{Candidate, Origin, Requested, SourceSpec};
+use prowess_source::{Candidate, Origin, SourceSpec};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -46,12 +46,12 @@ pub(crate) struct State {
     /// Servers that are installed with it.
     pub wanted_servers: Vec<ServerPlan>,
     /// The same for a change to servers.
-    pub pending_server: Option<(u32, ServerPlan, ScopeContext)>,
+    pub pending_servers: Vec<(u32, ServerPlan, ScopeContext)>,
     /// A server that would be started to try it.
     pub pending_trial: Option<(u32, TrialPlan)>,
     /// The server of the MCP registry that was looked at last.
     pub offers: Vec<prowess_servers::Offer>,
-    pub pending_plugin: Option<(u32, PluginPlan, ScopeContext)>,
+    pub pending_plugins: Vec<(u32, PluginPlan, ScopeContext)>,
     /// Every plugin that can be installed, once somebody looked.
     pub plugin_shelves: Option<Arc<PluginShelves>>,
     /// The files of the skill that was looked at last.
@@ -117,9 +117,9 @@ impl Desk {
         let mut state = self.state();
         state.project = project;
         state.pending = None;
-        state.pending_server = None;
+        state.pending_servers.clear();
         state.pending_trial = None;
-        state.pending_plugin = None;
+        state.pending_plugins.clear();
         Ok(())
     }
 
@@ -283,31 +283,12 @@ impl Desk {
                 }
                 engine.plan_update(&context, &checks, false)
             }
-            Request::Extend { name, agents } => {
-                let lock = context.lockfile().map_err(say)?;
-                let entry = lock.skills.get(&name);
-                let entry = entry.ok_or_else(|| format!("{name} is not installed"))?;
-                if entry.dependency {
-                    return Err(format!("{name} goes wherever the skills go that need it"));
-                }
-                let spec = SourceSpec {
-                    origin: Origin::from_id(&entry.source, &context.base)
-                        .map_err(|error| error.to_string())?,
-                    skill: None,
-                    requested: match &entry.requested {
-                        Some(text) => Requested::parse(text)?,
-                        None => Requested::Default,
-                    },
-                };
-                let fetched = engine.fetch(&spec, &context.base).map_err(say)?;
-                let place = if entry.path.is_empty() {
-                    &name
-                } else {
-                    &entry.path
-                };
-                let chosen = fetched.select(&Selection::Named(vec![place.clone()]));
-                let chosen = chosen.map_err(say)?;
-                engine.plan_install(&context, &fetched, &chosen, &known(&agents)?, false)
+            Request::Extend { names, agents } => {
+                let found = engine.plan_give(&context, &names, &known(&agents)?);
+                found.map(|(plan, left_out)| {
+                    servers.left_out = left_out;
+                    plan
+                })
             }
             Request::Migrate { from, to } => {
                 let agents = known(&[from, to])?;
@@ -398,8 +379,20 @@ impl Desk {
     pub fn discard(&self) {
         let mut state = self.state();
         state.pending = None;
-        state.pending_server = None;
+        state.pending_servers.clear();
+        state.pending_plugins.clear();
     }
+}
+
+/// The plan with this number, which can be used only once.
+pub(crate) fn take<P>(
+    pending: &mut Vec<(u32, P, ScopeContext)>,
+    id: u32,
+) -> Answer<(P, ScopeContext)> {
+    let at = pending.iter().position(|(number, ..)| *number == id);
+    let at = at.ok_or("this plan is no longer current; make a new one")?;
+    let (_, plan, context) = pending.swap_remove(at);
+    Ok((plan, context))
 }
 
 pub(crate) fn display(path: &Path) -> String {

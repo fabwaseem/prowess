@@ -183,6 +183,7 @@ For skills:
 | `prowess popular`, `popular react` | List the most installed skills, or those that fit your words |
 | `prowess list`, `status` | Show what is installed, and what was edited or is missing |
 | `prowess migrate gemini-cli antigravity` | Give one agent the skills and MCP servers that another one has |
+| `prowess give pdf docx --agent codex` | Give installed skills to one more agent |
 | `prowess outdated`, `update` | Look for new versions, then update |
 | `prowess disable`, `enable` | Hide a skill from agents for a while |
 | `prowess remove` | Remove a skill; `--all-copies` also takes those of other tools, `--with-servers` the MCP servers that go with it |
@@ -205,6 +206,7 @@ prowess server search github                                  # the official MCP
 prowess server add io.github.owner/server --agent claude,codex
 prowess server add notes -- npx -y notes-mcp@1.2.0            # a program of your choice
 prowess server share notes --agent gemini                     # give it to another agent
+prowess server remove notes tracker                          # several at once, with one yes
 prowess server list                                           # who has what
 prowess server try notes                                      # does it work, and what does it bring?
 prowess server undo

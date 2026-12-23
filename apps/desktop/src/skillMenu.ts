@@ -54,7 +54,7 @@ export function skillMenu(skill: SkillRow, { agents, busy, inProject, ask, run, 
       label: `Give to ${agent.name}`,
       apart: index === 0,
       off: busy,
-      act: () => ask({ kind: "extend", name, agents: [agent.id] }),
+      act: () => ask({ kind: "extend", names, agents: [agent.id] }),
     }),
   );
   // Elsewhere it happens by itself; here it would add a file to the project.

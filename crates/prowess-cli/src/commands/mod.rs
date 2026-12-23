@@ -65,6 +65,12 @@ pub fn run(command: Command, ui: &Ui) -> Result<Outcome, Failure> {
             change,
             allow_critical,
         } => app.migrate(&from, &to, &change, allow_critical),
+        Command::Give {
+            names,
+            agent,
+            change,
+            allow_critical,
+        } => app.give(&names, &agent, &change, allow_critical),
         Command::Disable { names, change } => app.disable(&names, &change),
         Command::Enable {
             names,

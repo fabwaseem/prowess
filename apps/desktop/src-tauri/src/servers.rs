@@ -5,7 +5,7 @@
 //! and changes. Keys never go to the page; it only learns that one is set.
 
 use crate::accepted::server_findings;
-use crate::desk::{Answer, Desk, display, known, say};
+use crate::desk::{Answer, Desk, display, known, say, take};
 use crate::look::visible;
 use crate::view::{Change, Companion, FindingView};
 use prowess_agents::Agent;
@@ -172,6 +172,19 @@ pub enum ServerRequest {
         name: String,
         agents: Vec<String>,
     },
+}
+
+impl ServerRequest {
+    fn name(&self) -> &str {
+        match self {
+            Self::Offer { name, .. }
+            | Self::Pasted { name, .. }
+            | Self::Share { name, .. }
+            | Self::Remove { name, .. }
+            | Self::Enable { name, .. }
+            | Self::Disable { name, .. } => name,
+        }
+    }
 }
 
 /// A change waiting for approval.
@@ -400,6 +413,26 @@ impl Desk {
     }
 
     pub fn plan_server(&self, request: ServerRequest) -> Answer<ServerPlanView> {
+        self.state().pending_servers.clear();
+        self.add_server_plan(request)
+    }
+
+    /// Many changes to approve together, and why others are not possible.
+    pub fn plan_servers(&self, requests: Vec<ServerRequest>) -> (Vec<ServerPlanView>, Vec<String>) {
+        self.state().pending_servers.clear();
+        let mut plans = Vec::new();
+        let mut failed = Vec::new();
+        for request in requests {
+            let name = request.name().to_string();
+            match self.add_server_plan(request) {
+                Ok(plan) => plans.push(plan),
+                Err(error) => failed.push(format!("{name}: {error}")),
+            }
+        }
+        (plans, failed)
+    }
+
+    fn add_server_plan(&self, request: ServerRequest) -> Answer<ServerPlanView> {
         let context = self.context()?;
         // Whatever is replaced is shown in the plan, and can be put back.
         let put = |link| ServerAction::Put {
@@ -453,16 +486,14 @@ impl Desk {
         state.last_id += 1;
         let mut view = ServerPlanView::new(state.last_id, &plan);
         view.related = related;
-        state.pending_server = Some((state.last_id, plan, context));
+        let id = state.last_id;
+        state.pending_servers.push((id, plan, context));
         Ok(view)
     }
 
     /// `also` are skills to remove as well.
     pub fn apply_server(&self, id: u32, allow_critical: bool, also: &[String]) -> Answer<()> {
-        let mut state = self.state();
-        let pending = state.pending_server.take_if(|(pending, ..)| *pending == id);
-        drop(state);
-        let (_, plan, context) = pending.ok_or("this plan is no longer current; make a new one")?;
+        let (plan, context) = take(&mut self.state().pending_servers, id)?;
         let _changing = self.no_changes();
         if also.is_empty() {
             let done = self.engine.apply_server(&context, &plan, allow_critical);

@@ -4,7 +4,7 @@
 //! Plugins in the window: what the agents have, what the public lists offer,
 //! and changes, which the agents carry out themselves.
 
-use crate::desk::{Answer, Desk, display, say};
+use crate::desk::{Answer, Desk, display, say, take};
 use crate::look::visible;
 use crate::topics::{group_of, tally};
 use crate::view::FindingView;
@@ -465,6 +465,18 @@ impl PluginPlanView {
     }
 }
 
+impl PluginRequest {
+    fn id(&self) -> &str {
+        match self {
+            Self::Install { id, .. }
+            | Self::Enable { id, .. }
+            | Self::Disable { id, .. }
+            | Self::Remove { id, .. }
+            | Self::Update { id, .. } => id,
+        }
+    }
+}
+
 impl Desk {
     pub fn plugins(&self) -> Answer<Plugins> {
         let found = self.engine.plugins(&self.context()?);
@@ -520,6 +532,26 @@ impl Desk {
     }
 
     pub fn plan_plugin(&self, request: PluginRequest) -> Answer<PluginPlanView> {
+        self.state().pending_plugins.clear();
+        self.add_plugin_plan(request)
+    }
+
+    /// Many changes to approve together, and why others are not possible.
+    pub fn plan_plugins(&self, requests: Vec<PluginRequest>) -> (Vec<PluginPlanView>, Vec<String>) {
+        self.state().pending_plugins.clear();
+        let mut plans = Vec::new();
+        let mut failed = Vec::new();
+        for request in requests {
+            let id = request.id().to_string();
+            match self.add_plugin_plan(request) {
+                Ok(plan) => plans.push(plan),
+                Err(error) => failed.push(format!("{id}: {error}")),
+            }
+        }
+        (plans, failed)
+    }
+
+    fn add_plugin_plan(&self, request: PluginRequest) -> Answer<PluginPlanView> {
         let context = self.context()?;
         let (agent, id, change) = match request {
             PluginRequest::Install { number, id, reach } => {
@@ -558,16 +590,14 @@ impl Desk {
         let mut state = self.state();
         state.last_id += 1;
         let view = PluginPlanView::new(state.last_id, &plan);
-        state.pending_plugin = Some((state.last_id, plan, context));
+        let id = state.last_id;
+        state.pending_plugins.push((id, plan, context));
         view
     }
 
     /// Returns the files that are not as they were shown.
     pub fn apply_plugin(&self, id: u32, allow_critical: bool) -> Answer<Vec<String>> {
-        let mut state = self.state();
-        let pending = state.pending_plugin.take_if(|(pending, ..)| *pending == id);
-        drop(state);
-        let (_, plan, context) = pending.ok_or("this plan is no longer current; make a new one")?;
+        let (plan, context) = take(&mut self.state().pending_plugins, id)?;
         let _changing = self.no_changes();
         let done = self.engine.apply_plugin(&context, &plan, allow_critical);
         let done = done.map_err(say)?;

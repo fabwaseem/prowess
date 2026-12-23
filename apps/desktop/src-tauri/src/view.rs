@@ -262,9 +262,9 @@ pub enum Request {
     Adopt {
         names: Vec<String>,
     },
-    /// Give an installed skill to more agents.
+    /// Give installed skills to more agents.
     Extend {
-        name: String,
+        names: Vec<String>,
         agents: Vec<String>,
     },
     /// Give one agent the skills and servers that another one has.

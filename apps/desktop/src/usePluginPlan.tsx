@@ -4,7 +4,8 @@
 import { useCallback, useState } from "react";
 import { api, count, type Run } from "./api";
 import type { Overview, PluginPlanView, PluginRequest, PluginRow } from "./bindings";
-import { PluginPlan } from "./parts/PluginPlan";
+import { PluginPlan, VERBS } from "./parts/PluginPlan";
+import { useBatch } from "./useBatch";
 
 export type Chosen = Pick<PluginRow, "agent" | "id">;
 export type AskPlugin = (request: PluginRequest) => void;
@@ -55,13 +56,32 @@ export function usePluginPlan({ overview, busy, run, changed }: Props) {
       }),
     [run, apply],
   );
+  const many = useBatch({
+    agents: overview.agents,
+    run,
+    changed,
+    apply: async (id, allowCritical) => void (await api.applyPlugin(id, allowCritical)),
+  });
+  const askAll = (requests: PluginRequest[]) =>
+    many.askMany(async () => {
+      const [plans, left] = await api.planPlugins(requests);
+      const { kind } = requests[0]!;
+      return {
+        verb: VERBS[kind]!,
+        what: "plugin",
+        detail: "What Prowess will run",
+        hint: kind === "remove" || kind === "update" ? "The agents do this themselves, so it is not under History." : "You can switch them back here.",
+        items: plans.map((plan) => ({ ...plan, agents: [plan.agent], details: plan.commands, notes: [] })),
+        left,
+      };
+    });
   const confirm = (allowCritical: boolean) => {
     if (!wanted) return;
     const { plan } = wanted;
     setWanted(undefined);
     void run(`Waiting for ${nameOf(plan.agent)}. On a slow connection this takes some minutes`, () => apply(plan, allowCritical));
   };
-  const dialogs = wanted && (
+  const dialogs = many.dialog ?? (wanted && (
     <PluginPlan
       plan={wanted.plan}
       agent={nameOf(wanted.plan.agent)}
@@ -75,6 +95,6 @@ export function usePluginPlan({ overview, busy, run, changed }: Props) {
         void api.discard();
       }}
     />
-  );
-  return { ask, nameOf, dialogs };
+  ));
+  return { ask, askAll, nameOf, dialogs };
 }

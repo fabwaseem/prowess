@@ -6,6 +6,7 @@ import { api, type Run } from "./api";
 import type { Overview, ServerPlanView, ServerRequest, Servers } from "./bindings";
 import { ServerForm, type Wanted } from "./parts/ServerForm";
 import { ServerPlan } from "./parts/ServerPlan";
+import { useBatch } from "./useBatch";
 
 export type AskServer = (request: ServerRequest) => void;
 
@@ -15,6 +16,8 @@ export function serverAgents(overview: Overview, found: Servers) {
   const able = new Set(found.agents.map((agent) => agent.id));
   return overview.agents.filter((agent) => holders.has(agent.id) || (agent.found && able.has(agent.id)));
 }
+
+const MANY: Record<string, string> = { share: "Give", remove: "Remove", enable: "Turn on", disable: "Turn off" };
 
 interface Props {
   overview: Overview;
@@ -46,6 +49,38 @@ export function useServerPlan({ overview, servers, run, changed, done }: Props) 
       done?.(plan);
       return "Done. Agents notice it when they start again.";
     });
+  const many = useBatch({
+    agents: overview.agents,
+    run,
+    changed,
+    apply: (id, allowCritical) => api.applyServer(id, allowCritical, []),
+  });
+  const askAll = (requests: ServerRequest[]) =>
+    many.askMany(async () => {
+      const [plans, failed] = await api.planServers(requests);
+      const of = (plan: ServerPlanView, lines: string[]) => lines.map((line) => `${plan.name}: ${line}`);
+      return {
+        verb: MANY[requests[0]!.kind] ?? "Change",
+        what: "MCP server",
+        detail: "Files that change",
+        hint: "Each can be undone under History.",
+        items: plans.filter((plan) => plan.steps.length > 0).map((plan) => ({
+          id: plan.id,
+          name: plan.name,
+          agents: plan.steps.flatMap((step) => step.agents),
+          details: plan.steps.map((step) => step.path),
+          notes: [
+            ...plan.notes,
+            ...(plan.unset.length > 0 ? [`set ${plan.unset.join(", ")} before you start the agent`] : []),
+            ...(plan.related.length > 0 ? [`the skill that goes with it stays: ${plan.related.map((one) => one.name).join(", ")}`] : []),
+          ],
+          findings: plan.findings,
+          critical: plan.critical,
+          refused: plan.refused,
+        })),
+        left: [...failed, ...plans.flatMap((plan) => of(plan, plan.skipped))],
+      };
+    });
   const cancel = () => {
     setPlan(undefined);
     void api.discard();
@@ -62,8 +97,9 @@ export function useServerPlan({ overview, servers, run, changed, done }: Props) 
           close={() => setWanted(undefined)}
         />
       )}
+      {many.dialog}
       {plan && <ServerPlan plan={plan} agents={overview.agents} apply={apply} cancel={cancel} />}
     </>
   );
-  return { ask, choose: setWanted, dialogs };
+  return { ask, askAll, choose: setWanted, dialogs };
 }

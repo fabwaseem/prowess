@@ -5,6 +5,7 @@
 
 use super::App;
 use super::discover::{Found, Line, count_of, has_all};
+use super::servers::{once, one_or_all};
 use crate::args::{ApprovalArgs, PluginArgs, PluginCommand, ReachArg};
 use crate::failure::{Failure, Outcome, exit};
 use crate::ui::{BOLD, DIM, GREEN, YELLOW, clean, count, paint, path, severity, shorten};
@@ -39,12 +40,12 @@ impl App<'_> {
                 };
                 self.ui.progress("Looking into the plugin…");
                 let plan = self.engine.plan_plugin_install(&context, &offer, reach)?;
-                self.carry_out_plugin(&context, &plan, &approval, allow_critical)
+                self.carry_out_plugins(&context, &[plan], &approval, allow_critical)
             }
-            PluginCommand::Enable(args) => self.change_plugin(&args, PluginChange::Enable),
-            PluginCommand::Disable(args) => self.change_plugin(&args, PluginChange::Disable),
-            PluginCommand::Remove(args) => self.change_plugin(&args, PluginChange::Remove),
-            PluginCommand::Update(args) => self.change_plugin(&args, PluginChange::Update),
+            PluginCommand::Enable(args) => self.change_plugins(&args, PluginChange::Enable),
+            PluginCommand::Disable(args) => self.change_plugins(&args, PluginChange::Disable),
+            PluginCommand::Remove(args) => self.change_plugins(&args, PluginChange::Remove),
+            PluginCommand::Update(args) => self.change_plugins(&args, PluginChange::Update),
         }
     }
 
@@ -346,22 +347,25 @@ impl App<'_> {
         }
     }
 
-    fn change_plugin(&self, args: &PluginArgs, change: PluginChange) -> Result<Outcome, Failure> {
+    fn change_plugins(&self, args: &PluginArgs, change: PluginChange) -> Result<Outcome, Failure> {
         let context = self.here()?;
-        let plugin = self.find_plugin(&args.id, args.agent.as_deref())?;
-        let plan = self
-            .engine
-            .plan_plugin_change(&context, plugin.agent, &plugin.id, change)?;
-        self.carry_out_plugin(&context, &plan, &args.approval, false)
+        let mut plans: Vec<PluginPlan> = Vec::new();
+        for id in once(&args.ids) {
+            let plugin = self.find_plugin(id, args.agent.as_deref())?;
+            // It can be named in two ways.
+            let is_same = |plan: &PluginPlan| plan.agent == plugin.agent && plan.id == plugin.id;
+            if plans.iter().any(is_same) {
+                continue;
+            }
+            let plan = self
+                .engine
+                .plan_plugin_change(&context, plugin.agent, &plugin.id, change);
+            plans.push(plan?);
+        }
+        self.carry_out_plugins(&context, &plans, &args.approval, false)
     }
 
-    fn carry_out_plugin(
-        &self,
-        context: &ScopeContext,
-        plan: &PluginPlan,
-        approval: &ApprovalArgs,
-        allow_critical: bool,
-    ) -> Result<Outcome, Failure> {
+    fn show_plugin_plan(&self, plan: &PluginPlan) {
         let verb = match plan.change {
             None => "Install",
             Some(PluginChange::Enable) => "Turn on",
@@ -388,64 +392,96 @@ impl App<'_> {
         for command in plan.commands() {
             self.ui.say(format!("  {}", clean(&command)));
         }
-        if matches!(
-            plan.change,
-            None | Some(PluginChange::Remove | PluginChange::Update)
-        ) {
+    }
+
+    /// Asks once for all of them.
+    fn carry_out_plugins(
+        &self,
+        context: &ScopeContext,
+        plans: &[PluginPlan],
+        approval: &ApprovalArgs,
+        allow_critical: bool,
+    ) -> Result<Outcome, Failure> {
+        for plan in plans {
+            self.show_plugin_plan(plan);
+        }
+        let by_agent = |plan: &PluginPlan| {
+            !matches!(
+                plan.change,
+                Some(PluginChange::Enable | PluginChange::Disable)
+            )
+        };
+        if plans.iter().any(by_agent) {
             self.ui.say(paint(
                 DIM,
                 "The agent does this itself, so `prowess rollback` cannot undo it.",
             ));
         }
-        let document = |applied: bool, different: &[String]| {
-            json!({
-                "agent": plan.agent,
-                "id": plan.id,
-                "change": plan.change,
-                "parts": plan.parts,
-                "signs": plan.signs,
-                "source": plan.source,
-                "revision": plan.revision,
-                "commands": plan.commands(),
-                "violations": plan.violations,
-                "applied": applied,
-                "different": different,
-            })
-        };
-        let blocked = plan.is_critical() && !allow_critical;
-        let refused = plan.refused();
+        let critical = plans.iter().filter(|plan| plan.is_critical());
+        let blocked: Vec<String> = critical.map(|plan| plan.name.clone()).collect();
+        let blocked = if allow_critical { Vec::new() } else { blocked };
+        let refused: Vec<_> = plans.iter().flat_map(PluginPlan::refused).collect();
         if approval.dry_run || refused.is_empty() {
-            self.show_violations(&plan.violations);
+            for plan in plans {
+                self.show_violations(&plan.violations);
+            }
         }
         if approval.dry_run {
             self.ui.say("Dry run: nothing was changed.");
-            let fine = !blocked && refused.is_empty();
+            let fine = blocked.is_empty() && refused.is_empty();
             let code = if fine { 0 } else { exit::BLOCKED };
-            return Outcome::with(document(false, &[]), code);
+            let documents = plans.iter().map(|plan| document(plan, None)).collect();
+            return Outcome::with(one_or_all(documents), code);
         }
-        if blocked {
-            return Err(EngineError::Blocked(vec![plan.name.clone()]).into());
+        if !blocked.is_empty() {
+            return Err(EngineError::Blocked(blocked).into());
         }
         if !refused.is_empty() {
             return Err(EngineError::NotAllowed(refused).into());
         }
         self.ui.confirm("Go ahead?", approval.yes)?;
-        self.ui
-            .progress(format!("Waiting for {}…", name_of(plan.agent)));
-        let done = self.engine.apply_plugin(context, plan, allow_critical)?;
-        if !done.different.is_empty() {
-            self.ui.warn(format!(
-                "what was installed is not what you were shown. Different: {}",
-                clean(&done.different.join(", "))
-            ));
+        let mut documents = Vec::new();
+        let mut names: Vec<&str> = Vec::new();
+        for plan in plans {
+            self.ui
+                .progress(format!("Waiting for {}…", name_of(plan.agent)));
+            let done = match self.engine.apply_plugin(context, plan, allow_critical) {
+                Ok(done) => done,
+                Err(error) => return Err(self.stopped(&plan.name, &names, error)),
+            };
+            if !done.different.is_empty() {
+                self.ui.warn(format!(
+                    "what was installed is not what you were shown. Different: {}",
+                    clean(&done.different.join(", "))
+                ));
+            }
+            names.push(&plan.name);
+            documents.push(document(plan, Some(&done.different)));
         }
         self.ui.say(format!(
             "{} {}",
             paint(GREEN, "Done."),
             paint(DIM, "The agent notices it at its next start.")
         ));
-        Outcome::ok(document(true, &done.different))
+        Outcome::ok(one_or_all(documents))
     }
+}
+
+/// `different` once it was applied.
+fn document(plan: &PluginPlan, different: Option<&[String]>) -> serde_json::Value {
+    json!({
+        "agent": plan.agent,
+        "id": plan.id,
+        "change": plan.change,
+        "parts": plan.parts,
+        "signs": plan.signs,
+        "source": plan.source,
+        "revision": plan.revision,
+        "commands": plan.commands(),
+        "violations": plan.violations,
+        "applied": different.is_some(),
+        "different": different.unwrap_or_default(),
+    })
 }
 
 fn name_of(agent: &str) -> &str {

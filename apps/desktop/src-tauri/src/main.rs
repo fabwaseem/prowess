@@ -330,6 +330,14 @@ fn plan_server(desk: State<'_, Desk>, request: ServerRequest) -> Answer<ServerPl
 }
 
 #[tauri::command(async)]
+fn plan_servers(
+    desk: State<'_, Desk>,
+    requests: Vec<ServerRequest>,
+) -> (Vec<ServerPlanView>, Vec<String>) {
+    desk.plan_servers(requests)
+}
+
+#[tauri::command(async)]
 fn apply_server(
     desk: State<'_, Desk>,
     id: u32,
@@ -378,6 +386,14 @@ fn discover_plugins(desk: State<'_, Desk>, query: PluginQuery) -> PluginShelf {
 #[tauri::command(async)]
 fn plan_plugin(desk: State<'_, Desk>, request: PluginRequest) -> Answer<PluginPlanView> {
     desk.plan_plugin(request)
+}
+
+#[tauri::command(async)]
+fn plan_plugins(
+    desk: State<'_, Desk>,
+    requests: Vec<PluginRequest>,
+) -> (Vec<PluginPlanView>, Vec<String>) {
+    desk.plan_plugins(requests)
 }
 
 #[tauri::command(async)]
@@ -460,6 +476,7 @@ fn main() {
             open_server_page,
             understand_server,
             plan_server,
+            plan_servers,
             apply_server,
             undo_server,
             plan_trial,
@@ -469,6 +486,7 @@ fn main() {
             plugin_signs,
             discover_plugins,
             plan_plugin,
+            plan_plugins,
             apply_plugin,
             reveal_plugin,
             open_connectors

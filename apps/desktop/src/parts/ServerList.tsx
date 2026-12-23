@@ -8,6 +8,9 @@ import type { AgentRow, ServerRow } from "../bindings";
 import type { AskServer as Ask } from "../useServerPlan";
 import { Glyph } from "./Glyph";
 import { AgentIcon, Icon } from "./Icon";
+import type { useChoice } from "../useChoice";
+
+export type Choice = ReturnType<typeof useChoice>;
 
 interface Props {
   servers: ServerRow[];
@@ -18,10 +21,11 @@ interface Props {
   busy: boolean;
   ask: Ask;
   show: (server: string) => void;
+  choice: Choice;
 }
 
 /** Which agent has which server, in the way the skills are listed. */
-export function ServerList({ servers, agents, able, selected, busy, ask, show }: Props) {
+export function ServerList({ servers, agents, able, selected, busy, ask, show, choice }: Props) {
   const keys = (event: KeyboardEvent) => {
     const at = servers.findIndex((server) => server.name === selected);
     const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: servers.length - 1 }[event.key];
@@ -32,7 +36,7 @@ export function ServerList({ servers, agents, able, selected, busy, ask, show }:
     document.getElementById(`server-${next.name}`)?.scrollIntoView({ block: "nearest" });
   };
   return (
-    <div className="reach servers" tabIndex={0} aria-label="Servers" onKeyDown={keys}>
+    <div className="reach servers" tabIndex={0} aria-label="Servers" data-choosing={choice.chosen.size > 0 || undefined} onKeyDown={keys}>
       <div
         className="reach-table"
         role="table"
@@ -40,6 +44,9 @@ export function ServerList({ servers, agents, able, selected, busy, ask, show }:
         style={{ "--agents": agents.length } as React.CSSProperties}
       >
         <div className="reach-head" role="row">
+          <span role="columnheader">
+            <input type="checkbox" aria-label="Choose all that are shown" checked={choice.allChosen} onChange={choice.chooseAll} />
+          </span>
           <span role="columnheader" className="by-name">
             Name
           </span>
@@ -51,7 +58,7 @@ export function ServerList({ servers, agents, able, selected, busy, ask, show }:
         </div>
         <div role="rowgroup">
           {servers.map((server) => (
-            <Row key={server.name} server={server} here={server.name === selected} {...{ agents, able, busy, ask, show }} />
+            <Row key={server.name} server={server} here={server.name === selected} {...{ agents, able, busy, ask, choice }} />
           ))}
         </div>
       </div>
@@ -59,15 +66,18 @@ export function ServerList({ servers, agents, able, selected, busy, ask, show }:
   );
 }
 
-type RowProps = Omit<Props, "servers" | "selected"> & { server: ServerRow; here: boolean };
+type RowProps = Omit<Props, "servers" | "selected" | "show"> & { server: ServerRow; here: boolean };
 
-function Row({ server, here, agents, able, busy, ask, show }: RowProps) {
+function Row({ server, here, agents, able, busy, ask, choice }: RowProps) {
   const { name, copies } = server;
   const source = copies.find((copy) => copy.understood);
   const serious = copies.flatMap((copy) => copy.findings).filter(isSerious).length;
   const still = (event: MouseEvent) => event.stopPropagation();
   return (
-    <div id={`server-${name}`} className="reach-row" role="row" data-selected={here || undefined} onClick={() => show(name)}>
+    <div id={`server-${name}`} className="reach-row" role="row" data-selected={here || undefined} data-chosen={choice.chosen.has(name) || undefined} onClick={(event) => choice.pick(name, event)}>
+      <span role="cell" className="choose">
+        <input type="checkbox" aria-label={`Choose ${name}`} checked={choice.chosen.has(name)} onClick={still} onChange={() => choice.toggle(name)} />
+      </span>
       <div role="rowheader" className="skill">
         <Glyph name={name} size={28} />
         <div>

@@ -102,6 +102,8 @@ export const api = {
   openServerPage: (name: string) => invoke<void>("open_server_page", { name }),
   understandServer: (text: string) => invoke<ServerDraft[]>("understand_server", { text }),
   planServer: (request: ServerRequest) => invoke<ServerPlanView>("plan_server", { request }),
+  /** Also says what is not possible, and why. */
+  planServers: (requests: ServerRequest[]) => invoke<[ServerPlanView[], string[]]>("plan_servers", { requests }),
   /** `also` are skills to remove as well. */
   applyServer: (id: number, allowCritical: boolean, also: string[]) =>
     invoke<void>("apply_server", { id, allowCritical, also }),
@@ -117,6 +119,7 @@ export const api = {
   pluginSigns: () => invoke<PluginSigns[]>("plugin_signs"),
   discoverPlugins: (query: PluginQuery) => invoke<PluginShelf>("discover_plugins", { query }),
   planPlugin: (request: PluginRequest) => invoke<PluginPlanView>("plan_plugin", { request }),
+  planPlugins: (requests: PluginRequest[]) => invoke<[PluginPlanView[], string[]]>("plan_plugins", { requests }),
   /** The agent does it, which can take minutes. Returns files that are not as they were shown. */
   applyPlugin: (id: number, allowCritical: boolean) => invoke<string[]>("apply_plugin", { id, allowCritical }),
   revealPlugin: (agent: string, id: string) => invoke<void>("reveal_plugin", { agent, id }),

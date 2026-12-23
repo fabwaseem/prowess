@@ -4,6 +4,7 @@
 //! From one agent to another: the skills and MCP servers that the second one
 //! lacks. The first keeps everything it has.
 
+use crate::LockEntry;
 use crate::context::{Engine, ScopeContext};
 use crate::error::EngineError;
 use crate::ops::{Selection, new_entry, usable};
@@ -11,6 +12,7 @@ use crate::plan::{Folder, Plan, Planner, read_folder};
 use crate::resolve::{Sources, requirements};
 use crate::servers::{ServerAction, ServerPlan};
 use prowess_agents::{Agent, find, place};
+use prowess_core::FileSet;
 use prowess_servers::Link;
 use prowess_source::{Origin, Requested, SourceSpec};
 use std::collections::BTreeSet;
@@ -48,6 +50,55 @@ impl Engine {
         })
     }
 
+    /// Gives installed skills to more agents. Also returns what is left out,
+    /// and why.
+    pub fn plan_give(
+        &self,
+        context: &ScopeContext,
+        names: &[String],
+        to: &[&'static Agent],
+    ) -> Result<(Plan, Vec<String>), EngineError> {
+        let mut left_out = Vec::new();
+        let ids: Vec<&str> = to.iter().map(|agent| agent.id).collect();
+        let command = format!("give {} to {}", names.join(", "), ids.join(", "));
+        let mut planner = Planner::new(context, command, false)?;
+        let mut installed = context.inventory()?.installed;
+        for name in names.iter().collect::<BTreeSet<_>>() {
+            let at = installed.iter().position(|skill| skill.entry.name == *name);
+            let at = at.ok_or_else(|| EngineError::NotInstalled(name.clone()))?;
+            let skill = installed.swap_remove(at);
+            let entry = skill.entry;
+            let mut leave = |reason: &str| left_out.push(format!("{name}: {reason}"));
+            if entry.dependency {
+                leave("it goes wherever the skills go that need it");
+                continue;
+            }
+            if !entry.disabled.is_empty() {
+                leave("it is turned off");
+                continue;
+            }
+            let mut takers = Vec::new();
+            for agent in to {
+                if skill.visible_to.contains(&agent.id) {
+                    leave(&format!("{} can use it already", agent.name));
+                } else if !agent.takes_skills() {
+                    leave(&format!("{} takes no skills from here", agent.name));
+                } else {
+                    takers.push(*agent);
+                }
+            }
+            if takers.is_empty() {
+                continue;
+            }
+            match installed_files(context, &entry, |_| true) {
+                Ok(files) => extend(context, &mut planner, entry, &files, &takers)?,
+                Err(reason) => leave(reason),
+            }
+        }
+        self.complete(context, &mut planner, &mut Sources::default())?;
+        Ok((planner.finish(), left_out))
+    }
+
     fn skills_to_bring(
         &self,
         context: &ScopeContext,
@@ -73,7 +124,7 @@ impl Engine {
         );
 
         for skill in inventory.installed {
-            let mut entry = skill.entry;
+            let entry = skill.entry;
             let is_new = skill.visible_to.contains(&from.id) && !has.contains(&entry.name);
             // One that others need goes wherever they go.
             if !is_new || entry.dependency {
@@ -85,30 +136,10 @@ impl Engine {
                 left_out.push(format!("{name}: {} takes no skills from here", to.name));
                 continue;
             }
-            // What is there, so that nothing is updated or downloaded by the way.
-            let own = entry.targets.iter().find(|dir| reads(from, dir));
-            let folder = match own {
-                Some(dir) => Some(read_folder(&context.skills_dir(dir)?.join(&name))),
-                None => None,
-            };
-            let files = match folder {
-                Some(Folder::Files(files)) if files.checksum() == entry.checksum => files,
-                Some(Folder::Files(_)) => {
-                    left_out.push(format!(
-                        "{name}: its files were edited; update it or undo that first"
-                    ));
-                    continue;
-                }
-                _ => {
-                    left_out.push(format!("{name}: its folder is missing or cannot be read"));
-                    continue;
-                }
-            };
-            let mut agents: Vec<&Agent> = entry.agents.iter().filter_map(|id| find(id)).collect();
-            agents.push(to);
-            entry.agents = agents.iter().map(|agent| agent.id.into()).collect();
-            entry.targets = place(&agents, context.scope, &entry.targets);
-            planner.put(entry, &files)?;
+            match installed_files(context, &entry, |dir| reads(from, dir)) {
+                Ok(files) => extend(context, &mut planner, entry, &files, &[to])?,
+                Err(reason) => left_out.push(format!("{name}: {reason}")),
+            }
         }
 
         for found in inventory.unmanaged {
@@ -202,6 +233,36 @@ impl Engine {
         }
         Ok(plans)
     }
+}
+
+/// What is there, so that nothing is updated or downloaded by the way.
+fn installed_files(
+    context: &ScopeContext,
+    entry: &LockEntry,
+    fits: impl Fn(&str) -> bool,
+) -> Result<FileSet, &'static str> {
+    const GONE: &str = "its folder is missing or cannot be read";
+    let dir = entry.targets.iter().find(|dir| fits(dir)).ok_or(GONE)?;
+    let folder = context.skills_dir(dir).map_err(|_| GONE)?.join(&entry.name);
+    match read_folder(&folder) {
+        Folder::Files(files) if files.checksum() == entry.checksum => Ok(files),
+        Folder::Files(_) => Err("its files were edited; update it or undo that first"),
+        _ => Err(GONE),
+    }
+}
+
+fn extend(
+    context: &ScopeContext,
+    planner: &mut Planner<'_>,
+    mut entry: LockEntry,
+    files: &FileSet,
+    to: &[&Agent],
+) -> Result<(), EngineError> {
+    let mut agents: Vec<&Agent> = entry.agents.iter().filter_map(|id| find(id)).collect();
+    agents.extend(to);
+    entry.agents = agents.iter().map(|agent| agent.id.into()).collect();
+    entry.targets = place(&agents, context.scope, &entry.targets);
+    planner.put(entry, files)
 }
 
 /// Some agents write `url` for both protocols and try them in turn. The usual

@@ -3,7 +3,6 @@
 
 import {
   Add01Icon,
-  Cancel01Icon,
   Delete02Icon,
   GridViewIcon,
   Menu01Icon,
@@ -12,19 +11,21 @@ import {
   Refresh01Icon,
   Search01Icon,
 } from "@hugeicons/core-free-icons";
-import { type KeyboardEvent, type MouseEvent, useCallback, useRef, useState } from "react";
+import { type KeyboardEvent, type MouseEvent, useState } from "react";
 import { type Ask, count, takesSkills } from "../api";
-import type { Condition, Overview, Scanned, SkillRow, Update } from "../bindings";
+import type { AgentRow, Condition, Overview, Scanned, SkillRow, Update } from "../bindings";
+import { Bulk, GiveTo } from "../parts/Bulk";
 import { Empty } from "../parts/Empty";
 import { Icon } from "../parts/Icon";
 import { SkillGrid } from "../parts/SkillGrid";
 import { SkillFilters } from "../parts/SkillFilters";
 import { ORDERS, type Order, SkillList } from "../parts/SkillList";
 import { type Filter, filterName, type Test } from "../place";
+import { couldUse } from "../skillMenu";
+import { useChoice } from "../useChoice";
 
 const VIEW = "skills-view";
 
-export type Pick = (name: string, event: { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }) => void;
 export type OpenMenu = (event: MouseEvent, skill: SkillRow) => void;
 
 interface Props {
@@ -49,8 +50,6 @@ export function Skills({ overview, filter, setFilter, test, scan, updates, withS
   const [words, setWords] = useState("");
   const [order, setOrder] = useState<Order>({ by: "name", down: false });
   const [grid, setGrid] = useState(() => localStorage.getItem(VIEW) === "grid");
-  const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
-  const last = useRef<string>(undefined);
 
   const { skills } = overview;
   const text = words.trim().toLowerCase();
@@ -62,14 +61,11 @@ export function Skills({ overview, filter, setFilter, test, scan, updates, withS
     )
     .sort((a, b) => (order.down ? compare(b, a) : compare(a, b)));
 
-  const toggle = useCallback((name: string) => {
-    last.current = name;
-    setChosen((before) => {
-      const after = new Set(before);
-      if (!after.delete(name)) after.add(name);
-      return after;
-    });
-  }, []);
+  const { chosen, toggle, pick, allChosen, chooseAll, clear } = useChoice(
+    shown.map((skill) => skill.name),
+    selected,
+    show,
+  );
 
   if (skills.length === 0) {
     return (
@@ -82,19 +78,6 @@ export function Skills({ overview, filter, setFilter, test, scan, updates, withS
     );
   }
 
-  // As in a file manager: Ctrl adds one, Shift everything up to it.
-  const pick: Pick = (name, { ctrlKey, metaKey, shiftKey }) => {
-    if (ctrlKey || metaKey) return toggle(name);
-    const from = shown.findIndex((skill) => skill.name === (last.current ?? selected));
-    const to = shown.findIndex((skill) => skill.name === name);
-    if (shiftKey && from >= 0) {
-      const range = shown.slice(Math.min(from, to), Math.max(from, to) + 1).map((skill) => skill.name);
-      return setChosen((before) => new Set([...before, ...range]));
-    }
-    last.current = name;
-    show(name);
-  };
-
   const found = overview.agents.filter((agent) => agent.found && takesSkills(agent));
   // A skill that has gone since it was ticked must not be acted on.
   const picked = skills.filter((skill) => chosen.has(skill.name));
@@ -104,8 +87,9 @@ export function Skills({ overview, filter, setFilter, test, scan, updates, withS
   const names = named((condition) => condition !== "unmanaged");
   const on = names.filter((name) => !off.includes(name));
   const ready = skills.filter((skill) => test(skill, "updates")).map((skill) => skill.name);
-  const allChosen = shown.length > 0 && shown.every((skill) => chosen.has(skill.name));
-  const chooseAll = () => setChosen(new Set(allChosen ? [] : shown.map((skill) => skill.name)));
+  const lacking = (agent: AgentRow) => picked.filter((skill) => couldUse(skill, [agent]).length > 0).map((skill) => skill.name);
+  const takers = found.map((agent) => ({ agent, size: lacking(agent).length })).filter(({ size }) => size > 0);
+  const give = (id: string) => ask({ kind: "extend", names: lacking(found.find((agent) => agent.id === id)!), agents: [id] });
 
   const press = (event: KeyboardEvent) => {
     const at = shown.findIndex((skill) => skill.name === selected);
@@ -176,9 +160,8 @@ export function Skills({ overview, filter, setFilter, test, scan, updates, withS
       )}
       {shown.length === 0 && <p className="nothing">No skill matches. Try other words, or another filter.</p>}
 
-      {picked.length > 0 && (
-        <div className="bulk" role="group" aria-label={`For ${count(picked.length, "chosen skill")}`}>
-          <b>{picked.length} chosen</b>
+      <Bulk size={picked.length} what="skill" clear={clear}>
+        <GiveTo takers={takers} busy={busy} give={give} />
           {on.length > 0 && (
             <>
               <button disabled={busy} onClick={() => ask({ kind: "update", names: on })}>
@@ -201,11 +184,7 @@ export function Skills({ overview, filter, setFilter, test, scan, updates, withS
             <Icon of={Delete02Icon} size={16} />
             Remove
           </button>
-          <button className="square" aria-label="Choose none" onClick={() => setChosen(new Set())}>
-            <Icon of={Cancel01Icon} size={15} />
-          </button>
-        </div>
-      )}
+      </Bulk>
     </div>
   );
 }
