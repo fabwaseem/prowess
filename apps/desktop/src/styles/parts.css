@@ -161,3 +161,4 @@ dt { color: var(--soft); }
 .palette li small { margin-left: auto; }
 .palette li[aria-selected="true"] { background: var(--press); }
 .palette-none { padding: 6px 24px 26px; }
+.waiting { align-items: center; min-height: 35px; }

@@ -5,14 +5,34 @@ use crate::desk::{Answer, Desk, display, say};
 use crate::view::{Details, DiffLine, FileRow, FindingView, Health, Rules, Scanned, Update};
 use prowess_audit::audit;
 use prowess_core::{FileSet, Limits, SKILL_FILE, Skill};
-use prowess_engine::{LockEntry, ScopeContext, Selection};
+use prowess_engine::{LockEntry, ScopeContext};
 use similar::{ChangeTag, TextDiff};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 const LONGEST_FILE: usize = 200_000;
+/// How long what was looked at counts as the newest. Installing asks again.
+const FRESH: Duration = Duration::from_secs(10 * 60);
+const MOST_SEEN: usize = 50;
 /// Unchanged lines around each difference.
 const CONTEXT: usize = 3;
+
+/// What was looked at lately, so that looking again needs no network.
+#[derive(Default)]
+pub(crate) struct Seen {
+    /// The newest commit of a source.
+    commits: HashMap<String, (Instant, String)>,
+    /// By source and path.
+    skills: HashMap<(String, String), (Instant, FileSet)>,
+}
+
+impl Seen {
+    fn forget_old(&mut self) {
+        self.commits.retain(|_, (time, _)| time.elapsed() < FRESH);
+        self.skills.retain(|_, (time, _)| time.elapsed() < FRESH);
+    }
+}
 
 impl Desk {
     /// The first folder of every skill that has one.
@@ -67,18 +87,50 @@ impl Desk {
 
     /// A skill at its source, before anything is installed.
     pub fn inspect(&self, source: &str, path: &str) -> Answer<Details> {
-        let fetched = self
-            .engine
-            .fetch(&self.spec(source)?, Path::new(""))
-            .map_err(say)?;
-        let chosen = fetched
-            .select(&Selection::Named(vec![path.into()]))
-            .map_err(say)?;
-        let candidate = chosen.first().ok_or("this skill is not there any more")?;
-        let files = fetched.load(candidate).map_err(say)?;
+        let place = (source.to_string(), path.to_string());
+        let (seen, commit) = {
+            let mut state = self.state();
+            state.seen.forget_old();
+            let seen = state
+                .seen
+                .skills
+                .get(&place)
+                .map(|(_, files)| files.clone());
+            let commit = state.seen.commits.get(source).map(|(_, id)| id.clone());
+            (seen, commit)
+        };
+        let files = match seen {
+            Some(files) => files,
+            None => {
+                let spec = self.spec(source)?;
+                let found = self.engine.look(&spec, path, commit.as_deref());
+                let found = found.map_err(say)?;
+                // Only a commit stays the same. A folder is read each time.
+                if let Some(revision) = found.revision {
+                    let now = Instant::now();
+                    let seen = &mut self.state().seen;
+                    // The time of the question counts, not that of its reuse.
+                    let commit = (now, revision);
+                    seen.commits.entry(source.into()).or_insert(commit);
+                    if seen.skills.len() < MOST_SEEN {
+                        seen.skills.insert(place, (now, found.files.clone()));
+                    }
+                }
+                found.files
+            }
+        };
         let details = describe(&files, None, None);
         self.state().inspected = Some(files);
         Ok(details)
+    }
+
+    /// The instructions of a skill, before [`Desk::inspect`] has all of it.
+    pub fn glance(&self, source: &str, path: &str) -> Answer<Option<String>> {
+        let bytes = self.engine.glance(&self.spec(source)?, path);
+        let text = bytes.and_then(|bytes| String::from_utf8(bytes).ok());
+        Ok(text
+            .filter(|text| text.len() <= LONGEST_FILE)
+            .map(|text| visible(&text)))
     }
 
     /// One file of the skill that was inspected last.

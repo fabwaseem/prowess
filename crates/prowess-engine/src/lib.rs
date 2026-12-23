@@ -11,6 +11,7 @@ mod fsx;
 mod inventory;
 mod links;
 mod lockfile;
+mod look;
 mod manifest;
 mod ops;
 mod plan;

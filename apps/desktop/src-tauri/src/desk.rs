@@ -1,6 +1,7 @@
 //! Everything the window can ask for. No decision about skills is made here:
 //! each call goes to the engine, the same one the command line uses.
 
+use crate::look::Seen;
 use crate::servers::ServerPlanView;
 use crate::view::{
     AgentRow, Change, Condition, Offer, Overview, PlanView, Request, SkillRow, Source, Wish,
@@ -40,6 +41,7 @@ pub(crate) struct State {
     pub offers: Vec<prowess_servers::Offer>,
     /// The files of the skill that was looked at last.
     pub inspected: Option<FileSet>,
+    pub seen: Seen,
     /// Folders the user has chosen since the start, as sources.
     pub folders: BTreeSet<String>,
 }

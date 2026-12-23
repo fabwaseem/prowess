@@ -4,6 +4,12 @@ Format: [Keep a Changelog](https://keepachangelog.com). Versioning: [SemVer](htt
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-23
+
+### Changed
+- Skills open much faster in Discover. The instructions of skills on GitHub show at once, while the other files are fetched and checked, and only the files of that skill are downloaded. Installing is possible when everything is checked. What was looked at in the last ten minutes opens without a download.
+- A click outside closes every dialog, like Escape does.
+
 ## [0.3.0] - 2026-12-23
 
 ### Added

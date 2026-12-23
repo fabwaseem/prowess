@@ -17,10 +17,12 @@ interface Props {
   details: Details;
   /** Must stay the same function between renders. */
   read: (path: string) => Promise<string>;
+  /** The instructions, if they are known already. Shown until they are read. */
+  early?: string;
 }
 
 /** What is in a skill, installed or not. */
-export function SkillBody({ details, read }: Props) {
+export function SkillBody({ details, read, early }: Props) {
   const [tab, setTab] = useState<Tab>(details.files.length > 0 ? "Instructions" : "Details");
   const [file, setFile] = useState<string>();
   const { findings, files } = details;
@@ -46,7 +48,7 @@ export function SkillBody({ details, read }: Props) {
         ))}
       </div>
       <div role="tabpanel" aria-label={tab}>
-        {tab === "Instructions" && <FileText path={MAIN} read={read} />}
+        {tab === "Instructions" && <FileText path={MAIN} read={read} early={early} />}
         {tab === "Files" &&
           (file ? (
             <>
@@ -84,13 +86,13 @@ export function SkillBody({ details, read }: Props) {
   );
 }
 
-function FileText({ path, read }: { path: string; read: Props["read"] }) {
-  const [text, setText] = useState<string>();
+function FileText({ path, read, early }: { path: string } & Pick<Props, "read" | "early">) {
+  const [text, setText] = useState(early);
   const [problem, setProblem] = useState<string>();
   const [plain, setPlain] = useState(false);
   useEffect(() => {
     let current = true;
-    setText(undefined);
+    setText(early);
     setProblem(undefined);
     read(path).then(
       (found) => current && setText(found),
@@ -99,7 +101,7 @@ function FileText({ path, read }: { path: string; read: Props["read"] }) {
     return () => {
       current = false;
     };
-  }, [path, read]);
+  }, [path, read, early]);
 
   if (problem) return <p className="hint bad">Cannot be shown: {problem}</p>;
   if (text === undefined) return <p className="soft">Reading…</p>;

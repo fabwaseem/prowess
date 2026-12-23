@@ -42,6 +42,7 @@ export const api = {
   reveal: (name: string) => invoke<void>("reveal", { name }),
   scan: () => invoke<Scanned[]>("scan"),
   inspect: (source: string, path: string) => invoke<Details>("inspect", { source, path }),
+  glance: (source: string, path: string) => invoke<string | null>("glance", { source, path }),
   readInspected: (path: string) => invoke<string>("read_inspected", { path }),
   compare: (id: number, name: string, path: string) => invoke<DiffLine[]>("compare", { id, name, path }),
   project: () => invoke<ProjectView | null>("project"),

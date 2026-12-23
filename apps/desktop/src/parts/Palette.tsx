@@ -4,6 +4,7 @@ import { plainSource } from "../api";
 import type { SkillRow } from "../bindings";
 import { Glyph } from "./Glyph";
 import { Icon } from "./Icon";
+import { useOutside } from "./Dialog";
 import type { MenuItem } from "./Menu";
 import type { Page } from "../place";
 import { PAGE_ICONS, pagesFor } from "./Sidebar";
@@ -56,6 +57,7 @@ export function Palette({ project, skills, commands, go, show, close }: Props) {
   const items = wanted ? [...found, ...pages, ...orders] : [...pages, ...orders, ...found];
 
   const leave = () => dialog.current?.close();
+  const outside = useOutside(dialog, leave);
   const pick = (index: number) => {
     const item = items[index];
     if (!item) return;
@@ -76,7 +78,7 @@ export function Palette({ project, skills, commands, go, show, close }: Props) {
   };
 
   return (
-    <dialog ref={dialog} className="palette" aria-label="Go to" onClose={close} onClick={(e) => e.target === dialog.current && leave()}>
+    <dialog ref={dialog} className="palette" aria-label="Go to" onClose={close} {...outside}>
       <div className="palette-field">
         <Icon of={Search01Icon} size={20} />
         <input

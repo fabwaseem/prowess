@@ -1,5 +1,5 @@
 import { clearMocks, mockIPC, mockWindows } from "@tauri-apps/api/mocks";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "./App";
@@ -51,7 +51,7 @@ beforeEach(() => {
     this.dispatchEvent(new Event("close"));
   };
   calls = [];
-  answers = { overview, plan, details, sources: [], health: [], rules: { active: false, broken: [] }, updates: [], scan: [scanned], recent: [], project: null, dress_window: false, relations: [], servers: { servers: [], agents: [], unreadable: [], last: null }, adopt_exact: { taken: [], left: [] }, popular: { made: "2026-12-23", skills: [] }, app_info: { version: "0.1.0", updates: false } };
+  answers = { overview, plan, details, sources: [], health: [], rules: { active: false, broken: [] }, updates: [], scan: [scanned], recent: [], project: null, dress_window: false, relations: [], glance: null, servers: { servers: [], agents: [], unreadable: [], last: null }, adopt_exact: { taken: [], left: [] }, popular: { made: "2026-12-23", skills: [] }, app_info: { version: "0.1.0", updates: false } };
   localStorage.clear();
   mockWindows("main");
   mockIPC((command, args) => {
@@ -611,4 +611,46 @@ test("Safety shows servers next to skills, once for all agents", async () => {
   expect(screen.getAllByText("Runs hidden code").length).toBe(1);
   await user.click(screen.getByRole("button", { name: "Open bad" }));
   expect(await screen.findByRole("complementary", { name: "About bad" })).toBeTruthy();
+});
+
+test("a skill shows its instructions before all of it is checked", async () => {
+  const user = userEvent.setup();
+  const offer = { name: "docx", description: "Writes documents.", source: "github:o/r", path: "skills/docx" };
+  let finish: (found: Details) => void = () => undefined;
+  answers = {
+    ...answers, sources: [{ source: "github:o/r", skills: 1 }], look_at: [offer], glance: "# Early", read_inspected: "# How to",
+    inspect: new Promise<Details>((resolve) => { finish = resolve; }),
+  };
+  render(<App />);
+  await user.click(await screen.findByRole("button", { name: /^Discover/ }));
+  await user.click(await screen.findByRole("button", { name: "Sources" }));
+  await user.click(await screen.findByRole("button", { name: /^o\/r.*1 skill/ }));
+  await user.click(await screen.findByRole("button", { name: "Look at docx" }));
+  expect(await screen.findByRole("heading", { name: "Early" })).toBeTruthy();
+  const install = within(screen.getByRole("dialog")).getByRole<HTMLButtonElement>("button", { name: "Install" });
+  expect(install.disabled).toBe(true);
+  finish(details);
+  expect(await screen.findByRole("heading", { name: "How to" })).toBeTruthy();
+  expect(install.disabled).toBe(false);
+});
+
+test("a click outside closes a dialog, and letting go there does not", async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  await user.click(await screen.findByLabelText("Choose pdf"));
+  await user.click(screen.getByRole("button", { name: "Remove" }));
+  const dialog = await screen.findByRole("dialog");
+  dialog.getBoundingClientRect = () => new DOMRect(100, 100, 400, 300);
+  const inside = { clientX: 200, clientY: 200 };
+  const outside = { clientX: 20, clientY: 20 };
+  fireEvent.mouseDown(within(dialog).getByRole("heading", { name: "Review the changes" }), inside);
+  fireEvent.click(dialog, outside);
+  fireEvent.mouseDown(dialog, inside);
+  fireEvent.click(dialog, inside);
+  expect(screen.queryByRole("dialog")).toBeTruthy();
+  fireEvent.mouseDown(dialog, outside);
+  fireEvent.click(dialog, outside);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(asked("discard").length).toBe(1);
+  expect(asked("apply")).toEqual([]);
 });

@@ -107,6 +107,11 @@ fn inspect(desk: State<'_, Desk>, source: String, path: String) -> Answer<Detail
 }
 
 #[tauri::command(async)]
+fn glance(desk: State<'_, Desk>, source: String, path: String) -> Answer<Option<String>> {
+    desk.glance(&source, &path)
+}
+
+#[tauri::command(async)]
 fn read_inspected(desk: State<'_, Desk>, path: String) -> Answer<String> {
     desk.read_inspected(&path)
 }
@@ -322,6 +327,7 @@ fn main() {
             read_file,
             scan,
             inspect,
+            glance,
             read_inspected,
             compare,
             project,

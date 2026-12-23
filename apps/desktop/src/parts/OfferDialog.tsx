@@ -5,6 +5,7 @@ import type { Details, Offer } from "../bindings";
 import { Dialog } from "./Dialog";
 import { Glyph } from "./Glyph";
 import { Icon } from "./Icon";
+import { Markdown } from "./Markdown";
 import { SkillBody } from "./SkillBody";
 
 interface Props {
@@ -18,11 +19,20 @@ interface Props {
 /** Everything about a skill before it is installed. */
 export function OfferDialog({ offer, installed, install, close }: Props) {
   const [details, setDetails] = useState<Details>();
+  /** The instructions, which are here before everything is checked. */
+  const [early, setEarly] = useState<string>();
   const [problem, setProblem] = useState<string>();
   useEffect(() => {
     let current = true;
-    api.inspect(offer.source, offer.path || offer.name).then(
-      (found) => current && setDetails(found),
+    let complete = false;
+    const path = offer.path || offer.name;
+    // Best effort, and too late once everything is here.
+    api.glance(offer.source, path).then((text) => current && !complete && text && setEarly(text), () => undefined);
+    api.inspect(offer.source, path).then(
+      (found) => {
+        complete = true;
+        if (current) setDetails(found);
+      },
       (error) => current && setProblem(String(error)),
     );
     return () => {
@@ -43,7 +53,18 @@ export function OfferDialog({ offer, installed, install, close }: Props) {
               </div>
             </div>
             {problem && <p className="hint bad">{problem}</p>}
-            {details ? <SkillBody details={details} read={api.readInspected} /> : !problem && <p className="soft">Fetching it…</p>}
+            {details ? (
+              <SkillBody details={details} read={api.readInspected} early={early} />
+            ) : (
+              !problem && (
+                <div className="body">
+                  <p className="tabs soft waiting" role="status">
+                    {early ? "Checking all of its files…" : "Fetching it…"}
+                  </p>
+                  {early && <Markdown text={early} />}
+                </div>
+              )
+            )}
           </div>
           <footer>
             <span className="soft">Nothing is installed by looking.</span>

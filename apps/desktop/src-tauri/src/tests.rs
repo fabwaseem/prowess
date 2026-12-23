@@ -188,6 +188,14 @@ fn a_skill_can_be_inspected_and_scanned() {
     );
     assert!(world.desk.read_inspected("../a/SKILL.md").is_err());
     assert!(world.names().is_empty(), "looking installs nothing");
+    // For a while, looking again asks nobody.
+    let repo = world.dir.path().join("repo");
+    let away = world.dir.path().join("away");
+    std::fs::rename(&repo, &away).unwrap();
+    let again = world.desk.inspect(&source, "bad").unwrap();
+    assert!(!again.files.is_empty());
+    std::fs::rename(&away, &repo).unwrap();
+    assert!(world.desk.inspect(&source, "none").is_err());
 
     let plan = world.install("a").unwrap();
     world.desk.apply(plan.id, false, &[]).unwrap();
