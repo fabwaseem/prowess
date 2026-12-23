@@ -58,6 +58,7 @@ Newest last. Changing one means adding an entry that replaces it.
 | D-052 | Moving to another agent copies, and never removes or replaces anything. A skill nobody recorded gets its old folder as the source | The old agent may still be in use, and undoing stays one step. Installed files are copied as they are, so moving does not also update | Deleting the old folder later leaves such a skill without a source for updates |
 | D-053 | Whether servers are still maintained is asked only on request, and is no danger sign | Asking tells npm, PyPI and GitHub the names of packages, and the app says what goes online. An audit or a policy must not change its result because of what was asked before | People have to press a button. Answers get old until they ask again |
 | D-054 | Many servers or plugins are planned together and approved once, but applied one by one | Each server change keeps its own entry to undo, and agents change plugins one at a time anyway | If one fails, the others may be done already. The app goes on and says which failed; a command stops there and says what was done |
+| D-055 | Trending is growth in a week divided by size, from published numbers or our own older counts, and is not offered without them | The largest gain alone shows the same top list again, and growth alone shows things with nine users | It starts empty for servers and for skills outside the top 600, until the lists are about a week old. Rounded counts have to grow by more than rounding could |
 
 ## Differences from the original brief
 

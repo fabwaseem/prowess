@@ -7,7 +7,7 @@
 use crate::desk::{Answer, Desk, RESULTS, say};
 use crate::topics::{group_of, tally};
 use crate::view::{Order, Query, Shelf, ShelfSkill};
-use prowess_engine::{Popular, PopularSkill};
+use prowess_engine::{Grain, Popular, PopularSkill, momentum};
 use std::cmp::Reverse;
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -37,6 +37,10 @@ impl Item {
             name,
             skill,
         }
+    }
+
+    fn momentum(&self) -> Option<u64> {
+        momentum(self.skill.week, self.skill.installs, Grain::Installs)
     }
 
     fn is_serious(&self) -> bool {
@@ -69,6 +73,7 @@ impl Shelves {
                 source: skill.source,
                 path: skill.path,
                 installs: Some(skill.installs),
+                week: skill.week,
                 official: skill.official,
                 danger: skill.danger,
             })
@@ -90,6 +95,7 @@ impl Shelves {
             (!query.official || item.skill.official)
                 && (!query.calm || !item.is_serious())
                 && !without.contains(item.skill.name.as_str())
+                && (query.order != Order::Trending || item.momentum().is_some())
         };
         let has_words = |item: &&Item| parts.iter().all(|part| item.text.contains(part));
         let mut found: Vec<&Item> = self.items.iter().filter(fits).filter(has_words).collect();
@@ -112,6 +118,7 @@ impl Shelves {
         found.sort_by_key(|item| Reverse(installs(item)));
         match query.order {
             Order::Installs => {}
+            Order::Trending => found.sort_by_key(|item| Reverse(item.momentum())),
             Order::Fewest => found.sort_by_key(|item| installs(item).unwrap_or(u64::MAX)),
             Order::Name => found.sort_by(|a, b| a.name.cmp(&b.name)),
             Order::Source => found.sort_by(|a, b| a.skill.source.cmp(&b.skill.source)),
@@ -128,6 +135,7 @@ impl Shelves {
         Shelf {
             made: self.made.clone(),
             whole: self.whole,
+            trending: self.items.iter().any(|item| item.skill.week.is_some()),
             all: self.items.len(),
             fitting: found.len(),
             groups,
@@ -177,6 +185,7 @@ impl Desk {
                     source: hit.source,
                     path: hit.path,
                     installs: None,
+                    week: None,
                     official: false,
                     danger: None,
                 })
@@ -197,6 +206,7 @@ mod tests {
             source: "github:o/r".into(),
             path: format!("skills/{name}"),
             installs,
+            week: None,
             official: installs > 1000,
             danger: danger.map(String::from),
         }
@@ -261,6 +271,28 @@ mod tests {
     }
 
     #[test]
+    fn trending_has_only_what_has_grown() {
+        assert!(!shelves().find(&Query::default(), Vec::new()).trending);
+        let grown = |name: &str, installs, week| PopularSkill {
+            week: Some(week),
+            ..skill(name, installs, None)
+        };
+        let shelves = list(vec![
+            grown("giant", 4_900_000, 88_000),
+            skill("unknown", 9_000, None),
+            grown("rising", 220_000, 49_000),
+            grown("tiny", 9, 9),
+        ]);
+        let query = Query {
+            order: Order::Trending,
+            ..Query::default()
+        };
+        let found = shelves.find(&query, Vec::new());
+        assert_eq!(names(&found), ["rising", "giant", "tiny"]);
+        assert!(found.trending && found.fitting == 3 && found.in_all_groups == 3);
+    }
+
+    #[test]
     fn the_very_name_comes_first_and_own_sources_are_searched() {
         let own = |name: &str, path: &str| {
             Item::new(ShelfSkill {
@@ -269,6 +301,7 @@ mod tests {
                 source: "github:o/r".into(),
                 path: path.into(),
                 installs: None,
+                week: None,
                 official: false,
                 danger: None,
             })

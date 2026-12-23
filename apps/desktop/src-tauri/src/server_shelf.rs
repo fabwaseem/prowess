@@ -8,7 +8,7 @@ use crate::desk::{Answer, Desk, say};
 use crate::look::visible;
 use crate::servers::ServerOffer;
 use crate::topics::{group_of, tally};
-use prowess_engine::{ListedServer, ServerListing};
+use prowess_engine::{Grain, ListedServer, ServerListing, momentum};
 use prowess_servers::short_name;
 use serde::{Deserialize, Serialize};
 use std::cmp::Reverse;
@@ -25,6 +25,7 @@ const FRESH: Duration = Duration::from_secs(60 * 60);
 pub enum ServerOrder {
     #[default]
     Stars,
+    Trending,
     Newest,
     Name,
     Publisher,
@@ -58,6 +59,8 @@ pub struct ServerShelf {
     pub in_all_groups: usize,
     /// False until `whole_server_list` has fetched the newest list.
     pub whole: bool,
+    /// It is known how much some have grown.
+    pub trending: bool,
     pub servers: Vec<ServerCard>,
 }
 
@@ -78,6 +81,9 @@ pub struct ServerCard {
     pub updated: String,
     #[ts(type = "number | null")]
     pub stars: Option<u64>,
+    /// New stars of the last week counted, if that is known.
+    #[ts(type = "number | null")]
+    pub week: Option<u64>,
     pub verified: bool,
     /// `owner/name` on GitHub.
     pub repository: Option<String>,
@@ -91,6 +97,10 @@ struct Item {
 }
 
 impl Item {
+    fn momentum(&self) -> Option<u64> {
+        momentum(self.server.week, self.server.stars, Grain::Stars)
+    }
+
     fn publisher(&self) -> &str {
         let name = &self.server.name;
         name.split_once('/')
@@ -120,6 +130,7 @@ impl From<&Item> for ServerCard {
             key: server.key,
             updated: server.updated.clone(),
             stars: server.stars,
+            week: server.week,
             verified: server.verified,
             repository: server.repository.clone(),
         }
@@ -166,6 +177,7 @@ impl ServerShelves {
             (!query.verified || item.server.verified)
                 && (!query.keyless || !item.server.key)
                 && (!query.remote || item.server.runs.iter().any(|way| way == "remote"))
+                && (query.order != ServerOrder::Trending || item.momentum().is_some())
                 && parts.iter().all(|part| item.text.contains(part))
         };
         let mut found: Vec<&Item> = self.items.iter().filter(fits).collect();
@@ -178,6 +190,7 @@ impl ServerShelves {
         // order of equals.
         match query.order {
             ServerOrder::Stars => {}
+            ServerOrder::Trending => found.sort_by_key(|item| Reverse(item.momentum())),
             ServerOrder::Newest => found.sort_by_key(|item| Reverse(&item.server.updated)),
             ServerOrder::Name => found.sort_by_key(|item| &item.name),
             ServerOrder::Publisher => found.sort_by_key(|item| item.publisher()),
@@ -192,6 +205,7 @@ impl ServerShelves {
         ServerShelf {
             made: self.made.clone(),
             whole: self.whole,
+            trending: self.items.iter().any(|item| item.server.week.is_some()),
             all: self.items.len(),
             fitting: found.len(),
             groups,

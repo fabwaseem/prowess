@@ -285,6 +285,7 @@ pub enum Command {
     #[command(after_help = "Examples:
   prowess discover postgres
   prowess discover --only servers
+  prowess discover --trending
   prowess discover review --only skills,plugins --limit 20")]
     Discover {
         /// Only those with all of these words
@@ -292,6 +293,9 @@ pub enum Command {
         /// Only these kinds
         #[arg(long, value_enum, value_delimiter = ',')]
         only: Vec<KindArg>,
+        /// What has grown the most for its size in the last week counted
+        #[arg(long)]
+        trending: bool,
         /// Most results to show of each kind
         #[arg(long, default_value_t = 5)]
         limit: usize,

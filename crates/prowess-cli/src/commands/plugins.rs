@@ -4,13 +4,15 @@
 //! Plugins of the agents: listing, finding, installing and switching them.
 
 use super::App;
-use super::discover::{Found, Line, count_of, has_all};
+use super::discover::{Found, Line, count_of, has_all, only_growing, this_week};
 use super::servers::{once, one_or_all};
 use crate::args::{ApprovalArgs, PluginArgs, PluginCommand, ReachArg};
 use crate::failure::{Failure, Outcome, exit};
 use crate::ui::{BOLD, DIM, GREEN, YELLOW, clean, count, paint, path, severity, shorten};
 use prowess_agents::{detect, find};
-use prowess_engine::{EngineError, PluginChange, PluginOffer, PluginPlan, ScopeContext};
+use prowess_engine::{
+    EngineError, Grain, PluginChange, PluginOffer, PluginPlan, ScopeContext, momentum,
+};
 use prowess_plugins::{Keeper, Parts, Place, Plugin, Reach, SHELVES, Sign};
 use serde_json::json;
 
@@ -144,13 +146,20 @@ impl App<'_> {
         found
     }
 
-    pub fn discover_plugins(&self, words: &[String], limit: usize) -> Found {
+    pub fn discover_plugins(&self, words: &[String], trending: bool, limit: usize) -> Found {
         let mut found = self.fitting_plugins(words, &self.agent_ids(&[])?);
+        if trending {
+            only_growing(&mut found, |one| {
+                momentum(one.offer.week, one.offer.installs, Grain::Installs)
+            });
+        }
         let total = found.len();
         found.truncate(limit);
         let line = |one: &PluginOffer| {
             let offer = &one.offer;
-            let installs = offer.installs.map(|many| count_of(many, "install"));
+            let installs = offer
+                .installs
+                .map(|many| count_of(many, "install") + &this_week(offer.week));
             let stars = offer.stars.map(|many| count_of(many, "star"));
             let agent = format!("for {}", name_of(one.agent));
             let notes: Vec<_> = [Some(agent), installs.or(stars)]

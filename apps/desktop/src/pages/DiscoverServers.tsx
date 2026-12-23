@@ -18,12 +18,14 @@ import { Glyph } from "../parts/Glyph";
 import { Icon } from "../parts/Icon";
 import { ServerPaste } from "../parts/ServerPaste";
 import { Topics } from "../parts/Topics";
+import { Week, known } from "../parts/Week";
 import { usePages } from "../usePages";
 import { useServerPlan } from "../useServerPlan";
 import { useWholeList } from "../useWholeList";
 
 const ORDERS: Record<ServerOrder, string> = {
   stars: "Most stars",
+  trending: "Trending",
   newest: "Newest",
   name: "Name, A to Z",
   publisher: "Publisher",
@@ -112,7 +114,7 @@ export function DiscoverServers({ overview, servers, busy, run, changed, words, 
           <>
             <Topics sizes={sizes} total={shelf?.inAllGroups ?? 0} chosen={group} choose={setGroup} />
             <Limits limits={LIMITS} chosen={limits} choose={setLimits} />
-            <SortBy orders={ORDERS} order={order} setOrder={setOrder} />
+            <SortBy orders={known(ORDERS, shelf?.trending, order)} order={order} setOrder={setOrder} />
           </>
         }
         footnote={
@@ -125,7 +127,7 @@ export function DiscoverServers({ overview, servers, busy, run, changed, words, 
         {shelf && (
           <ul className="cards" aria-label="MCP servers to add">
             {shelf.servers.map((card) => (
-              <Card key={card.name} card={card} busy={busy} here={have.has(card.shortName)} add={() => add(card)} openPage={() => openPage(card)} />
+              <Card key={card.name} card={card} rising={order === "trending"} busy={busy} here={have.has(card.shortName)} add={() => add(card)} openPage={() => openPage(card)} />
             ))}
           </ul>
         )}
@@ -138,6 +140,8 @@ export function DiscoverServers({ overview, servers, busy, run, changed, words, 
 
 interface CardProps {
   card: ServerCard;
+  /** The list is sorted by how much each has grown. */
+  rising: boolean;
   busy: boolean;
   /** There is one with its name already. */
   here: boolean;
@@ -145,7 +149,7 @@ interface CardProps {
   openPage: () => void;
 }
 
-function Card({ card, busy, here, add, openPage }: CardProps) {
+function Card({ card, rising, busy, here, add, openPage }: CardProps) {
   const { name, title, publisher, description, local, remote, key, stars, verified, repository } = card;
   const byHand = !local && !remote;
   const act = byHand ? openPage : add;
@@ -168,7 +172,9 @@ function Card({ card, busy, here, add, openPage }: CardProps) {
       </div>
       <p title={description}>{description || "The registry does not describe it."}</p>
       <footer>
-        {!!stars && (
+        {rising && card.week ? (
+          <Week of={card.week} what="stars" />
+        ) : !!stars && (
           <span title={`${stars.toLocaleString()} stars on GitHub`}>
             <Icon of={StarIcon} size={13} />
             {few.format(stars)}

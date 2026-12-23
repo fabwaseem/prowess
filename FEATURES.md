@@ -52,7 +52,8 @@
 - [x] `recommend` from the project's own files, each with its evidence (Phase 4)
 - [x] Every skill that skills.sh has counted, every server of the MCP registry and five public lists of plugins, each with topics, filters and sorting
 - [x] `discover`: one search over all three
-- [ ] Trending, and registries with versions (Phase 5)
+- [x] Trending: what has grown the most for its size in a week, for skills, MCP servers and Claude Code plugins, where the numbers exist
+- [ ] Registries with versions (Phase 5)
 
 ## MCP servers
 

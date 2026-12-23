@@ -17,6 +17,7 @@ import { InstallFor } from "../parts/InstallFor";
 import { OfferGrid } from "../parts/OfferGrid";
 import { sourceIcon, Sources } from "../parts/Sources";
 import { Topics } from "../parts/Topics";
+import { known } from "../parts/Week";
 import { usePages } from "../usePages";
 import { useWholeList } from "../useWholeList";
 
@@ -25,6 +26,7 @@ const ADDRESS = /^([\w.-]+\/[\w.-]+|web:\S+|https:\/\/\S+)$/;
 
 const ORDERS: Record<Order, string> = {
   installs: "Most installed",
+  trending: "Trending",
   fewest: "Least installed",
   name: "Name, A to Z",
   source: "Publisher",
@@ -177,7 +179,7 @@ export function DiscoverSkills({ overview, busy, run, ask, words, setWords }: Pr
             <Topics sizes={sizes} total={shelf?.inAllGroups ?? 0} chosen={group} choose={setGroup} />
             <Limits limits={LIMITS} chosen={limits} choose={setLimits} />
             {pickAgents}
-            <SortBy orders={ORDERS} order={order} setOrder={setOrder} />
+            <SortBy orders={known(ORDERS, shelf?.trending, order)} order={order} setOrder={setOrder} />
           </>
         }
         before={
@@ -194,7 +196,7 @@ export function DiscoverSkills({ overview, busy, run, ask, words, setWords }: Pr
           </p>
         }
       >
-        {shelf && <OfferGrid {...grid} offers={shelf.skills} />}
+        {shelf && <OfferGrid {...grid} offers={shelf.skills} rising={order === "trending"} />}
       </DiscoverPage>
       {creating && <CreateDialog create={create} close={() => setCreating(false)} />}
     </>

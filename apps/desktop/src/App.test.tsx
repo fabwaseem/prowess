@@ -46,10 +46,10 @@ const scanned: Scanned = {
 
 let calls: [string, unknown][];
 const shelfSkill = (name: string, installs: number, more: Partial<ShelfSkill> = {}): ShelfSkill => ({
-  name, description: `About ${name}.`, source: "github:o/r", path: `skills/${name}`, installs, official: false, danger: null, ...more,
+  name, description: `About ${name}.`, source: "github:o/r", path: `skills/${name}`, installs, week: null, official: false, danger: null, ...more,
 });
 const shelf = (skills: ShelfSkill[], more: Partial<Shelf> = {}): Shelf => ({
-  made: "2026-12-23", whole: true, all: skills.length, fitting: skills.length, inAllGroups: skills.length, groups: [], skills, ...more,
+  made: "2026-12-23", whole: true, trending: false, all: skills.length, fitting: skills.length, inAllGroups: skills.length, groups: [], skills, ...more,
 });
 
 /** Stands in for scrolling, which the test page cannot do. */
@@ -379,6 +379,21 @@ test("Discover asks for what was chosen, and shows how many each topic has", asy
   await vi.waitFor(() => expect(discovered().at(-1)).toMatchObject({ words: "", group: null, calm: false, without: [] }));
 });
 
+test("trending is offered only when growth is known, and says how much", async () => {
+  const user = userEvent.setup();
+  answers.discover = shelf([shelfSkill("old", 900)]);
+  const { unmount } = render(<App start="Discover skills" />);
+  await screen.findByRole("button", { name: "Look at old" });
+  expect(screen.queryByRole("option", { name: "Trending" })).toBeNull();
+  unmount();
+  answers.discover = shelf([shelfSkill("rising", 220_000, { week: 49_115 })], { trending: true });
+  render(<App start="Discover skills" />);
+  expect(await screen.findByText("220K")).toBeTruthy();
+  await user.selectOptions(screen.getByRole("combobox", { name: /Sort by/ }), "trending");
+  expect(await screen.findByText("+49.1K in a week")).toBeTruthy();
+  expect(discovered().at(-1)!.order).toBe("trending");
+});
+
 test("Discover gets more as one scrolls, and drops answers that come too late", async () => {
   const user = userEvent.setup();
   const all = Array.from({ length: 130 }, (_, index) => shelfSkill(`s${index}`, 1));
@@ -473,10 +488,10 @@ const serverPlan = {
 };
 const serverCard = (name: string, more: Partial<ServerCard> = {}): ServerCard => ({
   name: `io.x/${name}`, title: name, shortName: name, publisher: "io.x", description: `About ${name}.`, local: true, remote: false,
-  key: false, updated: "2026-12-01", stars: 1200, verified: false, repository: "x/y", ...more,
+  key: false, updated: "2026-12-01", stars: 1200, week: null, verified: false, repository: "x/y", ...more,
 });
 const serverShelf = (cards: ServerCard[], more: Partial<ServerShelf> = {}): ServerShelf => ({
-  made: "2026-12-23", whole: true, all: cards.length, fitting: cards.length, inAllGroups: cards.length, groups: [], servers: cards, ...more,
+  made: "2026-12-23", whole: true, trending: false, all: cards.length, fitting: cards.length, inAllGroups: cards.length, groups: [], servers: cards, ...more,
 });
 const openServers = async (user: ReturnType<typeof userEvent.setup>) => {
   render(<App start="Skills" />);
@@ -1047,7 +1062,7 @@ const pluginPlan: PluginPlanView = {
   findings: [{ id: null, accepted: false, severity: "medium", title: "Runs a command by itself", place: "", evidence: "echo hi", advice: "Read it." }],
 };
 const card = (number: number, name: string, more: Partial<PluginCard> = {}): PluginCard => ({
-  number, agent: "claude-code", id: `${name}@m`, name, description: `About ${name}.`, author: null, category: null, stars: null, installs: null,
+  number, agent: "claude-code", id: `${name}@m`, name, description: `About ${name}.`, author: null, category: null, stars: null, installs: null, week: null,
   source: "o/r", closed: null, ...more,
 });
 const openPlugins = async () => {

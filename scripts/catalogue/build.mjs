@@ -8,7 +8,8 @@
 // `skills.json` has every skill that somebody installed and skills.sh counted.
 // `skills-first.json` has the most installed of them, to show until the large
 // file is there. `catalogue.json` has only the most installed, for Prowess 0.3 and older. If
-// the folder has a `skills.json`, only a part of it is read again.
+// the folder has a `skills.json`, only a part of it is read again. `history.json`
+// is for the next time (see growth.mjs).
 //
 // How often a skill was installed comes from skills.sh (see pages.mjs).
 // Everything else comes from the repositories themselves: names, descriptions,
@@ -20,6 +21,7 @@ import { tmpdir } from "node:os";
 import { join as pathOf } from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
+import { dayOf, grow, remember, remembered } from "./growth.mjs";
 import { Enough, installsOn, officials, page, ranking, repositoriesIn, sitemaps, slug } from "./pages.mjs";
 
 /** Fewer than this means the site has changed, not the world. */
@@ -77,6 +79,16 @@ export function onlyFirst(repositories, many = FIRST) {
     .filter(({ skills }) => skills.length > 0);
 }
 
+/** With exact counts where there are some, and how often each was installed in a week. */
+export function withGrowth(source, skills, exact, history) {
+  return skills.map((skill) => {
+    const key = `${source} ${skill.name}`;
+    const ranked = exact.get(key);
+    const week = ranked?.week ?? history.get(key)?.[2];
+    return { ...skill, installs: ranked?.installs ?? skill.installs, ...(week > 0 && { week }) };
+  });
+}
+
 /** The short list that older versions of Prowess understand. */
 export function mostInstalled(rows, repositories) {
   const skills = rows.flatMap(({ source, name, installs, official }) => {
@@ -124,7 +136,22 @@ function load(file) {
   if (!existsSync(file)) return new Map();
   const list = JSON.parse(readFileSync(file, "utf8"));
   if (list.version !== 2) throw new Error(`${file} is of another version`);
-  return new Map(list.repositories.map(({ source, ...rest }) => [source, rest]));
+  // How much each has grown is worked out anew.
+  const plain = (skills) => skills.map(({ week: _, ...skill }) => skill);
+  return new Map(list.repositories.map(({ source, skills, ...rest }) => [source, { ...rest, skills: plain(skills) }]));
+}
+
+/** By the day on which each was counted, which is not today for most. */
+function growths(repositories, before) {
+  const all = [...repositories].flatMap(([source, { checked, failed, skills }]) =>
+    skills.map(({ name, installs }) => {
+      const key = `${source} ${name}`;
+      const known = before.get(key);
+      // One that could not be read has its old count.
+      return [key, failed > 0 && known ? known : grow(known, installs, dayOf(checked), true)];
+    }),
+  );
+  return new Map(all);
 }
 
 /** One item per line, so that a new version is a small change. */
@@ -173,7 +200,8 @@ async function main(program, folder) {
   const repositories = new Map([...known].filter(([source]) => listed.has(source)));
   const popular = mostInstalled(rows, repositories);
   if (popular.length < LEAST) throw new Error(`only ${popular.length} skills could be read`);
-  const exact = new Map(rows.map((row) => [`${row.source.toLowerCase()} ${row.name}`, row.installs]));
+  const exact = new Map(rows.map((row) => [`${row.source.toLowerCase()} ${row.name}`, row]));
+  const history = growths(repositories, remembered(pathOf(folder, "history.json")));
   const items = [...repositories]
     .sort(([a], [b]) => (a < b ? -1 : 1))
     .map(([source, { checked, failed, skills }]) => ({
@@ -181,14 +209,14 @@ async function main(program, folder) {
       checked,
       failed,
       official: makers.has(source.split("/")[0]) || rows.some((row) => row.official && row.source.toLowerCase() === source),
-      skills: skills.map((skill) => ({
+      skills: withGrowth(source, skills, exact, history).map((skill) => ({
         ...skill,
         description: short(skill.description, LONGEST),
-        installs: exact.get(`${source} ${skill.name}`) ?? skill.installs,
       })),
     }));
   const head = { made: today, installsFrom: "skills.sh" };
   save(file, { version: 2, ...head }, "repositories", items);
+  remember(pathOf(folder, "history.json"), history);
   save(pathOf(folder, "skills-first.json"), { version: 2, ...head }, "repositories", onlyFirst(items));
   save(pathOf(folder, "catalogue.json"), { version: 1, ...head }, "skills", popular);
   const many = items.reduce((sum, item) => sum + item.skills.length, 0);

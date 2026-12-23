@@ -168,7 +168,7 @@ Add `--global` for all your projects. What you have already shows up by itself: 
 
 | Command | What it does |
 |---|---|
-| `prowess discover words` | Look for skills, MCP servers and plugins; `--only servers` for one kind |
+| `prowess discover words` | Look for skills, MCP servers and plugins; `--only servers` for one kind, `--trending` for what grows the fastest |
 | `prowess server …` | [Manage MCP servers](#manage-mcp-servers) |
 | `prowess plugin …` | [Manage plugins](#manage-plugins) |
 
@@ -307,6 +307,8 @@ No usage data. The lists of skills and MCP servers are files on GitHub, the same
 ### Where do the install counts and stars come from?
 
 The counts of skills come from [skills.sh](https://www.skills.sh), which counts installs made with `npx skills`. Once a day a [workflow](.github/workflows/catalogue.yml) reads its public pages and checks the skills listed there. Each repository is read again about once a week.
+
+*Trending* is what has grown the most for its size in the last week counted. For the 600 most installed skills that is the week on skills.sh, for plugins of Claude Code the difference between two of the [counts that Anthropic publishes](https://github.com/anthropics/claude-plugins-official/tree/stats). For everything else it is the difference between our own daily lists, installs for skills and GitHub stars for servers.
 
 The MCP registry counts nothing. Prowess shows the GitHub stars of a server's repository, but only if the repository belongs to whoever published the server; *verified* means that GitHub has checked that organisation. The install counts of Claude Code plugins are published by Anthropic.
 

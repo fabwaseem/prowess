@@ -322,6 +322,7 @@ pub struct Query {
 pub enum Order {
     #[default]
     Installs,
+    Trending,
     Fewest,
     Name,
     Source,
@@ -342,6 +343,8 @@ pub struct Shelf {
     pub in_all_groups: usize,
     /// False until `whole_list` has fetched the newest list.
     pub whole: bool,
+    /// It is known how much some have grown.
+    pub trending: bool,
     /// The next of those that fit.
     pub skills: Vec<ShelfSkill>,
 }
@@ -356,6 +359,9 @@ pub struct ShelfSkill {
     /// Unknown for those from the user's own sources.
     #[ts(type = "number | null")]
     pub installs: Option<u64>,
+    /// Those of the last week counted, if it has grown and that is known.
+    #[ts(type = "number | null")]
+    pub week: Option<u64>,
     pub official: bool,
     /// The worst danger sign when the list was made.
     pub danger: Option<String>,

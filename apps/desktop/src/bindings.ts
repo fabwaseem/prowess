@@ -188,7 +188,7 @@ without: Array<string>,
  */
 from: number, };
 
-export type Order = "installs" | "fewest" | "name" | "source";
+export type Order = "installs" | "trending" | "fewest" | "name" | "source";
 
 export type Shelf = { 
 /**
@@ -212,6 +212,10 @@ groups: Array<[string, number]>, inAllGroups: number,
  */
 whole: boolean, 
 /**
+ * It is known how much some have grown.
+ */
+trending: boolean, 
+/**
  * The next of those that fit.
  */
 skills: Array<ShelfSkill>, };
@@ -220,7 +224,11 @@ export type ShelfSkill = { name: string, description: string, source: string, pa
 /**
  * Unknown for those from the user's own sources.
  */
-installs: number | null, official: boolean, 
+installs: number | null, 
+/**
+ * Those of the last week counted, if it has grown and that is known.
+ */
+week: number | null, official: boolean, 
 /**
  * The worst danger sign when the list was made.
  */
@@ -358,7 +366,7 @@ remote: boolean,
  */
 from: number, };
 
-export type ServerOrder = "stars" | "newest" | "name" | "publisher";
+export type ServerOrder = "stars" | "trending" | "newest" | "name" | "publisher";
 
 export type ServerShelf = { 
 /**
@@ -372,7 +380,11 @@ groups: Array<[string, number]>, inAllGroups: number,
 /**
  * False until `whole_server_list` has fetched the newest list.
  */
-whole: boolean, servers: Array<ServerCard>, };
+whole: boolean, 
+/**
+ * It is known how much some have grown.
+ */
+trending: boolean, servers: Array<ServerCard>, };
 
 export type ServerCard = { 
 /**
@@ -386,7 +398,11 @@ title: string, shortName: string, publisher: string, description: string,
 /**
  * It can run on this computer, and somewhere else.
  */
-local: boolean, remote: boolean, key: boolean, updated: string, stars: number | null, verified: boolean, 
+local: boolean, remote: boolean, key: boolean, updated: string, stars: number | null, 
+/**
+ * New stars of the last week counted, if that is known.
+ */
+week: number | null, verified: boolean, 
 /**
  * `owner/name` on GitHub.
  */
@@ -580,7 +596,7 @@ without: Array<[string, string]>,
  */
 from: number, };
 
-export type PluginOrder = "popular" | "name" | "publisher";
+export type PluginOrder = "popular" | "trending" | "name" | "publisher";
 
 export type PluginShelf = { fitting: number, 
 /**
@@ -590,7 +606,11 @@ agents: Array<PluginSource>,
 /**
  * How many would fit in each group, and in all groups together.
  */
-groups: Array<[string, number]>, inAllGroups: number, cards: Array<PluginCard>, 
+groups: Array<[string, number]>, inAllGroups: number, 
+/**
+ * It is known how much some have grown.
+ */
+trending: boolean, cards: Array<PluginCard>, 
 /**
  * Lists that could not be had.
  */
@@ -611,6 +631,10 @@ id: string, name: string, description: string, author: string | null, category: 
  * Counted by the maker of the agent.
  */
 installs: number | null, 
+/**
+ * Those of the last week counted, if it has grown and that is known.
+ */
+week: number | null, 
 /**
  * Where its files are, for people to read.
  */

@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { belongs, pause, ranked, row } from "./servers.mjs";
+import { belongs, grown, pause, ranked, row } from "./servers.mjs";
 
 const entry = (server, status = "active") => ({
   server: { name: "io.github.Ann/notes", description: "Keeps\n notes.", version: "1.0.0", ...server },
@@ -50,6 +50,13 @@ test("nobody gets the stars of somebody else's repository", () => {
     ["io.github.bob/b", null, false],
     ["io.github.eve/copy", null, false],
   ]);
+});
+
+test("new stars are counted over a week", () => {
+  const servers = [{ name: "a", stars: 30 }, { name: "b", stars: null }, { name: "c", stars: 4 }];
+  const history = grown(servers, new Map([["a", [10, 20, null]], ["gone", [10, 1, null]]]), 17);
+  assert.deepEqual(servers, [{ name: "a", stars: 30, week: 10 }, { name: "b", stars: null }, { name: "c", stars: 4 }]);
+  assert.deepEqual([...history], [["a", [17, 30, 10]], ["c", [17, 4, null]]]);
 });
 
 test("waits as long as GitHub asks", () => {

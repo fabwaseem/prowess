@@ -16,7 +16,7 @@ mod signs;
 pub use agents::{Found, find, looks_at, variables};
 pub use files::Files;
 pub use market::{
-    Market, MarketPlace, Offer, Place, SHELVES, Shelf, counts, gallery, markets, own_name,
+    Market, MarketPlace, Offer, Place, SHELVES, Shelf, counts, gallery, growth, markets, own_name,
     understand,
 };
 pub use orders::{Order, Orders, program};

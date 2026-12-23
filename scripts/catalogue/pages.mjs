@@ -70,13 +70,17 @@ function end(text, from) {
   throw new Error("a list on the page is cut off");
 }
 
-/** The ranking on the start page, with exact counts. */
+/** The ranking on the start page, with exact counts, also of the last whole week. */
 export function ranking(html) {
   const good = listAfter(html, "initialSkills").filter(
     ({ source, name, installs }) =>
       REPOSITORY.test(source) && typeof name === "string" && Number.isSafeInteger(installs) && installs >= 0,
   );
-  return good.map(({ source, name, installs, isOfficial }) => ({ source, name, installs, official: isOfficial === true }));
+  return good.map(({ source, name, installs, weeklyInstalls, isOfficial }) => {
+    // The oldest week comes first: new skills start with zeros.
+    const week = Array.isArray(weeklyInstalls) ? weeklyInstalls.at(-1) : undefined;
+    return { source, name, installs, official: isOfficial === true, week: Number.isSafeInteger(week) && week >= 0 ? week : null };
+  });
 }
 
 /** Those who publish skills for their own products, in lower case. */

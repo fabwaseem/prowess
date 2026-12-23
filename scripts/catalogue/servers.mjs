@@ -9,10 +9,11 @@
 // version: enough to look for one. What it takes to use it is asked of the
 // registry itself when somebody chooses it. The stars come from GitHub.
 // `servers-first.json` has only those with the most stars, to show until the
-// large file is there.
+// large file is there. `server-history.json` is for the next time (see growth.mjs).
 import { readFileSync, writeFileSync } from "node:fs";
 import { join as pathOf } from "node:path";
 import { pathToFileURL } from "node:url";
+import { dayOf, grow, remember, remembered } from "./growth.mjs";
 
 const REGISTRY = "https://registry.modelcontextprotocol.io/v0.1/servers?version=latest&limit=100";
 const GITHUB = "https://api.github.com/graphql";
@@ -114,6 +115,18 @@ export function ranked(rows, repositories) {
   return servers.sort((a, b) => (b.stars ?? -1) - (a.stars ?? -1) || (a.name < b.name ? -1 : 1));
 }
 
+/** Adds the new stars of a week to each server. Returns what to remember. */
+export function grown(servers, before, day) {
+  const starred = servers.filter(({ stars }) => stars !== null);
+  return new Map(
+    starred.map((server) => {
+      const known = grow(before.get(server.name), server.stars, day);
+      if (known[2]) server.week = known[2];
+      return [server.name, known];
+    }),
+  );
+}
+
 async function everyServer() {
   const rows = new Map();
   let cursor;
@@ -168,6 +181,9 @@ async function main(folder) {
   if (rows.length < LEAST) throw new Error(`only ${rows.length} servers in the registry`);
   const names = [...new Set(rows.flatMap(({ repository }) => repository ?? []))];
   const servers = ranked(rows, await onGitHub(names));
+  const file = pathOf(folder, "server-history.json");
+  const history = grown(servers, remembered(file), dayOf(new Date().toISOString()));
+  remember(file, history);
   save(pathOf(folder, "servers.json"), servers);
   save(pathOf(folder, "servers-first.json"), servers.slice(0, FIRST));
   console.log(`${servers.length} servers, ${servers.filter((one) => one.stars !== null).length} of them with stars`);

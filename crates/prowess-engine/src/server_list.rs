@@ -45,6 +45,9 @@ pub struct ListedServer {
     pub repository: Option<String>,
     /// Of that repository, if it is proven to be the publisher's own.
     pub stars: Option<u64>,
+    /// New ones of the last week counted, if there are any and that is known.
+    #[serde(default)]
+    pub week: Option<u64>,
     /// GitHub has checked who the publisher is.
     pub verified: bool,
 }

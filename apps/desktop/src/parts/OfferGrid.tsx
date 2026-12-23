@@ -8,9 +8,10 @@ import type { Offer, Overview } from "../bindings";
 import { Glyph } from "./Glyph";
 import { Icon } from "./Icon";
 import { OfferDialog } from "./OfferDialog";
+import { Week } from "./Week";
 
 /** Something to install. The list of all skills knows more about it. */
-type Card = Offer & { installs?: number | null; official?: boolean; danger?: string | null };
+type Card = Offer & { installs?: number | null; week?: number | null; official?: boolean; danger?: string | null };
 
 const few = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
 const keyOf = ({ source, path, name }: Offer) => `${source} ${path || name}`;
@@ -26,20 +27,22 @@ function whatIsHere(overview: Overview) {
 
 interface Props {
   offers: Card[];
+  /** The list is sorted by how much each has grown. */
+  rising?: boolean;
   overview: Overview;
   busy: boolean;
   canInstall: boolean;
   install: (offer: Offer) => void;
 }
 
-export function OfferGrid({ offers, overview, busy, canInstall, install }: Props) {
+export function OfferGrid({ offers, rising, overview, busy, canInstall, install }: Props) {
   const [opened, setOpened] = useState<Offer>();
   const here = whatIsHere(overview);
   return (
     <>
       <ul className="cards" aria-label="Skills to install">
         {offers.map((offer) => {
-          const { name, installs, official, danger } = offer;
+          const { name, installs, week, official, danger } = offer;
           const state = here(offer);
           const installed = state === "installed";
           const serious = danger === "critical" || danger === "high";
@@ -61,7 +64,9 @@ export function OfferGrid({ offers, overview, busy, canInstall, install }: Props
               </div>
               <p title={offer.description}>{offer.description}</p>
               <footer>
-                {installs != null && (
+                {rising && week ? (
+                  <Week of={week} what="installs" />
+                ) : installs != null && (
                   <span title={`${installs.toLocaleString()} installs, counted by skills.sh`}>
                     <Icon of={Download04Icon} size={14} />
                     {few.format(installs)}

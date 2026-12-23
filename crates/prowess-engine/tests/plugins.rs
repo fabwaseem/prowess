@@ -98,6 +98,7 @@ impl World {
                 author: None,
                 stars: None,
                 installs: None,
+                week: None,
                 place: Place::Folder {
                     path: self.market().join("hello"),
                 },

@@ -125,7 +125,12 @@ pub fn run(command: Command, ui: &Ui) -> Result<Outcome, Failure> {
         Command::Context { agent, all, scope } => {
             app.context_cost(&app.scope(scope.global)?, &agent, all)
         }
-        Command::Discover { words, only, limit } => app.discover(&words, &only, limit),
+        Command::Discover {
+            words,
+            only,
+            trending,
+            limit,
+        } => app.discover(&words, &only, trending, limit),
         Command::Search { words, limit } => app.search(&words, limit),
         Command::Popular { words, limit } => app.popular(&words, limit),
         Command::Recommend { limit } => app.recommend(limit),

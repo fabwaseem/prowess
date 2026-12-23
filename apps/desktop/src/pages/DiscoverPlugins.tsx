@@ -10,11 +10,13 @@ import { DiscoverPage, Limits, SortBy } from "../parts/DiscoverPage";
 import { Glyph } from "../parts/Glyph";
 import { AgentIcon, Icon } from "../parts/Icon";
 import { Topics } from "../parts/Topics";
+import { Week, known } from "../parts/Week";
 import { usePages } from "../usePages";
 import { keyOf, usePluginPlan } from "../usePluginPlan";
 
 const ORDERS: Record<PluginOrder, string> = {
   popular: "Most popular",
+  trending: "Trending",
   name: "Name, A to Z",
   publisher: "Publisher",
 };
@@ -79,7 +81,7 @@ export function DiscoverPlugins({ overview, plugins, busy, run, changed, words, 
               choose={setAgent}
             />
             <Limits limits={LIMITS} chosen={limits} choose={setLimits} />
-            <SortBy orders={ORDERS} order={order} setOrder={setOrder} />
+            <SortBy orders={known(ORDERS, found?.trending, order)} order={order} setOrder={setOrder} />
           </>
         }
         footnote={
@@ -100,6 +102,7 @@ export function DiscoverPlugins({ overview, plugins, busy, run, changed, words, 
               <Card
                 key={card.number}
                 card={card}
+                rising={order === "trending"}
                 agent={nameOf(card.agent)}
                 installed={have.has(keyOf(card))}
                 able={!!able.get(card.agent)}
@@ -117,6 +120,8 @@ export function DiscoverPlugins({ overview, plugins, busy, run, changed, words, 
 
 interface CardProps {
   card: PluginCard;
+  /** The list is sorted by how much each has grown. */
+  rising: boolean;
   agent: string;
   installed: boolean;
   able: boolean;
@@ -124,7 +129,7 @@ interface CardProps {
   look: () => void;
 }
 
-function Card({ card, agent, installed, able, busy, look }: CardProps) {
+function Card({ card, rising, agent, installed, able, busy, look }: CardProps) {
   const { name, source, description, stars, installs, closed } = card;
   const why = closed ? `${closed}. Install it with ${agent} itself.` : able ? undefined : `The ${agent} command is not on this computer, and only it can install plugins`;
   return (
@@ -144,7 +149,9 @@ function Card({ card, agent, installed, able, busy, look }: CardProps) {
           <AgentIcon id={card.agent} size={14} />
           {agent}
         </span>
-        {installs != null ? (
+        {rising && card.week ? (
+          <Week of={card.week} what="installs" />
+        ) : installs != null ? (
           <span title={`${installs.toLocaleString()} installs, counted by the maker of ${agent}`}>
             <Icon of={Download04Icon} size={14} />
             {few.format(installs)}

@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { choose, counted, mostInstalled, onlyFirst } from "./build.mjs";
+import { withGrowth } from "./build.mjs";
 import { installsOn, officials, ranking, repositoriesIn, sitemaps } from "./pages.mjs";
 
 const page = (key, list) => {
@@ -22,7 +23,7 @@ test("reads the ranking and leaves out what is not a repository", () => {
       { source: "a/b", name: "w", installs: "many" },
     ]),
   );
-  assert.deepEqual(rows, [{ source: "a/b", name: 'x "]', installs: 5, official: true }]);
+  assert.deepEqual(rows, [{ source: "a/b", name: 'x "]', installs: 5, official: true, week: 2 }]);
   assert.throws(() => ranking("<html></html>"), /no initialSkills/);
   assert.deepEqual([...officials(page("owners", [{ owner: "Acme", repos: [] }]))], ["acme"]);
 });
@@ -68,6 +69,18 @@ test("reads the ranked and the new first, then the oldest", () => {
   const known = new Map(Array.from({ length: 14 }, (_, day) => [`o/${day}`, { checked: `2026-12-${30 - day}` }]));
   const all = ["o/new", ...known.keys()];
   assert.deepEqual(choose(all, known, new Set(["o/0"])), ["o/0", "o/new", "o/13", "o/12"]);
+});
+
+test("the exact week counts more than our own, and what does not grow says nothing", () => {
+  const skills = ["ranked", "own", "still", "fell"].map((name) => ({ name, installs: 5 }));
+  const exact = new Map([["o/r ranked", { installs: 90, week: 8 }], ["o/r fell", { installs: 7, week: 0 }]]);
+  const history = new Map([["o/r ranked", [1, 5, 3]], ["o/r own", [1, 5, 2]], ["o/r still", [1, 5, null]], ["o/r fell", [1, 5, 4]]]);
+  assert.deepEqual(withGrowth("o/r", skills, exact, history), [
+    { name: "ranked", installs: 90, week: 8 },
+    { name: "own", installs: 5, week: 2 },
+    { name: "still", installs: 5 },
+    { name: "fell", installs: 7 },
+  ]);
 });
 
 test("the first list ends where a rank ends", () => {

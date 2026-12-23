@@ -7,7 +7,9 @@ use super::App;
 use crate::args::KindArg;
 use crate::failure::{Failure, Outcome, exit};
 use crate::ui::{BOLD, DIM, YELLOW, clean, count, paint, shorten};
+use prowess_engine::{Grain, momentum};
 use serde_json::{Map, json};
+use std::cmp::Reverse;
 
 const WIDTH: usize = 100;
 
@@ -23,6 +25,7 @@ impl App<'_> {
         &self,
         words: &[String],
         only: &[KindArg],
+        trending: bool,
         limit: usize,
     ) -> Result<Outcome, Failure> {
         let words: Vec<String> = words.iter().map(|word| word.to_lowercase()).collect();
@@ -39,9 +42,9 @@ impl App<'_> {
                 continue;
             }
             let found = match kind {
-                KindArg::Skills => self.discover_skills(&words, limit),
-                KindArg::Servers => self.discover_servers(&words, limit),
-                KindArg::Plugins => self.discover_plugins(&words, limit),
+                KindArg::Skills => self.discover_skills(&words, trending, limit),
+                KindArg::Servers => self.discover_servers(&words, trending, limit),
+                KindArg::Plugins => self.discover_plugins(&words, trending, limit),
             };
             let (lines, total, results) = match found {
                 Ok(found) => found,
@@ -61,6 +64,10 @@ impl App<'_> {
                 paint(BOLD, title),
                 paint(DIM, format!("   {command}"))
             ));
+            if trending && lines.is_empty() {
+                self.ui
+                    .say("  None that is known to have grown in the last week counted.");
+            }
             for line in lines {
                 self.ui.data(format!(
                     "  {} {}",
@@ -80,7 +87,7 @@ impl App<'_> {
         }
         self.ui.say(paint(
             YELLOW,
-            "Popular does not mean safe. Prowess shows what is in it before it installs anything.",
+            "Popular does not mean safe, and neither does trending. Prowess shows what is in it before it installs anything.",
         ));
         let failed: Vec<_> = failures.iter().map(|failure| &failure.message).collect();
         data.insert("failed".into(), json!(failed));
@@ -90,7 +97,7 @@ impl App<'_> {
         })
     }
 
-    fn discover_skills(&self, words: &[String], limit: usize) -> Found {
+    fn discover_skills(&self, words: &[String], trending: bool, limit: usize) -> Found {
         self.ui.progress("Getting the list of skills…");
         let mut skills = self.engine.popular()?.skills;
         skills.retain(|skill| {
@@ -99,6 +106,11 @@ impl App<'_> {
         });
         // The most installed stay first among those with the words in their name.
         skills.sort_by_key(|skill| !has_all(&skill.name.to_lowercase(), words));
+        if trending {
+            only_growing(&mut skills, |skill| {
+                momentum(skill.week, Some(skill.installs), Grain::Installs)
+            });
+        }
         let total = skills.len();
         skills.truncate(limit);
         let line = |skill: &prowess_engine::PopularSkill| {
@@ -106,22 +118,33 @@ impl App<'_> {
             let source = source.unwrap_or(&skill.source);
             Line {
                 name: skill.name.clone(),
-                note: format!("{source}  {}", count_of(skill.installs, "install")),
+                note: format!(
+                    "{source}  {}{}",
+                    count_of(skill.installs, "install"),
+                    this_week(skill.week)
+                ),
                 description: skill.description.clone(),
             }
         };
         Ok((skills.iter().map(line).collect(), total, json!(skills)))
     }
 
-    fn discover_servers(&self, words: &[String], limit: usize) -> Found {
+    fn discover_servers(&self, words: &[String], trending: bool, limit: usize) -> Found {
         self.ui.progress("Getting the list of MCP servers…");
         let mut servers = self.engine.listed_servers()?.servers;
         servers.retain(|server| has_all(&server.text(), words));
         servers.sort_by_key(|server| !has_all(&server.name.to_lowercase(), words));
+        if trending {
+            only_growing(&mut servers, |server| {
+                momentum(server.week, server.stars, Grain::Stars)
+            });
+        }
         let total = servers.len();
         servers.truncate(limit);
         let line = |server: &prowess_engine::ListedServer| {
-            let stars = server.stars.map(|stars| count_of(stars, "star"));
+            let stars = server
+                .stars
+                .map(|stars| count_of(stars, "star") + &this_week(server.week));
             let key = server.key.then(|| "needs a key".to_string());
             let by_hand = server.runs.is_empty().then(|| "by hand only".to_string());
             let notes: Vec<_> = [stars, key, by_hand].into_iter().flatten().collect();
@@ -137,6 +160,18 @@ impl App<'_> {
 
 /// What to show, how many there are, and the same for programs.
 pub type Found = Result<(Vec<Line>, usize, serde_json::Value), Failure>;
+
+/// The fastest first.
+pub fn only_growing<T>(all: &mut Vec<T>, momentum: impl Fn(&T) -> Option<u64>) {
+    all.retain(|one| momentum(one).is_some());
+    all.sort_by_key(|one| Reverse(momentum(one)));
+}
+
+/// To put after a number.
+pub fn this_week(week: Option<u64>) -> String {
+    let week = week.filter(|week| *week > 0);
+    week.map_or(String::new(), |week| format!(", {week} more in a week"))
+}
 
 pub fn has_all(text: &str, words: &[String]) -> bool {
     words.iter().all(|word| text.contains(word))

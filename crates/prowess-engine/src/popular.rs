@@ -33,6 +33,8 @@ pub struct PopularSkill {
     pub path: String,
     /// As counted by skills.sh, for everybody who uses its command.
     pub installs: u64,
+    /// Those of the last week counted, if it has grown and that is known.
+    pub week: Option<u64>,
     /// skills.sh knows the publisher as the maker of the product.
     pub official: bool,
     /// The worst thing that `audit` found when the list was made.
@@ -61,6 +63,7 @@ struct ListedSkill {
     description: String,
     path: String,
     installs: u64,
+    week: Option<u64>,
     danger: Option<String>,
 }
 
@@ -82,6 +85,7 @@ fn understand(text: &[u8]) -> Result<Popular, String> {
             source: source.clone(),
             path: skill.path,
             installs: skill.installs,
+            week: skill.week,
             official: repository.official,
             danger: skill.danger,
         }));

@@ -1328,6 +1328,19 @@ fn discover_looks_through_skills_servers_and_plugins() {
     assert!(only.out.contains("io.x/db") && !only.out.contains("io.x/postgres"));
     assert!(!only.out.contains("pg-skill"));
 
+    // Only the plugin is known to have grown.
+    write(
+        "claude-code-growth",
+        serde_json::json!({ "version": 1, "plugins": [{ "plugin": "liked@m", "week": 3 }] }),
+    );
+    let trending = run(&["discover", "--trending"]);
+    assert!(
+        trending.out.contains("7 installs, 3 more in a week"),
+        "{}",
+        trending.out
+    );
+    assert!(!trending.out.contains("rare") && !trending.out.contains("pg-skill"));
+
     // What can be had is shown, but it does not pass for everything.
     fs::remove_file(world.path("web/servers.json")).unwrap();
     fs::remove_dir_all(world.path("state/cache")).unwrap();

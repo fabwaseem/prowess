@@ -17,7 +17,7 @@ use prowess_audit::Severity;
 use prowess_core::{FileSet, Limits, sha256_hex};
 use prowess_plugins::{
     Found, Offer, Order, Orders, Parts, Place, Plugin, PluginError, Reach, SHELVES, Shelf, Sign,
-    counts, find, gallery, markets, own_name, parts, program, signs, understand,
+    counts, find, gallery, growth, markets, own_name, parts, program, signs, understand,
 };
 use prowess_source::{Requested, Snapshot, SourceSpec};
 use serde::Serialize;
@@ -26,6 +26,9 @@ use std::collections::HashMap;
 use std::convert::Infallible;
 use std::path::Path;
 
+/// Made from the numbers of Anthropic, for the plugins that they are about.
+const GROWTH: &str =
+    "https://raw.githubusercontent.com/fabwaseem/prowess/catalogue/plugin-growth.json";
 /// Gemini's gallery is the largest, with some 7 MB.
 const LARGEST: u64 = 32 * 1024 * 1024;
 
@@ -198,10 +201,29 @@ impl Engine {
             let text = std::str::from_utf8(text).map_err(|error| error.to_string())?;
             counts(text).map_err(|error| error.to_string())
         })?;
-        for one in offers {
+        for one in offers.iter_mut() {
             one.offer.installs = installs.get(&one.offer.name).copied();
         }
+        self.count_week(shelf, offers);
         Ok(())
+    }
+
+    /// The app offers this only if it is there, so nobody misses it.
+    fn count_week(&self, shelf: &Shelf, offers: &mut [PluginOffer]) {
+        let address = match &self.plugin_lists {
+            Some(base) => format!("{base}/{}-growth.json", shelf.agent),
+            None => GROWTH.into(),
+        };
+        let copy = format!("{}-growth.json", shelf.agent);
+        let copy = self.cache_path().join("plugins").join(copy);
+        let week = self.newest(&address, &copy, LARGEST, |text| {
+            let text = std::str::from_utf8(text).map_err(|error| error.to_string())?;
+            growth(text).map_err(|error| error.to_string())
+        });
+        let week = week.unwrap_or_default();
+        for one in offers {
+            one.offer.week = week.get(&one.offer.name).copied();
+        }
     }
 
     fn shelf(&self, shelf: &Shelf) -> Result<Vec<PluginOffer>, String> {

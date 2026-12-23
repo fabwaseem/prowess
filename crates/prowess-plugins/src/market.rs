@@ -135,6 +135,8 @@ pub struct Offer {
     pub author: Option<String>,
     pub stars: Option<u64>,
     pub installs: Option<u64>,
+    /// Those of the last week counted.
+    pub week: Option<u64>,
     pub place: Place,
 }
 
@@ -199,6 +201,7 @@ fn read(text: &str, base: &Base) -> Result<Market, PluginError> {
                 .and_then(|author| word(author, "name").or(author.as_str().map(String::from))),
             stars: None,
             installs: None,
+            week: None,
             place: place(entry.get("source")?, base, root),
         })
     };
@@ -281,6 +284,7 @@ pub fn gallery(text: &str) -> Result<Vec<Offer>, PluginError> {
             author: word("fullName").and_then(|name| Some(name.split_once('/')?.0.to_string())),
             stars: entry.get("stars").and_then(Value::as_u64),
             installs: None,
+            week: None,
             place: Place::Git {
                 url: word("url").filter(|url| url.starts_with("https://"))?,
                 path: String::new(),
@@ -300,13 +304,22 @@ pub fn gallery(text: &str) -> Result<Vec<Offer>, PluginError> {
 
 /// How often each plugin of a marketplace was installed, by its name there.
 pub fn counts(text: &str) -> Result<HashMap<String, u64>, PluginError> {
+    numbers(text, "unique_installs")
+}
+
+/// The same for the last seven days.
+pub fn growth(text: &str) -> Result<HashMap<String, u64>, PluginError> {
+    numbers(text, "week")
+}
+
+fn numbers(text: &str, key: &str) -> Result<HashMap<String, u64>, PluginError> {
     let list: Value = serde_json::from_str(text)
         .map_err(|_| PluginError::Unreadable("a list of install counts"))?;
     let plugins = list.get("plugins").and_then(Value::as_array);
     let plugins = plugins.ok_or(PluginError::Unreadable("a list of install counts"))?;
     let count = |entry: &Value| {
         let (name, _) = entry.get("plugin")?.as_str()?.split_once('@')?;
-        Some((name.to_string(), entry.get("unique_installs")?.as_u64()?))
+        Some((name.to_string(), entry.get(key)?.as_u64()?))
     };
     Ok(plugins.iter().filter_map(count).collect())
 }

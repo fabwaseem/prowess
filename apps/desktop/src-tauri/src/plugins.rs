@@ -9,9 +9,12 @@ use crate::look::visible;
 use crate::topics::{group_of, tally};
 use crate::view::FindingView;
 use prowess_agents::detect;
-use prowess_engine::{Accepted, PluginChange, PluginOffer, PluginOffers, PluginPlan, mark};
+use prowess_engine::{
+    Accepted, Grain, PluginChange, PluginOffer, PluginOffers, PluginPlan, mark, momentum,
+};
 use prowess_plugins::{Keeper, Parts, Place, Plugin, Reach, SHELVES, Sign, looks_at, program};
 use serde::{Deserialize, Serialize};
+use std::cmp::Reverse;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -84,6 +87,7 @@ pub struct PluginSigns {
 pub enum PluginOrder {
     #[default]
     Popular,
+    Trending,
     Name,
     Publisher,
 }
@@ -113,6 +117,8 @@ pub struct PluginShelf {
     /// How many would fit in each group, and in all groups together.
     pub groups: Vec<(String, usize)>,
     pub in_all_groups: usize,
+    /// It is known how much some have grown.
+    pub trending: bool,
     pub cards: Vec<PluginCard>,
     /// Lists that could not be had.
     pub missing: Vec<String>,
@@ -144,6 +150,9 @@ pub struct PluginCard {
     /// Counted by the maker of the agent.
     #[ts(type = "number | null")]
     pub installs: Option<u64>,
+    /// Those of the last week counted, if it has grown and that is known.
+    #[ts(type = "number | null")]
+    pub week: Option<u64>,
     /// Where its files are, for people to read.
     pub source: String,
     /// Why Prowess cannot install it.
@@ -253,6 +262,7 @@ impl PluginShelves {
             .filter(|(_, item)| query.agents.iter().any(|agent| agent == item.one.agent))
             .filter(|(_, item)| words.iter().all(|word| item.text.contains(word)))
             .filter(|(_, item)| !is_left_out(&item.one))
+            .filter(|(_, item)| query.order != PluginOrder::Trending || rise(item).is_some())
             .collect();
         let in_group =
             |item: &Item| query.group.is_none() || query.group.as_deref() == Some(item.group);
@@ -273,6 +283,7 @@ impl PluginShelves {
         fitting.retain(|(_, item)| in_group(item));
         match query.order {
             PluginOrder::Popular => {}
+            PluginOrder::Trending => fitting.sort_by_key(|(_, item)| Reverse(rise(item))),
             PluginOrder::Name => fitting.sort_by_key(|(_, item)| &item.name),
             PluginOrder::Publisher => {
                 // Those that do not say who made them come last.
@@ -296,12 +307,24 @@ impl PluginShelves {
             agents,
             groups,
             in_all_groups,
+            trending: self.offers.iter().any(|item| {
+                item.one.offer.week.is_some()
+                    && query.agents.iter().any(|agent| agent == item.one.agent)
+            }),
             cards: part
                 .map(|(number, item)| PluginCard::new(*number, &item.one))
                 .collect(),
             missing: self.missing.iter().map(|text| visible(text)).collect(),
         }
     }
+}
+
+fn rise(item: &Item) -> Option<u64> {
+    momentum(
+        item.one.offer.week,
+        item.one.offer.installs,
+        Grain::Installs,
+    )
 }
 
 /// As the agent will call it once it is installed, if that is known.
@@ -338,6 +361,7 @@ impl PluginCard {
             category: some(&offer.category),
             stars: offer.stars,
             installs: offer.installs,
+            week: offer.week,
             source: match &offer.place {
                 Place::Git { url, .. } => plain(url),
                 Place::Folder { path } => display(path),

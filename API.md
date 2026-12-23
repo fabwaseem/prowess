@@ -29,7 +29,7 @@ When several apply, 1 wins. A remote that could not be checked is always 1.
 
 Within schema 1, fields may be added but not removed or changed. `ok` is true when the command did its job, so `outdated` with updates is `ok: true` and exit 5.
 
-`discover` answers with `skills`, `servers` and `plugins`, each `{ "total", "results" }`, and with `failed` for the lists that could not be had. It then exits with 1, and the others are there anyway.
+`discover` answers with `skills`, `servers` and `plugins`, each `{ "total", "results" }`, and with `failed` for the lists that could not be had. It then exits with 1, and the others are there anyway. A result has `week` if it is known how many installs or stars came in the last week counted, for plugins inside `offer`. With `--trending` there are only those that have grown.
 
 `server share`, `remove`, `enable` and `disable`, and `plugin update`, `remove`, `enable` and `disable`, answer for one name as they always did, and for several with `changes`, a list of the same.
 

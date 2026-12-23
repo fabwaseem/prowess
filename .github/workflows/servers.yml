@@ -27,13 +27,28 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-      - run: mkdir lists && node scripts/catalogue/servers.mjs lists
+      # What was counted before.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: catalogue
+          path: lists
+          persist-credentials: false
+      # Without it the last one stays, and the servers are more important.
+      - run: node scripts/catalogue/plugins.mjs lists
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: node scripts/catalogue/servers.mjs lists
         env:
           GH_TOKEN: ${{ github.token }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: servers
-          path: lists/*.json
+          path: |
+            lists/servers.json
+            lists/servers-first.json
+            lists/server-history.json
+            lists/plugin-growth.json
           retention-days: 7
 
   # Apart from the job above, which reads what strangers wrote.
@@ -54,7 +69,12 @@ jobs:
           for file in servers.json servers-first.json; do
             jq -e '.version == 1 and (.servers | length > 500)' "$file" > /dev/null
           done
-          git add servers.json servers-first.json
+          jq -e '.version == 1 and (.counts | length > 500)' server-history.json > /dev/null
+          git add servers.json servers-first.json server-history.json
+          if [ -f plugin-growth.json ]; then
+            jq -e '.version == 1 and (.plugins | type == "array")' plugin-growth.json > /dev/null
+            git add plugin-growth.json
+          fi
           if git diff --cached --quiet; then exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
