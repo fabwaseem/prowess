@@ -28,7 +28,7 @@ Eight crates, not the sixteen in the original sketch. A crate exists where a dep
 |---|---|---|
 | `prowess-core` | `SKILL.md` parsing, validation, `FileSet`, checksum, safe paths | Know about agents, git or lockfiles |
 | `prowess-agents` | What each agent reads, detection, placement | Write files |
-| `prowess-servers` | MCP servers in the files of each agent, the MCP registry, pasted settings | Decide what gets added |
+| `prowess-servers` | MCP servers in the files of each agent, the MCP registry, pasted settings, and testing a server | Decide what gets added |
 | `prowess-plugins` | Plugins in the files of each agent, public lists, danger signs, the agents' own commands | Write what an agent keeps for itself |
 | `prowess-source` | `owner/repo@ref` parsing, fetching, finding skills in a tree | Decide what gets installed |
 | `prowess-audit` | Rules, severities, confidence | Execute anything, block anything |

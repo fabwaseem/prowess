@@ -13,6 +13,7 @@ import { ServerPanel } from "../parts/ServerPanel";
 import { ServerPaste } from "../parts/ServerPaste";
 import { Splitter } from "../parts/Splitter";
 import { serverAgents, useServerPlan } from "../useServerPlan";
+import { useTrials } from "../useTrials";
 
 interface Props {
   overview: Overview;
@@ -36,6 +37,7 @@ export function ServersPage({ overview, found, busy, run, relations, mark, start
     overview, servers: found, run, changed,
     done: (plan) => plan.what && setSelected(plan.name),
   });
+  const trials = useTrials(run);
   useEffect(() => {
     const press = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !document.querySelector("dialog[open]")) setSelected(undefined);
@@ -120,6 +122,7 @@ export function ServersPage({ overview, found, busy, run, relations, mark, start
             takers={found.agents}
             busy={busy}
             ask={ask}
+            trials={trials}
             relations={relations.filter((one) => one.server === server.name && !one.missing)}
             showSkill={showSkill}
             close={() => setSelected(undefined)}
@@ -128,6 +131,7 @@ export function ServersPage({ overview, found, busy, run, relations, mark, start
       )}
       {pasting && <ServerPaste busy={busy} run={run} choose={choose} close={() => setPasting(false)} />}
       {dialogs}
+      {trials.dialog}
     </div>
   );
 }

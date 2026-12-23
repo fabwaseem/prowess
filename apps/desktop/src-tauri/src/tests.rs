@@ -630,3 +630,27 @@ fn a_mark_as_safe_ends_when_the_file_changes() {
     world.desk.mark_safe(&ids, false).unwrap();
     assert!(signs().iter().all(|sign| !sign.accepted));
 }
+
+#[test]
+fn a_server_is_tried_as_it_was_shown() {
+    let world = World::new();
+    let file = world.dir.path().join("project/.mcp.json");
+    let write = |command: &str| {
+        let text = format!(r#"{{"mcpServers":{{"x":{{"command":"{command}"}}}}}}"#);
+        std::fs::write(&file, text).unwrap();
+    };
+    write("no-such-program");
+    let desk = &world.desk;
+    let path = desk.servers().unwrap().servers[0].copies[0].path.clone();
+    let plan = desk.plan_trial("x", "claude-code", &path).unwrap();
+    assert_eq!((plan.what.as_str(), plan.local), ("no-such-program", true));
+    assert_eq!(plan.blocking_rule.as_deref(), Some("Skill(mcp__x__*)"));
+
+    // What the file says meanwhile was not agreed to.
+    write("another-program");
+    let tried = desk.try_server(plan.id, false).unwrap();
+    assert!(!tried.works && !tried.waiting);
+    assert!(tried.trouble.unwrap().contains("no-such-program"));
+    assert!(desk.try_server(plan.id, false).is_err(), "only once");
+    assert!(desk.plan_trial("y", "claude-code", &path).is_err());
+}

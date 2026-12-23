@@ -26,8 +26,8 @@ Each version has one subject and is useful alone. IDs point to the [list](docs/r
 
 *Everything an agent gets, what it costs and whether it works.*
 
-- **Skills that MCP servers bring** (S3). First, because Claude Code turns them on for Team and Enterprise plans on 21 January 2027, and no check at install sees them
-- **Try a server:** does it start, what tools does it have, why does it fail (S2). S1 and S3 need this
+- Built, not released: **Skills that MCP servers bring** (S3). First, because Claude Code turns them on for Team and Enterprise plans on 21 January 2027, and no check at install sees them
+- Built, not released: **Try a server:** does it start, what tools does it have, why does it fail (S2). S1 and S3 need this
 - **Context cost** for each skill, server and plugin, and what to turn off (S1)
 - **A first start** that shows what was found and what to do next (P4)
 - **Claude Desktop** (X1), and moving from Gemini CLI to Antigravity (M5)

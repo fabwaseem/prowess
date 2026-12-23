@@ -3,6 +3,7 @@
 
 //! Fetching small files from websites.
 
+use std::io::Read;
 use std::time::Duration;
 use ureq::Agent;
 use ureq::tls::{RootCerts, TlsConfig};
@@ -36,6 +37,64 @@ impl Http {
             body.read_to_vec()
         });
         result.map_err(|error| format!("could not get {url}: {error}"))
+    }
+}
+
+/// What a website answered, whatever its status. The body has not been read.
+pub struct Reply {
+    pub status: u16,
+    /// Names are in lower case.
+    pub headers: Vec<(String, String)>,
+    pub body: Box<dyn Read>,
+}
+
+impl Reply {
+    pub fn header(&self, name: &str) -> Option<&str> {
+        let mut headers = self.headers.iter();
+        headers
+            .find(|(key, _)| key == name)
+            .map(|(_, value)| value.as_str())
+    }
+}
+
+#[derive(Debug)]
+pub enum PostError {
+    Slow,
+    Failed(String),
+}
+
+impl Http {
+    /// Sends JSON. It does not follow redirects, which could take what is in
+    /// the headers to someone else.
+    pub fn post(
+        &self,
+        url: &str,
+        headers: &[(String, String)],
+        body: &[u8],
+        timeout: Duration,
+    ) -> Result<Reply, PostError> {
+        let config = self.agent.post(url).config();
+        let mut request = config
+            .max_redirects(0)
+            .http_status_as_error(false)
+            .timeout_global(Some(timeout))
+            .build();
+        for (name, value) in headers {
+            request = request.header(name, value);
+        }
+        let reply = request.send(body).map_err(|error| match error {
+            ureq::Error::Timeout(_) => PostError::Slow,
+            error => PostError::Failed(error.to_string()),
+        })?;
+        let text = |value: &ureq::http::HeaderValue| value.to_str().map(String::from).ok();
+        let named = |(name, value): (&ureq::http::HeaderName, _)| {
+            Some((name.as_str().to_string(), text(value)?))
+        };
+        Ok(Reply {
+            status: reply.status().as_u16(),
+            headers: reply.headers().iter().filter_map(named).collect(),
+            body: Box::new(reply.into_body().into_reader()),
+        })
     }
 }
 

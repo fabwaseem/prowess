@@ -30,16 +30,22 @@ pub struct Ran {
     pub stderr: Vec<u8>,
 }
 
+/// Without this, every call from a program that has no console itself, such as
+/// the desktop app, opens a terminal window.
+pub fn hide(command: &mut Command) {
+    #[cfg(windows)]
+    std::os::windows::process::CommandExt::creation_flags(command, CREATE_NO_WINDOW);
+    #[cfg(not(windows))]
+    let _ = command;
+}
+
 /// Runs it to its end. That it failed is for the caller to see in the status.
 pub fn run(
     command: &mut Command,
     input: Option<Vec<u8>>,
     timeout: Duration,
 ) -> Result<Ran, RunError> {
-    // Without this, every call from a program that has no console itself, such
-    // as the desktop app, opens a terminal window.
-    #[cfg(windows)]
-    std::os::windows::process::CommandExt::creation_flags(command, CREATE_NO_WINDOW);
+    hide(command);
     let failed = |error: std::io::Error| RunError::Failed(error.to_string());
     let mut child = command
         .stdin(if input.is_some() {

@@ -427,6 +427,27 @@ pub enum ServerCommand {
 Secrets stay out of the agents' files: they are read from environment variables,
 unless you give them with --set, --env or --header.")]
     Add(AddServer),
+    /// Start a server you have, and see whether it works and what it brings
+    ///
+    /// Shows its tools and skills with signs of danger, and which skills have
+    /// changed since the last time. It uses none of them.
+    Try {
+        name: String,
+        /// The agent whose copy counts, if they differ
+        #[arg(short, long)]
+        agent: Option<String>,
+        /// How long it may take, in seconds
+        #[arg(long, default_value_t = 60, value_parser = clap::value_parser!(u64).range(1..=600))]
+        timeout: u64,
+        /// Do not ask before it is started
+        #[arg(short, long)]
+        yes: bool,
+        /// Start it although it shows a critical sign of danger
+        #[arg(long)]
+        allow_critical: bool,
+        #[command(flatten)]
+        scope: ScopeArg,
+    },
     /// Give a server that one agent has to other agents
     Share {
         name: String,

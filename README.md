@@ -199,10 +199,11 @@ prowess server add io.github.owner/server --agent claude,codex
 prowess server add notes -- npx -y notes-mcp@1.2.0            # a program of your choice
 prowess server share notes --agent gemini                     # give it to another agent
 prowess server list                                           # who has what
+prowess server try notes                                      # does it work, and what does it bring?
 prowess server undo
 ```
 
-Prowess shows which files it will change, leaves everything else in them as it is, and warns about servers without a fixed version or with a key in plain text. It works with 29 agents, among them Claude Code, Codex, GitHub Copilot, OpenCode, Cline and Cursor; [COMPATIBILITY.md](COMPATIBILITY.md#mcp-servers) says which of them were tested.
+Prowess shows which files it will change, leaves everything else in them as it is, and warns about servers without a fixed version or with a key in plain text. `server try` starts a server only after your yes, uses none of its tools, and also checks the skills that it brings. All this works with 29 agents, among them Claude Code, Codex, GitHub Copilot, OpenCode, Cline and Cursor; [COMPATIBILITY.md](COMPATIBILITY.md#mcp-servers) says which of them were tested.
 
 ### Manage plugins
 

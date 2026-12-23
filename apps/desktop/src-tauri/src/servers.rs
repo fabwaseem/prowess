@@ -203,7 +203,7 @@ impl From<&ServerRecord> for Change {
     }
 }
 
-fn values(link: &Link) -> Vec<(String, String)> {
+pub(crate) fn values(link: &Link) -> Vec<(String, String)> {
     let named = match link {
         Link::Local { env, .. } => env,
         Link::Http { headers, .. } | Link::Sse { headers, .. } => headers,
@@ -214,7 +214,7 @@ fn values(link: &Link) -> Vec<(String, String)> {
     shown.collect()
 }
 
-fn is_local(link: &Link) -> bool {
+pub(crate) fn is_local(link: &Link) -> bool {
     matches!(link, Link::Local { .. })
 }
 

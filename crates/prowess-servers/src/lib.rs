@@ -3,7 +3,7 @@
 
 //! MCP servers: programs and websites that give agents more tools. This crate
 //! knows how to describe one, where to find them, and how each agent stores
-//! them. It never starts a server.
+//! them. Only [`Trial::run`] starts one, and a person has to have agreed.
 
 mod check;
 mod entry;
@@ -13,6 +13,7 @@ mod paste;
 mod registry;
 mod store;
 mod style;
+mod trial;
 mod value;
 mod wanted;
 mod yaml;
@@ -23,6 +24,7 @@ pub use file::{File, Raw};
 pub use paste::{Draft, understand};
 pub use registry::{Field, Offer, Registry, Status, Way, WayKind, short_name};
 pub use store::{STORES, Store, store, variables};
+pub use trial::{ServedSkill, Setting, Tool, Trial, Trouble};
 pub use value::Value;
 pub use wanted::is_server_name;
 

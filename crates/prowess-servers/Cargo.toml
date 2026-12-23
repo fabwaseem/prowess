@@ -14,9 +14,11 @@ description = "MCP servers: how agents store them, and where to find them"
 workspace = true
 
 [dependencies]
+base64 = "0.23.1"
 jsonc-parser = { version = "0.34.2", features = ["cst", "serde_json"] }
 prowess-agents.workspace = true
 prowess-audit.workspace = true
+prowess-core.workspace = true
 prowess-source.workspace = true
 regex.workspace = true
 serde.workspace = true

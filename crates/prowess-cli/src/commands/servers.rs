@@ -13,6 +13,7 @@ use prowess_engine::{EngineError, ScopeContext, ServerAction, ServerCopy, Server
 use prowess_servers::{Finding, Link, Offer, Status, Value, Way};
 use serde_json::json;
 use std::collections::BTreeMap;
+use std::time::Duration;
 
 impl App<'_> {
     pub fn server(&self, command: ServerCommand) -> Result<Outcome, Failure> {
@@ -21,6 +22,22 @@ impl App<'_> {
             ServerCommand::Search { words, limit } => self.search_servers(&words.join(" "), limit),
             ServerCommand::Show { name } => self.show_server(&name),
             ServerCommand::Add(args) => self.add_server(&args),
+            ServerCommand::Try {
+                name,
+                agent,
+                timeout,
+                yes,
+                allow_critical,
+                scope,
+            } => {
+                let context = self.scope(scope.global)?;
+                let agent = match agent {
+                    Some(id) => Some(self.choose_agents(&[id], &context)?[0].id),
+                    None => None,
+                };
+                let limit = Duration::from_secs(timeout);
+                self.try_server(&context, &name, agent, limit, yes, allow_critical)
+            }
             ServerCommand::Share {
                 name,
                 agent,

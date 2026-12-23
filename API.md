@@ -25,11 +25,13 @@ When several apply, 1 wins. A remote that could not be checked is always 1.
 { "schema": 1, "command": "install", "ok": false, "error": { "code": "blocked", "message": "…", "hint": "…" } }
 ```
 
-`error.code` is one of: `usage`, `invalid-source`, `choice-needed`, `not-found`, `source`, `invalid-skill`, `no-agents`, `not-installed`, `disabled`, `settings`, `conflict`, `blocked`, `approval-needed`, `declined`, `checksum`, `stale`, `busy`, `history`, `lockfile`, `manifest`, `out-of-date`, `needed`, `no-common-version`, `policy`, `catalog`, `project`, `io`, `exists`, `too-many`, `installed`, `rollback-failed`, `plugin`. For wrong usage, `command` is `null`.
+`error.code` is one of: `usage`, `invalid-source`, `choice-needed`, `not-found`, `source`, `invalid-skill`, `no-agents`, `not-installed`, `disabled`, `settings`, `conflict`, `blocked`, `approval-needed`, `declined`, `checksum`, `stale`, `busy`, `history`, `lockfile`, `manifest`, `out-of-date`, `needed`, `no-common-version`, `policy`, `catalog`, `project`, `io`, `exists`, `too-many`, `installed`, `rollback-failed`, `plugin`, `registry`, `server-file`, `server-left`. For wrong usage, `command` is `null`.
 
 Within schema 1, fields may be added but not removed or changed. `ok` is true when the command did its job, so `outdated` with updates is `ok: true` and exit 5.
 
 `discover` answers with `skills`, `servers` and `plugins`, each `{ "total", "results" }`, and with `failed` for the lists that could not be had. It then exits with 1, and the others are there anyway.
+
+`server try` answers with `plan` (what was started), `works`, `advice` and `report`: `tools`, `skills` (`null` if it offers none), `gone`, `findings`, and `trouble` with a `kind` if it does not work. It then exits with 1, although `ok` is true: the test was done.
 
 ## MCP
 

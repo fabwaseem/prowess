@@ -404,6 +404,66 @@ export type ServerStepView = {
  */
 kind: string, agents: Array<string>, path: string, };
 
+export type TrialPlanView = { id: number, name: string, what: string, local: boolean, values: Array<[string, string]>, 
+/**
+ * Environment variables that it needs and that are not set.
+ */
+unset: Array<string>, findings: Array<FindingView>, 
+/**
+ * Rules that forbid it.
+ */
+refused: Array<string>, 
+/**
+ * Needs a second confirmation.
+ */
+critical: boolean, 
+/**
+ * The setting with which Claude Code ignores its skills.
+ */
+blockingRule: string | null, };
+
+export type TrialView = { works: boolean, 
+/**
+ * It may be fine, and only waits for a key or a sign-in.
+ */
+waiting: boolean, trouble: string | null, advice: string | null, version: string | null, protocol: string | null, instructions: string | null, tools: Array<ToolView>, 
+/**
+ * Roughly what an agent reads if it loads everything.
+ */
+tokens: number, 
+/**
+ * `null` if it does not offer any.
+ */
+skills: Array<ServedSkillView> | null, 
+/**
+ * Names of skills that it had before.
+ */
+gone: Array<string>, 
+/**
+ * When it was tried before, in seconds since 1970.
+ */
+before: number | null, 
+/**
+ * In what it says about itself and its tools.
+ */
+findings: Array<FindingView>, 
+/**
+ * The end of what a program wrote.
+ */
+said: string | null, notes: Array<string>, seconds: number, };
+
+export type ToolView = { name: string, description: string, tokens: number, };
+
+export type ServedSkillView = { uri: string, name: string, description: string, files: number, 
+/**
+ * `new`, `changed` or `unknown`, if there is something to say.
+ */
+change: string | null, problems: Array<string>, findings: Array<FindingView>, 
+/**
+ * `SKILL.md`, to read it.
+ */
+text: string, };
+
 export type PluginRow = { agent: string, id: string, name: string, market: string | null, version: string | null, description: string | null, enabled: boolean, 
 /**
  * `user`, `project` or `local`.

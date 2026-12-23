@@ -18,7 +18,24 @@ use serde_json::json;
 use std::process::ExitCode;
 use ui::{RED, Ui, clean_lines, paint};
 
+/// Windows gives a program 1 MiB, and reading the arguments of this many
+/// commands takes more than that without optimisation.
+const STACK: usize = 8 * 1024 * 1024;
+
 fn main() -> ExitCode {
+    let work = std::thread::Builder::new().stack_size(STACK).spawn(start);
+    match work.map(std::thread::JoinHandle::join) {
+        Ok(Ok(code)) => code,
+        // It has said why already.
+        Ok(Err(_)) => ExitCode::from(101),
+        Err(error) => {
+            anstream::eprintln!("{}: {error}", paint(RED.bold(), "error"));
+            ExitCode::from(exit::FAILED)
+        }
+    }
+}
+
+fn start() -> ExitCode {
     let cli = match Cli::try_parse() {
         Ok(cli) => cli,
         Err(error) => {

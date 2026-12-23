@@ -628,6 +628,8 @@ mod tests {
         ServerRequest, ServerRow, ServerStepView, ServerWay, Servers,
     };
 
+    use crate::trial::{ServedSkillView, ToolView, TrialPlanView, TrialView};
+
     /// Fails when the file is out of date. `UPDATE_BINDINGS=1` rewrites it.
     #[test]
     fn bindings_are_current() {
@@ -679,6 +681,10 @@ mod tests {
             ServerRequest::decl(&config),
             ServerPlanView::decl(&config),
             ServerStepView::decl(&config),
+            TrialPlanView::decl(&config),
+            TrialView::decl(&config),
+            ToolView::decl(&config),
+            ServedSkillView::decl(&config),
             PluginRow::decl(&config),
             PluginParts::decl(&config),
             Plugins::decl(&config),

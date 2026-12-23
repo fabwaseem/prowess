@@ -4,6 +4,13 @@ Format: [Keep a Changelog](https://keepachangelog.com). Versioning: [SemVer](htt
 
 ## [Unreleased]
 
+### Added
+- **Test an MCP server.** Prowess shows what it would start or connect to, and after your yes says whether it works, which tools it has, about how many tokens they take, and why it fails: a missing program, a missing key, a sign-in, or its own last words. It uses none of its tools and stops it again. In the app on the page of a server, and with `prowess server try <name>`.
+- **Skills that MCP servers bring.** The same test lists them, checks their files for danger signs and against what the server announced, says which are new, changed or gone since the last test, and shows the rule that keeps Claude Code from using them.
+
+### Fixed
+- `prowess` built without optimisation crashed at the start on Windows. Released versions were not affected.
+
 ## [0.7.0] - 2026-12-23
 
 ### Added

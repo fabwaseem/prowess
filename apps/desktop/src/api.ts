@@ -32,6 +32,8 @@ import type {
   ServerRequest,
   Servers,
   ServerShelf,
+  TrialPlanView,
+  TrialView,
   Shelf,
   Source,
   Update,
@@ -98,6 +100,10 @@ export const api = {
   /** `also` are skills to remove as well. */
   applyServer: (id: number, allowCritical: boolean, also: string[]) =>
     invoke<void>("apply_server", { id, allowCritical, also }),
+  /** What testing this copy would start. Starts nothing. */
+  planTrial: (name: string, agent: string, path: string) => invoke<TrialPlanView>("plan_trial", { name, agent, path }),
+  /** Can take a minute, if a program has to be downloaded first. */
+  tryServer: (id: number, allowCritical: boolean) => invoke<TrialView>("try_server", { id, allowCritical }),
   undoServer: () => invoke<string>("undo_server"),
   plugins: () => invoke<Plugins>("plugins"),
   /** Reads every file of every plugin. */

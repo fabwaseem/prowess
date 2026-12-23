@@ -414,6 +414,43 @@ test("a server is given to another agent, switched off, and removed with its ski
   expect(await screen.findByText(/^Done/)).toBeTruthy();
 });
 
+test("a server is tested only after a yes, and shows its tools and skills", async () => {
+  const user = userEvent.setup();
+  const trialPlan = {
+    id: 5, name: "tracker", what: "npx -y tracker", local: true, values: [], unset: [], findings: [], refused: [],
+    critical: false, blockingRule: "Skill(mcp__tracker__*)",
+  };
+  const works = {
+    works: true, waiting: false, trouble: null, advice: null, version: "2.1", protocol: "2026-07-28", instructions: null,
+    tools: [{ name: "find_issue", description: "Finds one.", tokens: 1200 }], tokens: 1200, gone: ["old-one"], before: 1_700_000_000,
+    skills: [{ uri: "skill://t/SKILL.md", name: "triage", description: "Sorts.", files: 1, change: "changed", problems: [], findings: details.findings, text: "# Hi" }],
+    findings: [], said: null, notes: [], seconds: 1.24,
+  };
+  answers = { ...answers, servers, plan_trial: trialPlan, try_server: works };
+  await openServers(user);
+  await user.click(await screen.findByRole("button", { name: "tracker" }));
+  const panel = await screen.findByRole("complementary", { name: "About tracker" });
+  await user.click(within(panel).getByRole("button", { name: "Test it" }));
+  await user.click(await screen.findByRole("button", { name: "Cancel" }));
+  expect(asked("plan_trial")).toEqual([{ name: "tracker", agent: "codex", path: "C:/x/config.toml" }]);
+  expect(asked("try_server")).toEqual([]);
+
+  await user.click(within(panel).getByRole("button", { name: "Test it" }));
+  await user.click(await screen.findByRole("button", { name: "Start and test" }));
+  expect(await within(panel).findByText(/^It works/)).toBeTruthy();
+  expect(asked("try_server")).toEqual([{ id: 5, allowCritical: false }]);
+  expect(within(panel).getByText("find_issue")).toBeTruthy();
+  expect(within(panel).getByText("Changed")).toBeTruthy();
+  expect(within(panel).getByText("Skill(mcp__tracker__*)")).toBeTruthy();
+  expect(within(panel).getByText(/old-one/)).toBeTruthy();
+
+  answers.try_server = { ...works, works: false, trouble: "it stopped by itself with code 1", advice: "Look.", tools: [], skills: null, said: "no key" };
+  await user.click(within(panel).getByRole("button", { name: "Test again" }));
+  await user.click(await screen.findByRole("button", { name: "Start and test" }));
+  expect(await within(panel).findByText("It does not work")).toBeTruthy();
+  expect(within(panel).getByText("no key")).toBeTruthy();
+});
+
 test("a server from the registry asks for its keys, and a critical one for a second yes", async () => {
   const user = userEvent.setup();
   const field = { key: "KEY", description: "Your key", required: false, secret: true, default: null, example: null, choices: [], variable: "KEY" };

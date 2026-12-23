@@ -16,7 +16,7 @@ use prowess_agents::{Agent, Evidence, detect, find};
 use prowess_core::FileSet;
 use prowess_engine::{
     Catalog, Copies, Engine, EngineError, Plan, PluginPlan, ScopeContext, Selection, ServerPlan,
-    TargetState, WantedServers,
+    TargetState, TrialPlan, WantedServers,
 };
 use prowess_source::{Candidate, Origin, Requested, SourceSpec};
 use std::collections::{BTreeMap, BTreeSet};
@@ -47,6 +47,8 @@ pub(crate) struct State {
     pub wanted_servers: Vec<ServerPlan>,
     /// The same for a change to servers.
     pub pending_server: Option<(u32, ServerPlan, ScopeContext)>,
+    /// A server that would be started to try it.
+    pub pending_trial: Option<(u32, TrialPlan)>,
     /// The server of the MCP registry that was looked at last.
     pub offers: Vec<prowess_servers::Offer>,
     pub pending_plugin: Option<(u32, PluginPlan, ScopeContext)>,
@@ -116,6 +118,7 @@ impl Desk {
         state.project = project;
         state.pending = None;
         state.pending_server = None;
+        state.pending_trial = None;
         state.pending_plugin = None;
         Ok(())
     }

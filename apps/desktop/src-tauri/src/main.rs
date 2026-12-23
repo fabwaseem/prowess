@@ -19,6 +19,7 @@ mod servers;
 #[cfg(test)]
 mod tests;
 mod topics;
+mod trial;
 mod update;
 mod view;
 
@@ -32,6 +33,7 @@ use tauri::path::BaseDirectory;
 use tauri::{AppHandle, Manager, State, Theme, WebviewWindow};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
+use trial::{TrialPlanView, TrialView};
 use view::{
     Adopted, Details, DiffLine, Health, Offer, Overview, PlanView, ProjectView, Query, Relation,
     Request, Rules, Scanned, Shelf, Source, Update,
@@ -336,6 +338,17 @@ fn undo_server(desk: State<'_, Desk>) -> Answer<String> {
 }
 
 #[tauri::command(async)]
+fn plan_trial(desk: State<'_, Desk>, name: &str, agent: &str, path: &str) -> Answer<TrialPlanView> {
+    desk.plan_trial(name, agent, path)
+}
+
+/// Runs the server, which can take a minute.
+#[tauri::command(async)]
+fn try_server(desk: State<'_, Desk>, id: u32, allow_critical: bool) -> Answer<TrialView> {
+    desk.try_server(id, allow_critical)
+}
+
+#[tauri::command(async)]
 fn plugins(desk: State<'_, Desk>) -> Answer<Plugins> {
     desk.plugins()
 }
@@ -436,6 +449,8 @@ fn main() {
             plan_server,
             apply_server,
             undo_server,
+            plan_trial,
+            try_server,
             plugins,
             plugin_signs,
             discover_plugins,

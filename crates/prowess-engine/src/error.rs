@@ -133,6 +133,10 @@ pub enum EngineError {
     ServerFile { path: PathBuf, source: ServerError },
     #[error("no agent has an MCP server called `{0}` here")]
     NoSuchServer(String),
+    #[error("{} have different servers called `{name}`", agents.join(" and "))]
+    ServersDiffer { name: String, agents: Vec<String> },
+    #[error("`{name}` cannot be tried: {reason}")]
+    ServerUnclear { name: String, reason: String },
     #[error("`{0}` is not a name for a server; use up to 64 letters, digits, `-`, `_` and `.`")]
     BadServerName(String),
     #[error("the skills were removed, but the server {0} was not: {1}")]
@@ -214,6 +218,8 @@ impl EngineError {
             Self::Server(ServerError::NotFound(_)) | Self::NoSuchServer(_) => "not-found",
             Self::Server(ServerError::Missing(_) | ServerError::NotAChoice { .. })
             | Self::BadServerName(_) => "usage",
+            Self::ServersDiffer { .. } => "choice-needed",
+            Self::ServerUnclear { .. } => "server-file",
             Self::Server(ServerError::Registry(_)) => "registry",
             Self::Server(_) | Self::ServerFile { .. } => "server-file",
             Self::Popular(_) => "popular",
@@ -277,6 +283,7 @@ impl EngineError {
             }
             Self::CatalogTooNew(_) => "update Prowess".into(),
             Self::NotReady(_) => "`prowess validate` and `prowess audit` show more".into(),
+            Self::ServersDiffer { .. } => "name one with --agent".into(),
             Self::NotOurs(_) => "choose an empty folder".into(),
             Self::RollbackFailed(..) => "run `prowess doctor`".into(),
             _ => return None,

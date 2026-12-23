@@ -963,9 +963,11 @@ dependencies = [
 name = "prowess-servers"
 version = "0.7.0"
 dependencies = [
+ "base64",
  "jsonc-parser",
  "prowess-agents",
  "prowess-audit",
+ "prowess-core",
  "prowess-source",
  "regex",
  "serde",

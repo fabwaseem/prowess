@@ -15,6 +15,7 @@ mod project;
 mod servers;
 mod sources;
 mod suggestions;
+mod trial;
 
 use crate::args::{Cli, Command};
 use crate::failure::{Failure, Outcome};

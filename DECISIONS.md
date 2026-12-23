@@ -52,6 +52,7 @@ Newest last. Changing one means adding an entry that replaces it.
 | D-046 | AGPL-3.0 replaces MIT (D-013) from 0.7.0 on | The author wants changed versions to stay open, also when they run as a service | Companies with a rule against the AGPL cannot use it. Copies up to 0.6.2 stay under MIT. Contributions are taken under the same licence |
 | D-047 | An agent is there if its program, app or extension is, not because of its settings | Leftover folders filled the pages with agents nobody has | A program in an unusual place has to be turned on by hand |
 | D-048 | After 0.7.0 the plan is versions with one subject each, not phases. No model providers, usage costs, chat history or registry of our own | The phases are mostly built. CC Switch does the first three very well, and a registry needs people who moderate it ([research](docs/research/FUTURE.md)) | People who want those need a second tool |
+| D-049 | Prowess can start an MCP server, but only to test it, after a yes to the exact command, and with only the variables of its entry. It asks for lists and calls no tool. Agents cannot trigger it | Whether a server works, and which skills it brings, is written in no file. The full environment would hand every key to every server | A server that relies on a variable outside its entry fails here though it works in the agent; the message says so |
 
 ## Differences from the original brief
 

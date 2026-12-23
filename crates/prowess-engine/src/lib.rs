@@ -34,6 +34,7 @@ mod suggest;
 #[cfg(test)]
 mod tests;
 mod transaction;
+mod trial;
 mod wanted;
 
 pub use accepted::{Accepted, mark};
@@ -60,4 +61,5 @@ pub use servers::{
 pub use stack::{Technology, technologies};
 pub use suggest::Suggestion;
 pub use transaction::{HistoryItem, HistoryRecord};
+pub use trial::{CheckedSkill, SkillChange, TrialPlan, TrialReport};
 pub use wanted::{ServerDrift, WantedServers};
