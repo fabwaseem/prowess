@@ -1,11 +1,12 @@
 // Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { useEffect, useMemo, useState } from "react";
-import { api, count } from "../api";
+import { useState } from "react";
+import { count } from "../api";
 import type { CostView, Overview, PartView } from "../bindings";
 import { Glyph } from "../parts/Glyph";
 import { AgentIcon } from "../parts/Icon";
+import { isTooLong, useCosts } from "../useCosts";
 import type { Chosen } from "../usePluginPlan";
 
 interface Props {
@@ -23,25 +24,8 @@ const number = (n: number) => n.toLocaleString("en");
 
 /** What agents read before anyone has asked them something. */
 export function Context({ overview, reads, show, showServer, showPlugin }: Props) {
-  const [costs, setCosts] = useState<CostView[]>();
-  const [failed, setFailed] = useState<string>();
+  const { costs, failed, found } = useCosts(overview.agents, reads);
   const [chosen, setChosen] = useState<string>();
-  const found = useMemo(() => overview.agents.filter((agent) => agent.found), [overview.agents]);
-  const ids = found.map((agent) => agent.id).join();
-  useEffect(() => {
-    let current = true;
-    api.costs(ids ? ids.split(",") : []).then(
-      (next) => {
-        if (!current) return;
-        setCosts(next);
-        setFailed(undefined);
-      },
-      (error) => current && setFailed(String(error)),
-    );
-    return () => {
-      current = false;
-    };
-  }, [ids, reads]);
 
   const nameOf = (id: string) => found.find((agent) => agent.id === id)?.name ?? id;
   const cost = costs?.find((one) => one.agent === chosen) ?? costs?.[0];
@@ -86,13 +70,13 @@ function Parts({ of: cost, name, ...opening }: { of: CostView; name: string } & 
   const unknown = parts.filter((part) => part.start === null);
   const largest = Math.max(1, ...known.map((part) => part.start!));
   const inside = parts.reduce((sum, part) => sum + part.servers, 0);
-  const tooLong = skillLimit !== null && skillList > skillLimit;
+  const tooLong = isTooLong(cost);
   return (
     <>
       {tooLong && (
         <p className="hint bad">
           <b>Too many skills.</b> Their list has about {number(skillList)} tokens. In a window of {number(WINDOW)} it may
-          have {number(skillLimit)}, so {name} leaves some of it out and can overlook a skill that fits. Turn off or
+          have {number(skillLimit!)}, so {name} leaves some of it out and can overlook a skill that fits. Turn off or
           remove what you do not need, the largest first.
         </p>
       )}

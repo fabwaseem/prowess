@@ -15,6 +15,7 @@ mod policy;
 mod project;
 mod servers;
 mod sources;
+mod start;
 mod suggestions;
 mod trial;
 
@@ -48,6 +49,7 @@ pub fn run(command: Command, ui: &Ui) -> Result<Outcome, Failure> {
     }
     let app = App::new(ui)?;
     match command {
+        Command::Start => app.first_look(),
         Command::Init { agent } => app.init(&agent),
         Command::Install(args) => app.install(args),
         Command::Adopt {

@@ -6,6 +6,7 @@ import {
   Cancel01Icon,
   CheckmarkCircle02Icon,
   FolderAddIcon,
+  Home01Icon,
   Moon02Icon,
   Refresh01Icon,
   Sun03Icon,
@@ -27,6 +28,7 @@ import { ServersPage } from "./pages/Servers";
 import { Safety } from "./pages/Safety";
 import { Settings } from "./pages/Settings";
 import { Skills } from "./pages/Skills";
+import { Welcome } from "./pages/Welcome";
 import { Icon } from "./parts/Icon";
 import { Menu, type MenuItem } from "./parts/Menu";
 import { OfferDialog } from "./parts/OfferDialog";
@@ -43,6 +45,7 @@ import { skillMenu } from "./skillMenu";
 import { applyTheme } from "./theme";
 import { recall, useRemember } from "./remembered";
 import { useAdoption } from "./useAdoption";
+import { useFirstStart } from "./useFirstStart";
 import { useInstalled, useRisky } from "./useInstalled";
 import { type Chosen, keyOf } from "./usePluginPlan";
 import { useUpdates } from "./useUpdates";
@@ -81,6 +84,7 @@ export function App({ start = "Home" }: { start?: Page }) {
   /** What an agent asked for, while it is being looked at. */
   const [wished, setWished] = useState<Offer>();
   const updating = useUpdates();
+  const firstStart = useFirstStart();
   const [newOpen, setNewOpen] = useState(false);
   const [palette, setPalette] = useState(false);
   const [busy, setBusy] = useState<string>();
@@ -305,11 +309,20 @@ export function App({ start = "Home" }: { start?: Page }) {
     { icon: Refresh01Icon, label: "Check for updates", off: !!busy, act: checkUpdates },
     { icon: FolderAddIcon, label: "Open a project folder", off: !!busy, act: openProject },
     { icon: Refresh01Icon, label: "Read everything again", keys: "F5", off: !!busy, act: () => void run("Reading what your agents have", reload) },
+    {
+      icon: Home01Icon, label: "Show the first start again", off: project,
+      act: () => {
+        firstStart.again();
+        open("Home");
+      },
+    },
     { icon: Sun03Icon, label: "Light appearance", act: () => applyTheme("light") },
     { icon: Moon02Icon, label: "Dark appearance", act: () => applyTheme("dark") },
   ];
 
   const skill = overview?.skills.find((one) => one.name === selected);
+  const allChecked = scan && servers && (signs || installed.failed.signs);
+  const welcoming = firstStart.first && page === "Home" && overview && !project;
   return (
     <div className="shell" data-sidebar={sidebar || undefined}>
       <TitleBar
@@ -335,7 +348,19 @@ export function App({ start = "Home" }: { start?: Page }) {
       <div className="stage">
         <main ref={box}>
           {!overview && busy && <p className="nothing">Looking at what your agents have. Only the first time takes a moment.</p>}
-          {overview && page === "Home" && (
+          {welcoming && (
+            <Welcome
+              overview={overview}
+              servers={servers}
+              plugins={plugins}
+              risky={allChecked ? risky : undefined}
+              health={health}
+              reads={reads}
+              open={open}
+              finish={firstStart.finish}
+            />
+          )}
+          {overview && page === "Home" && !welcoming && (
             <Home
               overview={overview}
               servers={servers}
@@ -453,7 +478,7 @@ export function App({ start = "Home" }: { start?: Page }) {
         overview={overview}
         servers={servers?.servers.length}
         plugins={plugins?.plugins.length}
-        risky={scan && (signs || installed.failed.signs) ? risky.skills + risky.servers + risky.plugins : undefined}
+        risky={allChecked ? risky.skills + risky.servers + risky.plugins : undefined}
         busy={busy}
         showSafety={() => open("Safety")}
         newVersion={updating.ready?.version}

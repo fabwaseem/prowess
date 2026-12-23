@@ -23,22 +23,22 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 #[derive(Serialize)]
-struct Audited {
-    name: String,
+pub struct Audited {
+    pub name: String,
     /// Where it was read from: a folder, or a path in the source.
     place: String,
     /// `None` if agents cannot read it.
     description: Option<String>,
-    findings: Vec<Finding>,
+    pub findings: Vec<Finding>,
 }
 
 #[derive(Serialize)]
-struct AuditedServer {
-    name: String,
+pub struct AuditedServer {
+    pub name: String,
     /// The file it is in.
     place: String,
     agents: Vec<&'static str>,
-    findings: Vec<prowess_servers::Finding>,
+    pub findings: Vec<prowess_servers::Finding>,
 }
 
 #[derive(Serialize)]
@@ -262,7 +262,7 @@ impl App<'_> {
     }
 
     /// The same server in the same file is one, whoever reads it.
-    fn audit_servers(
+    pub fn audit_servers(
         &self,
         global: bool,
         unread: &mut Vec<Value>,
@@ -340,7 +340,7 @@ impl App<'_> {
     }
 
     /// One skill that cannot be read must not hide the findings in the rest.
-    fn audit_installed(
+    pub fn audit_installed(
         &self,
         global: bool,
         unread: &mut Vec<Value>,

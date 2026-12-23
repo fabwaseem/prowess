@@ -64,6 +64,8 @@ pub struct ChangeArgs {
 
 #[derive(Debug, Subcommand)]
 pub enum Command {
+    /// New here? Show what your agents have, what stands out, and what to do next
+    Start,
     /// Start a prowess.toml with the skills and MCP servers that are installed here
     Init {
         /// The agents this project installs for
@@ -668,6 +670,7 @@ impl From<SeverityArg> for Severity {
 impl Command {
     pub fn name(&self) -> &'static str {
         match self {
+            Self::Start => "start",
             Self::Init { .. } => "init",
             Self::Tree { .. } => "tree",
             Self::Why { .. } => "why",

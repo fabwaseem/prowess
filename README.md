@@ -117,7 +117,13 @@ On other systems you can [run it from source](apps/desktop/README.md).
 
 ## Quick start
 
-In the app, choose **Skills**, **MCP servers** or **Plugins** under *Discover*. In a terminal, look through all three at once:
+The app begins with what your agents have, what stands out, and what to do next. In a terminal, this shows the same and changes nothing:
+
+```sh
+prowess start
+```
+
+To find something new in the app, choose **Skills**, **MCP servers** or **Plugins** under *Discover*. In a terminal, look through all three at once:
 
 ```sh
 prowess discover postgres

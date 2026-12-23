@@ -77,8 +77,10 @@ beforeEach(() => {
     this.dispatchEvent(new Event("close"));
   };
   calls = [];
-  answers = { overview, plan, details, sources: [], health: [], rules: { active: false, broken: [] }, updates: [], scan: [scanned], recent: [], project: null, dress_window: false, relations: [], glance: null, servers: { servers: [], agents: [], unreadable: [], last: null }, plugins: { plugins: [], agents: [], unreadable: [] }, plugin_signs: [], adopt_exact: { taken: [], left: [] }, discover: shelf([]), app_info: { version: "0.1.0", updates: false, command: "prowess" } };
+  answers = { overview, plan, details, sources: [], health: [], rules: { active: false, broken: [] }, updates: [], scan: [scanned], recent: [], project: null, dress_window: false, relations: [], glance: null, servers: { servers: [], agents: [], unreadable: [], last: null }, plugins: { plugins: [], agents: [], unreadable: [] }, plugin_signs: [], adopt_exact: { taken: [], left: [] }, costs: [], discover: shelf([]), app_info: { version: "0.1.0", updates: false, command: "prowess" } };
   localStorage.clear();
+  // Most tests are about someone who has used it before.
+  localStorage.setItem("first-start", "done");
   mockWindows("main");
   mockIPC((command, args) => {
     calls.push([command, args]);
@@ -642,6 +644,49 @@ test("Home shows skills, servers and plugins alike, and what is wrong with any o
   await user.click(screen.getByRole("button", { name: "Home" }));
   await user.click(within(screen.getByRole("region", { name: "Your Plugins" })).getByRole("button", { name: "Show your Plugins" }));
   expect(await screen.findByRole("switch", { name: "tool" })).toBeTruthy();
+});
+
+test("the first start says what was found, what stands out, and what to do first", async () => {
+  const user = userEvent.setup();
+  localStorage.removeItem("first-start");
+  answers.servers = servers;
+  answers.costs = [{
+    agent: "claude-code", start: 2500, atMost: true, skillList: 2500, skillLimit: 2000,
+    parts: [{ kind: "server", name: "tracker", id: null, here: true, start: null, whole: null, tools: null, inside: 0, servers: 0 }],
+  }];
+  render(<App />);
+  await screen.findByRole("heading", { level: 1, name: "Welcome to Prowess" });
+  const agents = screen.getByRole("list", { name: "Agents found" });
+  expect(within(agents).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Claude Code", "Codex"]);
+  const steps = () => within(screen.getByRole("list", { name: "What to do next" })).getAllByRole("heading").map((item) => item.textContent);
+  await vi.waitFor(() => expect(steps()).toEqual(["1 skill with serious danger signs", "Too many skills for Claude Code", "1 MCP server has not passed a test yet"]));
+  await user.click(screen.getByRole("button", { name: "Review" }));
+  expect(screen.getByRole("heading", { level: 1, name: "Safety" })).toBeTruthy();
+  // It is still there afterwards, until it is not wanted any more, also in the next start.
+  await user.click(screen.getByRole("button", { name: "Home" }));
+  await user.click(await screen.findByRole("button", { name: "Go to Home" }));
+  expect(screen.getByRole("heading", { level: 1, name: "Home" })).toBeTruthy();
+  cleanup();
+  render(<App />);
+  expect(await screen.findByRole("heading", { level: 1, name: "Home" })).toBeTruthy();
+});
+
+test("the first start helps when there is nothing, and does not greet someone who knows it", async () => {
+  localStorage.removeItem("first-start");
+  answers.overview = { ...overview, skills: [] };
+  answers.scan = [];
+  render(<App />);
+  expect(await screen.findByRole("heading", { name: "Find a first skill" })).toBeTruthy();
+  cleanup();
+  answers.overview = { ...overview, skills: [], agents: [agent("cursor", "Cursor", false)] };
+  render(<App />);
+  expect(await screen.findByRole("button", { name: "Choose agents" })).toBeTruthy();
+  cleanup();
+  // An older version left this behind.
+  localStorage.removeItem("first-start");
+  localStorage.setItem("sidebar", "shown");
+  render(<App />);
+  expect(await screen.findByRole("heading", { level: 1, name: "Home" })).toBeTruthy();
 });
 
 test("what is looked for stays on every page that finds something", async () => {
