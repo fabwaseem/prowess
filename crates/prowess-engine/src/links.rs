@@ -39,7 +39,8 @@ pub(crate) fn leading_to(context: &ScopeContext, name: &str, folders: &[PathBuf]
 }
 
 /// Every place where an agent finds something called `name`, links included.
-/// Folders that are the same one are named once.
+/// Folders that are the same one are named once, and written like those of
+/// [`ScopeContext::skills_dir`], so that paths can be compared.
 pub(crate) fn copies(context: &ScopeContext, name: &str) -> Vec<Place> {
     let mut seen = BTreeSet::new();
     let mut paths = Vec::new();
@@ -48,7 +49,7 @@ pub(crate) fn copies(context: &ScopeContext, name: &str) -> Vec<Place> {
         let Ok(real) = fs::canonicalize(&folder) else {
             continue;
         };
-        let path = folder.join(name);
+        let path = real.join(name);
         if seen.insert(real) && exists(&path) {
             paths.push((dir, path));
         }

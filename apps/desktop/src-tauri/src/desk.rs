@@ -135,6 +135,9 @@ impl Desk {
         for skill in &inventory.unmanaged {
             others.entry(&skill.name).or_default().push(&skill.dir);
         }
+        // A link shows the same files, so it is no second copy.
+        let copies = inventory.unmanaged.iter().filter(|skill| !skill.link);
+        let copies: BTreeSet<&str> = copies.map(|skill| skill.name.as_str()).collect();
         let detections = detect(self.engine.environment());
         for (name, dirs) in others {
             let reads = |agent: &Agent| agent.dirs(context.scope).iter().any(|d| dirs.contains(d));
@@ -142,7 +145,7 @@ impl Desk {
             let agents = agents.filter(|agent| reads(agent)).map(|a| a.id.into());
             // The name is what a row goes by, so there is only one for each.
             if let Some(known) = skills.iter_mut().find(|skill| skill.name == name) {
-                known.doubled = true;
+                known.doubled = copies.contains(name);
                 known.visible_to.extend(agents);
                 known.visible_to.sort();
                 known.visible_to.dedup();

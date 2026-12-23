@@ -16,6 +16,8 @@ Format: [Keep a Changelog](https://keepachangelog.com). Versioning: [SemVer](htt
 
 ### Fixed
 - On Windows, the app opened a terminal window for every `git` command it ran, and the windows could stay open.
+- Removing a skill from the user account failed in the app, and with `remove --all-copies`, if Prowess managed it. Nothing was lost, because the change was taken back.
+- A link to a skill is no longer called a second copy in the app.
 
 ### Changed
 - The JSON of `audit`, `status` and `install` has `servers` as well. A broken rule names either a `skill` or a `server`.

@@ -611,6 +611,44 @@ fn links_to_a_skill_go_and_come_back_with_it() {
     assert!(dead().is_empty());
 }
 
+/// The user account is where paths can be written in more than one way.
+#[test]
+fn a_managed_skill_and_its_link_go_from_the_user_account() {
+    let world = World::new();
+    world.skill("a", "one");
+    let context = world.engine.user();
+    let plan = world.plan(&context, &["codex"], false).unwrap();
+    plan.apply(&context, false).unwrap();
+    let link = world.path("home/.claude/skills/a");
+    fs::create_dir_all(link.parent().unwrap()).unwrap();
+    link_dir(&world.path("home/.agents/skills/a"), &link);
+    // A real second copy, put there by hand.
+    let copy = world.path("home/.gemini/skills/a");
+    fs::create_dir_all(&copy).unwrap();
+    fs::write(copy.join("SKILL.md"), "---\nname: a\n---\n").unwrap();
+    let before = tree(&world.path("home"));
+
+    let names = ["a".to_string()];
+    let plan = world
+        .engine
+        .plan_remove(&context, &names, Copies::All, false)
+        .unwrap();
+    let mut dirs: Vec<_> = plan.items[0].targets.iter().map(|t| &t.dir).collect();
+    dirs.sort();
+    assert_eq!(
+        dirs,
+        [".agents/skills", ".claude/skills", ".gemini/skills"],
+        "each place once"
+    );
+    plan.apply(&context, false).unwrap();
+    assert!(!world.path("home/.agents/skills/a").exists() && !copy.exists());
+    assert!(link.symlink_metadata().is_err());
+
+    let undo = world.engine.plan_rollback(&context, None, false).unwrap();
+    undo.apply(&context, false).unwrap();
+    assert_eq!(tree(&world.path("home")), before);
+}
+
 #[test]
 fn skills_of_other_tools_can_be_removed_and_come_back() {
     let world = World::new();

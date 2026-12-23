@@ -450,6 +450,46 @@ fn a_skill_that_is_there_twice_is_one_row() {
     assert!(other.join("SKILL.md").is_file());
 }
 
+/// What `npx skills` leaves behind: the skill, and a link to it for Claude.
+#[test]
+fn a_managed_skill_with_a_link_is_one_copy_and_can_be_removed() {
+    let world = World::new();
+    world.desk.open(None).unwrap();
+    let plan = world.desk.plan(Request::Install {
+        source: world.source(),
+        skills: vec!["a".into()],
+        agents: vec!["codex".into()],
+    });
+    world.desk.apply(plan.unwrap().id, false, &[]).unwrap();
+    let home = world.dir.path().join("home");
+    let (target, link) = (home.join(".agents/skills/a"), home.join(".claude/skills/a"));
+    std::fs::create_dir_all(link.parent().unwrap()).unwrap();
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(&target, &link).unwrap();
+    #[cfg(windows)]
+    assert!(
+        Command::new("cmd")
+            .args(["/c", "mklink", "/J"])
+            .args([&link, &target].map(|path| path.to_string_lossy().replace('/', "\\")))
+            .output()
+            .unwrap()
+            .status
+            .success()
+    );
+    let skill = world.desk.overview().unwrap().skills.remove(0);
+    assert!(!skill.doubled);
+    assert!(skill.visible_to.contains(&"claude-code".to_string()));
+
+    let names = vec!["a".to_string()];
+    let plan = world.desk.plan(Request::Remove { names }).unwrap();
+    world.desk.apply(plan.id, false, &[]).unwrap();
+    assert!(world.names().is_empty());
+    assert!(!target.exists() && link.symlink_metadata().is_err());
+    let plan = world.desk.plan(Request::Undo).unwrap();
+    world.desk.apply(plan.id, false, &[]).unwrap();
+    assert!(link.join("SKILL.md").is_file());
+}
+
 #[test]
 fn takes_over_what_is_exactly_what_its_source_has() {
     let world = World::new();
