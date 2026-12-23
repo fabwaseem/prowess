@@ -4,16 +4,15 @@
 //! file contents are read from the object database.
 
 use crate::SourceError;
+use crate::process::{Ran, RunError, run};
 use crate::spec::Requested;
 use prowess_core::sha256_hex;
 use semver::Version;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fs;
-use std::io::{ErrorKind, Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
-use std::thread;
-use std::time::{Duration, Instant};
+use std::process::Command;
+use std::time::Duration;
 
 /// A backstop. Slow but moving downloads are fine; git itself gives up on
 /// stalled ones after 30 seconds, see `http.lowSpeedTime` below.
@@ -23,8 +22,6 @@ const HISTORY_MARK: &str = "prowess-history";
 /// The newest commit, until files are downloaded.
 const HEAD_REF: &str = "refs/prowess/head";
 const LOCAL_TIMEOUT: Duration = Duration::from_secs(60);
-#[cfg(windows)]
-const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 #[derive(Debug, Clone)]
 pub struct Git {
@@ -82,10 +79,6 @@ impl Git {
 
     fn command(&self, repo: Option<&Path>) -> Command {
         let mut command = Command::new("git");
-        // Without this, every call from a program that has no console itself,
-        // such as the desktop app, opens a terminal window.
-        #[cfg(windows)]
-        std::os::windows::process::CommandExt::creation_flags(&mut command, CREATE_NO_WINDOW);
         // Set when running inside a git hook; they would redirect us.
         for name in [
             "GIT_DIR",
@@ -137,67 +130,16 @@ impl Git {
             action: action.into(),
             detail,
         };
-        let mut child = command
-            .stdin(if input.is_some() {
-                Stdio::piped()
-            } else {
-                Stdio::null()
-            })
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .map_err(|error| match error.kind() {
-                ErrorKind::NotFound => SourceError::GitMissing,
-                _ => git_error(error.to_string()),
-            })?;
-
-        // All three pipes move at once, or a full buffer would deadlock.
-        let writer = child.stdin.take().zip(input).map(|(mut pipe, bytes)| {
-            // A broken pipe here means git failed; its exit status says why.
-            thread::spawn(move || drop(pipe.write_all(&bytes)))
-        });
-        let reader = |pipe: Option<Box<dyn Read + Send>>| {
-            thread::spawn(move || {
-                let mut bytes = Vec::new();
-                pipe.map_or(Ok(0), |mut pipe| pipe.read_to_end(&mut bytes))
-                    .map(|_| bytes)
-            })
-        };
-        let stdout = reader(child.stdout.take().map(|p| Box::new(p) as _));
-        let stderr = reader(child.stderr.take().map(|p| Box::new(p) as _));
-
-        let deadline = Instant::now() + timeout;
-        let mut pause = Duration::from_millis(1);
-        let status = loop {
-            match child
-                .try_wait()
-                .map_err(|error| git_error(error.to_string()))?
-            {
-                Some(status) => break status,
-                None if Instant::now() > deadline => {
-                    // Already exiting is fine; the timeout is what we report.
-                    drop(child.kill());
-                    drop(child.wait());
-                    return Err(SourceError::Timeout(timeout.as_secs(), action.into()));
-                }
-                None => {
-                    thread::sleep(pause);
-                    pause = (pause * 2).min(Duration::from_millis(25));
-                }
-            }
-        };
-        if let Some(writer) = writer {
-            writer
-                .join()
-                .map_err(|_| git_error("the input thread failed".into()))?;
-        }
-        let collect = |handle: thread::JoinHandle<std::io::Result<Vec<u8>>>| {
-            handle
-                .join()
-                .map_err(|_| git_error("the output thread failed".into()))?
-                .map_err(|error| git_error(error.to_string()))
-        };
-        let (stdout, stderr) = (collect(stdout)?, collect(stderr)?);
+        let ran = run(command, input, timeout).map_err(|error| match error {
+            RunError::NotFound => SourceError::GitMissing,
+            RunError::Timeout(limit) => SourceError::Timeout(limit.as_secs(), action.into()),
+            RunError::Failed(detail) => git_error(detail),
+        })?;
+        let Ran {
+            status,
+            stdout,
+            stderr,
+        } = ran;
         if status.success() {
             return Ok(stdout);
         }

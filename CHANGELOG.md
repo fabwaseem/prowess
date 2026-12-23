@@ -4,6 +4,8 @@ Format: [Keep a Changelog](https://keepachangelog.com). Versioning: [SemVer](htt
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-23
+
 ### Added
 - Discover and `popular` list every skill that skills.sh has counted, not only the 500 most installed. More of them load as you scroll, the topics are a list with their numbers, and the filters stay in reach. Searching happens on your computer.
 - Danger signs can be marked as safe, one at a time or all of a skill. They no longer warn, and come back if the file or the server changes. Policies, and the question before something critical is installed, stay as strict as before.
