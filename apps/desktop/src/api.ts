@@ -3,6 +3,7 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import type {
+  UpkeepView,
   AgentRow,
   CostView,
   Adopted,
@@ -91,6 +92,8 @@ export const api = {
   apply: (id: number, allowCritical: boolean, also: string[]) => invoke<void>("apply", { id, allowCritical, also }),
   discard: () => invoke<void>("discard"),
   servers: () => invoke<Servers>("servers"),
+  /** Asks npm, PyPI and GitHub whether the servers are still looked after. */
+  checkUpkeep: () => invoke<UpkeepView>("check_upkeep"),
   discoverServers: (query: ServerQuery) => invoke<ServerShelf>("discover_servers", { query }),
   /** Fetches the list with every server, which can take a minute. */
   wholeServerList: () => invoke<void>("whole_server_list"),

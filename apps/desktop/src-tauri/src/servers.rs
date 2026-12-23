@@ -6,12 +6,13 @@
 
 use crate::accepted::server_findings;
 use crate::desk::{Answer, Desk, display, known, say};
+use crate::look::visible;
 use crate::view::{Change, Companion, FindingView};
 use prowess_agents::Agent;
 use prowess_engine::{
     Accepted, Copies, ServerAction, ServerCopy, ServerPlan, ServerRecord, StepKind,
 };
-use prowess_servers::{Finding, Link, Offer, Status, understand};
+use prowess_servers::{Finding, Link, Offer, Status, Upkeep, understand};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -44,6 +45,29 @@ pub struct ServerHolder {
     /// Only for the user, although it is in a project.
     pub private: bool,
     pub findings: Vec<FindingView>,
+    /// Why nobody looks after it any more, if that was found.
+    pub neglected: Option<Neglected>,
+}
+
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct Neglected {
+    pub problem: String,
+    pub advice: String,
+    /// The words of its publisher.
+    pub note: Option<String>,
+}
+
+/// What asking about the packages of the servers has found.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct UpkeepView {
+    pub checked: usize,
+    pub neglected: usize,
+    /// Those that could not be checked, and why.
+    pub failed: Vec<String>,
+    /// Those that are no packages.
+    pub others: usize,
 }
 
 #[derive(Debug, Clone, Serialize, TS)]
@@ -233,7 +257,7 @@ impl From<&Finding> for FindingView {
 }
 
 impl ServerHolder {
-    fn new(copy: &ServerCopy, accepted: &Accepted) -> Self {
+    fn new(copy: &ServerCopy, accepted: &Accepted, upkeep: Option<Upkeep>) -> Self {
         let link = copy.entry.link.as_ref();
         Self {
             agent: copy.agent.into(),
@@ -248,6 +272,13 @@ impl ServerHolder {
             path: display(&copy.path),
             private: copy.private,
             findings: server_findings(copy, accepted),
+            neglected: upkeep.and_then(|upkeep| {
+                Some(Neglected {
+                    problem: upkeep.problem()?.into(),
+                    advice: upkeep.advice().into(),
+                    note: upkeep.note.map(|note| visible(&note)),
+                })
+            }),
         }
     }
 }
@@ -316,10 +347,24 @@ impl ServerPlanView {
 }
 
 impl Desk {
+    /// Goes online, unlike `servers`.
+    pub fn check_upkeep(&self) -> Answer<UpkeepView> {
+        let report = self.engine.check_upkeep(&[self.context()?]).map_err(say)?;
+        let bad = |one: &&prowess_engine::CheckedServer| one.upkeep.problem().is_some();
+        let line = |(name, reason): &(String, String)| format!("{name}: {reason}");
+        Ok(UpkeepView {
+            checked: report.checked.len(),
+            neglected: report.checked.iter().filter(bad).count(),
+            failed: report.failed.iter().map(line).collect(),
+            others: report.others.len(),
+        })
+    }
+
     pub fn servers(&self) -> Answer<Servers> {
         let context = self.context()?;
         let list = self.engine.servers(&context);
         let accepted = self.accepted()?;
+        let upkeep = self.engine.known_upkeep().map_err(say)?;
         let mut servers: Vec<ServerRow> = Vec::new();
         for group in list.servers.chunk_by(|a, b| a.entry.name == b.entry.name) {
             let first = &group[0].entry;
@@ -328,7 +373,10 @@ impl Desk {
                 differs: group.iter().any(|copy| copy.entry.link != first.link),
                 copies: group
                     .iter()
-                    .map(|copy| ServerHolder::new(copy, &accepted))
+                    .map(|copy| {
+                        let known = copy.entry.link.as_ref().ok().and_then(&upkeep);
+                        ServerHolder::new(copy, &accepted, known)
+                    })
                     .collect(),
             });
         }

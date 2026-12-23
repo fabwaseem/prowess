@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Waseem Anjum <https://fabwaseem.com>
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { Add01Icon, Alert02Icon, ArrowTurnBackwardIcon, FilePasteIcon } from "@hugeicons/core-free-icons";
+import { Add01Icon, Alert02Icon, ArrowTurnBackwardIcon, FilePasteIcon, Refresh01Icon } from "@hugeicons/core-free-icons";
 import { useEffect, useState } from "react";
 import { api, count, type Mark, type Run } from "../api";
 import type { Overview, Relation, Servers } from "../bindings";
@@ -37,6 +37,7 @@ export function ServersPage({ overview, found, busy, run, relations, mark, start
     overview, servers: found, run, changed,
     done: (plan) => plan.what && setSelected(plan.name),
   });
+  const [unchecked, setUnchecked] = useState<string[]>([]);
   const trials = useTrials(run);
   useEffect(() => {
     const press = (event: KeyboardEvent) => {
@@ -51,6 +52,16 @@ export function ServersPage({ overview, found, busy, run, relations, mark, start
       const what = await api.undoServer();
       await changed();
       return `Undone: ${what}.`;
+    });
+
+  const checkUpkeep = () =>
+    void run("Asking about the packages", async () => {
+      const { checked, neglected, failed, others } = await api.checkUpkeep();
+      await changed();
+      setUnchecked(failed);
+      if (neglected > 0) return `${count(neglected, "server")} no longer maintained.`;
+      if (checked > 0) return `Nothing found against ${count(checked, "server")}.`;
+      return others > 0 ? "None of them is a package that can be asked about." : "No server could be checked.";
     });
 
   const able = new Set(found.agents.map((agent) => agent.id));
@@ -74,6 +85,12 @@ export function ServersPage({ overview, found, busy, run, relations, mark, start
                 Undo
               </button>
             )}
+            {found.servers.length > 0 && (
+              <button disabled={busy} title="Asks npm, PyPI and GitHub about their packages" onClick={checkUpkeep}>
+                <Icon of={Refresh01Icon} size={15} />
+                Still maintained?
+              </button>
+            )}
             <button onClick={() => setPasting(true)}>
               <Icon of={FilePasteIcon} size={15} />
               From instructions
@@ -84,6 +101,11 @@ export function ServersPage({ overview, found, busy, run, relations, mark, start
             </button>
           </div>
         </div>
+        {unchecked.length > 0 && (
+          <div className="library-note">
+            <Notice icon={Alert02Icon} title="Could not find out whether these are still maintained" lines={unchecked} />
+          </div>
+        )}
         {found.unreadable.length > 0 && (
           <div className="library-note">
             <Notice icon={Alert02Icon} title="Could not be read, and will not be changed" lines={found.unreadable} />

@@ -53,6 +53,8 @@ fn check_server_copies(engine: &Engine, context: &ScopeContext, checks: &mut Vec
         let message = format!("{}: {reason}", display_path(path));
         add(CheckLevel::Warning, "server-file", message, None);
     }
+    // What was found the last time; this check asks nobody.
+    let upkeep = engine.known_upkeep().ok();
     let mut seen: Vec<(&str, &Link)> = Vec::new();
     for copy in list.servers.iter().filter(|copy| copy.entry.enabled) {
         let (name, Ok(link)) = (copy.entry.name.as_str(), &copy.entry.link) else {
@@ -67,6 +69,17 @@ fn check_server_copies(engine: &Engine, context: &ScopeContext, checks: &mut Vec
             add(CheckLevel::Info, "server-differs", message, Some(fix));
         }
         seen.push((name, link));
+        if let Some(known) = upkeep.as_ref().and_then(|upkeep| upkeep(link))
+            && let Some(problem) = known.problem()
+        {
+            let message = format!("the MCP server `{name}`: {}", lower(problem));
+            add(
+                CheckLevel::Warning,
+                "server-upkeep",
+                message,
+                Some(known.advice()),
+            );
+        }
         if let Link::Local { command, .. } = link
             && !is_there(engine, command)
         {
@@ -103,6 +116,15 @@ fn check_server_copies(engine: &Engine, context: &ScopeContext, checks: &mut Vec
             let fix = "run `prowess install`";
             add(CheckLevel::Warning, "server-drift", message, Some(fix));
         }
+    }
+}
+
+fn lower(text: &str) -> String {
+    let own = text.starts_with("PyPI");
+    let mut letters = text.chars();
+    match letters.next() {
+        Some(first) if !own => first.to_lowercase().chain(letters).collect(),
+        _ => text.into(),
     }
 }
 

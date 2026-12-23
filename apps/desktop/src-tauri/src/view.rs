@@ -629,8 +629,8 @@ mod tests {
     };
     use crate::server_shelf::{ServerCard, ServerOrder, ServerQuery, ServerShelf};
     use crate::servers::{
-        ServerAgent, ServerDraft, ServerField, ServerHolder, ServerOffer, ServerPlanView,
-        ServerRequest, ServerRow, ServerStepView, ServerWay, Servers,
+        Neglected, ServerAgent, ServerDraft, ServerField, ServerHolder, ServerOffer,
+        ServerPlanView, ServerRequest, ServerRow, ServerStepView, ServerWay, Servers, UpkeepView,
     };
 
     use crate::cost::{CostView, PartView};
@@ -676,6 +676,8 @@ mod tests {
             ServerHolder::decl(&config),
             ServerAgent::decl(&config),
             Servers::decl(&config),
+            Neglected::decl(&config),
+            UpkeepView::decl(&config),
             ServerOffer::decl(&config),
             ServerWay::decl(&config),
             ServerField::decl(&config),

@@ -37,6 +37,7 @@ mod suggest;
 mod tests;
 mod transaction;
 mod trial;
+mod upkeep;
 mod wanted;
 
 pub use accepted::{Accepted, mark};
@@ -66,4 +67,5 @@ pub use stack::{Technology, technologies};
 pub use suggest::Suggestion;
 pub use transaction::{HistoryItem, HistoryRecord};
 pub use trial::{CheckedSkill, SkillChange, TrialPlan, TrialReport};
+pub use upkeep::{CheckedServer, UpkeepReport};
 pub use wanted::{ServerDrift, WantedServers};

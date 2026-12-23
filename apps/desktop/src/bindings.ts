@@ -280,7 +280,11 @@ values: Array<[string, string]>, enabled: boolean, path: string,
 /**
  * Only for the user, although it is in a project.
  */
-private: boolean, findings: Array<FindingView>, };
+private: boolean, findings: Array<FindingView>, 
+/**
+ * Why nobody looks after it any more, if that was found.
+ */
+neglected: Neglected | null, };
 
 export type ServerAgent = { id: string, 
 /**
@@ -305,6 +309,22 @@ last: string | null,
  * The changes that can be undone, the newest first.
  */
 history: Array<Change>, };
+
+export type Neglected = { problem: string, advice: string, 
+/**
+ * The words of its publisher.
+ */
+note: string | null, };
+
+export type UpkeepView = { checked: number, neglected: number, 
+/**
+ * Those that could not be checked, and why.
+ */
+failed: Array<string>, 
+/**
+ * Those that are no packages.
+ */
+others: number, };
 
 export type ServerOffer = { name: string, shortName: string, description: string, version: string, deprecated: boolean, 
 /**

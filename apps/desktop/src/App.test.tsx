@@ -145,6 +145,23 @@ test("offers to bring what Gemini CLI has to Antigravity, if that is installed",
   expect(screen.queryByText(/Antigravity lacks/)).toBeNull();
 });
 
+test("asks whether servers are maintained only when told to, and says what it found", async () => {
+  const user = userEvent.setup();
+  answers.servers = servers;
+  answers.check_upkeep = { checked: 1, neglected: 1, failed: ["own: it may be private"], others: 0 };
+  render(<App start="MCP servers" />);
+  const button = await screen.findByRole("button", { name: "Still maintained?" });
+  expect(asked("check_upkeep")).toEqual([]);
+  const neglected = { problem: "Its publisher no longer supports it", advice: "Look for another server", note: "Moved to b" };
+  const row = servers.servers[0]!;
+  answers.servers = { ...servers, servers: [{ ...row, copies: [{ ...row.copies[0]!, neglected }] }] };
+  await user.click(button);
+  expect(await screen.findByText("No longer maintained")).toBeTruthy();
+  expect(screen.getByText(/own: it may be private/)).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "tracker" }));
+  expect(screen.getByText("Moved to b")).toBeTruthy();
+});
+
 test("changes nothing until the plan is confirmed", async () => {
   const user = userEvent.setup();
   render(<App start="Skills" />);
@@ -408,7 +425,7 @@ const servers = {
       copies: [
         {
           agent: "codex", what: "npx -y tracker", local: true, understood: true, values: [["KEY", "$KEY"]],
-          enabled: true, path: "C:/x/config.toml", private: false, findings: [],
+          enabled: true, path: "C:/x/config.toml", private: false, findings: [], neglected: null,
         },
       ],
     },

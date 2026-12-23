@@ -76,6 +76,11 @@ function Row({ server, here, agents, able, busy, ask, show }: RowProps) {
               {name}
             </button>
             {server.differs && <span className="tag warn">Not the same everywhere</span>}
+            {copies.some((copy) => copy.neglected) && (
+              <span className="tag warn" title={copies.find((copy) => copy.neglected)!.neglected!.problem}>
+                No longer maintained
+              </span>
+            )}
             {serious > 0 && (
               <span className="tag bad" title={count(serious, "serious danger sign")}>
                 <Icon of={Alert02Icon} size={12} />

@@ -55,6 +55,7 @@ Within schema 1, fields may be added but not removed or changed. `ok` is true wh
 | `PROWESS_MCP_REGISTRY` | Another MCP registry than the official one |
 | `PROWESS_CATALOGUE` | Another address for the list of skills, in the format of `skills.json` |
 | `PROWESS_SERVERS` | Another address for the list of MCP servers, in the format of `servers.json` |
+| `PROWESS_PACKAGES` | Another address for `server check`; `npm/`, `pypi/` and `github/` are added to it, each in the format of the original |
 | `PROWESS_PLUGINS` | Another address for the lists of plugins; `<agent>.json` and `<agent>-installs.json` are added to it |
 | `NO_COLOR` | Disables colour |
 | `CLAUDE_CONFIG_DIR` | Honoured for Claude Code's user directory |

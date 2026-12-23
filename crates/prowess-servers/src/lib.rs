@@ -14,6 +14,7 @@ mod registry;
 mod store;
 mod style;
 mod trial;
+mod upkeep;
 mod value;
 mod wanted;
 mod yaml;
@@ -25,6 +26,7 @@ pub use paste::{Draft, understand};
 pub use registry::{Field, Offer, Registry, Status, Way, WayKind, short_name};
 pub use store::{STORES, Store, store, variables};
 pub use trial::{ServedSkill, Setting, Tool, Trial, Trouble};
+pub use upkeep::{Index, Indexes, Release, State, Upkeep};
 pub use value::Value;
 pub use wanted::is_server_name;
 

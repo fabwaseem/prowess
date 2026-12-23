@@ -32,6 +32,8 @@ pub struct Engine {
     pub(crate) catalogue: Option<String>,
     /// Another list of the registry's servers than the project's own.
     pub(crate) server_list: Option<String>,
+    /// Another place than npm, PyPI and GitHub, for all three.
+    pub(crate) packages: Option<String>,
     /// Another place for the public lists of plugins, one file per agent.
     pub(crate) plugin_lists: Option<String>,
     /// What is known about folders, if that is to be kept.
@@ -68,6 +70,7 @@ impl Engine {
             registry: None,
             catalogue: None,
             server_list: None,
+            packages: None,
             plugin_lists: None,
             known: None,
         }
@@ -103,6 +106,9 @@ impl Engine {
             .ok()
             .filter(|address| !address.is_empty());
         engine.server_list = std::env::var("PROWESS_SERVERS")
+            .ok()
+            .filter(|address| !address.is_empty());
+        engine.packages = std::env::var("PROWESS_PACKAGES")
             .ok()
             .filter(|address| !address.is_empty());
         engine.plugin_lists = std::env::var("PROWESS_PLUGINS")

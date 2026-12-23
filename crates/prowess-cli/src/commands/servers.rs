@@ -10,7 +10,7 @@ use crate::failure::{Failure, Outcome, exit};
 use crate::ui::{BOLD, CYAN, DIM, GREEN, RED, YELLOW, clean, count, paint, path, severity};
 use prowess_agents::{AGENTS, Agent};
 use prowess_engine::{EngineError, ScopeContext, ServerAction, ServerCopy, ServerPlan, StepKind};
-use prowess_servers::{Finding, Link, Offer, Status, Value, Way};
+use prowess_servers::{Finding, Link, Offer, Status, Upkeep, Value, Way};
 use serde_json::json;
 use std::collections::BTreeMap;
 use std::time::Duration;
@@ -19,6 +19,7 @@ impl App<'_> {
     pub fn server(&self, command: ServerCommand) -> Result<Outcome, Failure> {
         match command {
             ServerCommand::List { scope } => self.list_servers(scope.global),
+            ServerCommand::Check { scope } => self.check_servers(scope.global),
             ServerCommand::Search { words, limit } => self.search_servers(&words.join(" "), limit),
             ServerCommand::Show { name } => self.show_server(&name),
             ServerCommand::Add(args) => self.add_server(&args),
@@ -91,6 +92,7 @@ impl App<'_> {
 
     fn list_servers(&self, global: bool) -> Result<Outcome, Failure> {
         let mut scopes = Vec::new();
+        let upkeep = self.engine.known_upkeep()?;
         for context in self.scopes(global)? {
             let list = self.engine.servers(&context);
             let heading = format!("For this {} ({})", context.label(), path(&context.base));
@@ -124,6 +126,9 @@ impl App<'_> {
                 ));
                 self.ui.data(format!("    {}", clean(&link)));
                 self.show_signs(&copy.findings);
+                if let Some(known) = copy.entry.link.as_ref().ok().and_then(&upkeep) {
+                    self.show_upkeep(&known);
+                }
             }
             for (file, reason) in &list.unreadable {
                 self.ui.warn(format!("{}: {}", path(file), clean(reason)));
@@ -131,6 +136,55 @@ impl App<'_> {
             scopes.push(json!({ "scope": context.scope, "base": context.base, "list": list }));
         }
         Outcome::ok(json!({ "scopes": scopes }))
+    }
+
+    fn show_upkeep(&self, upkeep: &Upkeep) {
+        let Some(problem) = upkeep.problem() else {
+            return;
+        };
+        let line = format!("{}. {}.", paint(YELLOW, problem), upkeep.advice());
+        self.ui.data(format!("    {line}"));
+        if let Some(note) = &upkeep.note {
+            let note = format!("They say: {}", clean(note));
+            self.ui.data(paint(DIM, format!("    {note}")));
+        }
+    }
+
+    fn check_servers(&self, global: bool) -> Result<Outcome, Failure> {
+        self.ui
+            .progress("Asking npm, PyPI and GitHub about the packages…");
+        let report = self.engine.check_upkeep(&self.scopes(global)?)?;
+        for server in &report.checked {
+            let source = match (&server.upkeep.repository, server.upkeep.source_checked) {
+                _ if server.upkeep.problem().is_some() => String::new(),
+                (Some(repository), true) => format!(" and {}", clean(repository)),
+                _ => ", its source was not checked".into(),
+            };
+            let line = match server.upkeep.problem() {
+                Some(_) => paint(DIM, clean(&server.package)),
+                None => paint(
+                    DIM,
+                    format!("nothing against {}{source}", clean(&server.package)),
+                ),
+            };
+            self.ui
+                .data(format!("  {}  {line}", paint(BOLD, clean(&server.name))));
+            self.show_upkeep(&server.upkeep);
+        }
+        for (name, reason) in &report.failed {
+            self.ui
+                .warn(format!("not checked: {}: {}", clean(name), clean(reason)));
+        }
+        if !report.others.is_empty() {
+            let names = clean(&report.others.join(", "));
+            self.ui.say(format!(
+                "Not packages of npm or PyPI, so there is nobody to ask: {names}"
+            ));
+        }
+        if report.checked.is_empty() && report.failed.is_empty() && report.others.is_empty() {
+            self.ui.say("There are no MCP servers here.");
+        }
+        Outcome::ok(json!(report))
     }
 
     pub fn show_signs(&self, findings: &[Finding]) {

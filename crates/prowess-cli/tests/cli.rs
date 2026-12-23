@@ -1540,3 +1540,80 @@ fn another_agent_gets_what_the_first_one_has() {
     assert_eq!(again["applied"], false);
     assert_eq!(world.run(&["migrate", "codex", "codex"]).code, 2);
 }
+
+#[test]
+fn servers_that_nobody_looks_after_are_found() {
+    let world = World::new();
+    let npm = |name: &str, version: &str, deprecated: Value, repository: &str| {
+        let text = serde_json::json!({
+            "version": "2.0.0", "deprecated": deprecated,
+            "repository": {"url": format!("git+https://github.com/{repository}.git")},
+        });
+        world.write(&format!("site/npm/{name}/{version}"), &text.to_string());
+    };
+    npm("dropped", "latest", "Use other instead".into(), "o/r");
+    npm("fine", "latest", Value::Null, "o/kept");
+    npm("fine", "1.0.0", "Too old".into(), "o/kept");
+    npm("@a%2fclosed", "latest", Value::Null, "o/closed");
+    world.write("site/github/repos/o/kept", r#"{"archived": false}"#);
+    world.write("site/github/repos/o/closed", r#"{"archived": true}"#);
+    world.write(
+        "site/pypi/simple/shut",
+        r#"<html><head><meta name="pypi:project-status" content="archived">"#,
+    );
+    world.write(
+        "project/.mcp.json",
+        r#"{"mcpServers": {
+            "dropped": {"command": "npx", "args": ["-y", "dropped"]},
+            "fine": {"command": "npx", "args": ["-y", "fine"]},
+            "old": {"command": "npx", "args": ["-y", "fine@1.0.0"]},
+            "closed": {"command": "npx", "args": ["-y", "@a/closed"]},
+            "shut": {"command": "uvx", "args": ["shut"]},
+            "own": {"command": "npx", "args": ["-y", "@own/a"]},
+            "gone": {"command": "npx", "args": ["-y", "gone"]},
+            "web": {"type": "http", "url": "https://x.example/mcp"}
+        }}"#,
+    );
+    world.write("project/.npmrc", "@own:registry=https://npm.own.example\n");
+    let address = format!("http://{}", serve(world.path("site")));
+    let mut command = world.command("project", &["server", "check", "--json"]);
+    let output = command.env("PROWESS_PACKAGES", &address).output().unwrap();
+    let found: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let found = &found["data"];
+    let states: Vec<_> = found["checked"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|one| {
+            (
+                one["name"].as_str().unwrap(),
+                one["upkeep"]["state"].as_str().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        states,
+        [
+            ("closed", "source-archived"),
+            ("dropped", "deprecated"),
+            ("fine", "kept"),
+            ("old", "old-version"),
+            ("shut", "archived"),
+        ]
+    );
+    let failed: Vec<_> = found["failed"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|one| &one[0])
+        .collect();
+    assert_eq!(failed, ["own", "gone"]);
+    assert_eq!(found["others"], serde_json::json!(["web"]));
+
+    // From now on it is known without asking.
+    let list = world.run(&["server", "list"]).out;
+    assert!(list.contains("They say: Use other instead"), "{list}");
+    let checks = world.run(&["doctor"]).out;
+    assert_eq!(checks.matches("no longer supports").count(), 2, "{checks}");
+    assert_eq!(checks.matches("archived").count(), 2, "{checks}");
+}

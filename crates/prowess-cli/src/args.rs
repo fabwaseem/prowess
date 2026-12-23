@@ -440,6 +440,15 @@ pub enum ServerCommand {
         #[command(flatten)]
         scope: ScopeArg,
     },
+    /// Ask whether anybody still looks after your servers
+    ///
+    /// Asks npm or PyPI about their packages and GitHub about the source, which
+    /// tells them the names. Packages that may come from a private index are
+    /// left out. `list` and `doctor` then show the answers without asking.
+    Check {
+        #[command(flatten)]
+        scope: ScopeArg,
+    },
     /// Search the official MCP registry by name
     Search {
         #[arg(required = true)]

@@ -82,6 +82,8 @@ summary { color: var(--link); }
 .hint { margin-bottom: 12px; padding: 8px 11px; border-radius: 8px; background: var(--good-wash); overflow-wrap: anywhere; }
 .hint.plain { background: var(--wash); color: var(--soft); }
 .hint.bad { background: var(--bad-wash); }
+.hint.warn { margin-top: 8px; background: var(--amber-wash); }
+.hint q { display: block; margin-top: 4px; color: var(--soft); }
 .clear { display: flex; gap: 10px; color: var(--soft); }
 .clear svg { color: var(--good); margin-top: 1px; }
 .agent-tags [data-absent] { background: var(--wash) !important; color: var(--soft); }

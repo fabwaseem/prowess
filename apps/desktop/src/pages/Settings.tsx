@@ -115,7 +115,7 @@ export function Settings({ run, busy, updates, showNew, adoption }: Props) {
         <Setting title="Skills are never run" text="Prowess reads what is in a skill, and runs none of it." />
         <Setting
           title="What goes online"
-          text="Opening a source, installing, and looking for updates. The lists under Discover are files that are the same for everybody."
+          text="Opening a source, installing, looking for updates, and asking whether servers are still maintained. The lists under Discover are files that are the same for everybody."
         />
       </Group>
 

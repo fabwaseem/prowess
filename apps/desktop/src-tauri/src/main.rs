@@ -29,7 +29,7 @@ use desk::Desk;
 use plugins::{PluginPlanView, PluginQuery, PluginRequest, PluginShelf, PluginSigns, Plugins};
 use prowess_engine::Engine;
 use server_shelf::{ServerQuery, ServerShelf};
-use servers::{ServerDraft, ServerOffer, ServerPlanView, ServerRequest, Servers};
+use servers::{ServerDraft, ServerOffer, ServerPlanView, ServerRequest, Servers, UpkeepView};
 use std::path::PathBuf;
 use tauri::path::BaseDirectory;
 use tauri::{AppHandle, Manager, State, Theme, WebviewWindow};
@@ -288,6 +288,11 @@ fn discard(desk: State<'_, Desk>) {
 }
 
 #[tauri::command(async)]
+fn check_upkeep(desk: State<'_, Desk>) -> Answer<UpkeepView> {
+    desk.check_upkeep()
+}
+
+#[tauri::command(async)]
 fn servers(desk: State<'_, Desk>) -> Answer<Servers> {
     desk.servers()
 }
@@ -448,6 +453,7 @@ fn main() {
             whole_list,
             adopt_exact,
             servers,
+            check_upkeep,
             discover_servers,
             whole_server_list,
             look_at_server,
