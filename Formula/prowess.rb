@@ -10,19 +10,19 @@ class Prowess < Formula
   on_macos do
     depends_on arch: :arm64
     on_arm do
-      url "https://github.com/fabwaseem/prowess/releases/download/v0.7.0/prowess-v0.7.0-aarch64-apple-darwin.tar.gz"
-      sha256 "4d11a838d12826eb983ba07474f5fbca09e7fe78017f51b409ec046da26c366c"
+      url "https://github.com/fabwaseem/prowess/releases/download/v0.10.0/prowess-v0.10.0-aarch64-apple-darwin.tar.gz"
+      sha256 "7961a235fc304aa5edfe21d35cc57ff634d58467f4e0c02b579304c40e81a63b"
     end
   end
 
   on_linux do
     on_arm do
-      url "https://github.com/fabwaseem/prowess/releases/download/v0.7.0/prowess-v0.7.0-aarch64-unknown-linux-gnu.tar.gz"
-      sha256 "a105fb8d8bdda88097758a303fb0f253f0b663ae9641a86df6baebce50f22408"
+      url "https://github.com/fabwaseem/prowess/releases/download/v0.10.0/prowess-v0.10.0-aarch64-unknown-linux-gnu.tar.gz"
+      sha256 "1dea0d72f9a67ccf2d2a520f2d8039091890d3c16ee55dc84d83b288c3bfc95a"
     end
     on_intel do
-      url "https://github.com/fabwaseem/prowess/releases/download/v0.7.0/prowess-v0.7.0-x86_64-unknown-linux-gnu.tar.gz"
-      sha256 "e9aa7fdc2fba23c2f1ff8fd567f412ecae828dd48c5f90f15e983a2d78135a88"
+      url "https://github.com/fabwaseem/prowess/releases/download/v0.10.0/prowess-v0.10.0-x86_64-unknown-linux-gnu.tar.gz"
+      sha256 "7c6902785818416f6fcc0998c72b90e8bc3f08cfb6924d4e393bcbc65006fac4"
     end
   end
 
